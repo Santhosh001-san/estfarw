@@ -1,23 +1,18 @@
 /**
- * MILKY WAY GALAXY, CELESTIAL LOCOMOTIVE & UNDERWATER AQUARIUM VOYAGE
- * Comprehensive WebGL2 simulation powering Scene 1, 2, and 3 of the Cinematic Farewell Journey.
+ * THE CINEMATIC FAREWELL JOURNEY — MILKY WAY TO TERMINUS STELLAE
+ * Comprehensive WebGL2 simulation powering Scene 1, 2, 3, and 4.
  * 
- * Features:
- * - Scene 1: Photorealistic 3D spiral Milky Way Galaxy with 60,000+ logarithmic spiral particles,
- *            differential galactic rotation, core bulge, dust lanes, and beacon HUD.
- * - Scene 2: Space Railway and procedural 3D physical locomotive with cowcatcher, boiler, cab,
- *            tender, 2 coaches, kinetic wheel linkages, and volumetric celestial headlights.
- * - Scene 3A: Earth Approach - Photorealistic rotating spherical Earth with oceans, continents,
- *             differential cloud layer, Rayleigh scattering cyan-blue atmosphere glow, and city lights.
- * - Scene 3B: Atmospheric & Oceanic Descent - Seamless ingress through marine airlock portal with
- *             caustic light shimmer, water droplet motes, and ambient depth audio resonance.
- * - Scene 3C: Deep Underwater Aquarium Tunnel - Curved transparent physical glass tunnel, structural
- *             ribs, seabed coral reef gardens, 30 animated fish in 3 distinct schools, 7 pulsating
- *             bioluminescent jellyfish, animated caustic sun rays, and 360-degree interactive camera.
+ * Journey Sequence:
+ * - Scene 1: Photorealistic 3D spiral Milky Way Galaxy (Task 1).
+ * - Scene 2: Space Railway & Celestial Locomotive Departure (Task 2).
+ * - Scene 3A: Earth Orbital Approach with rotating Earth, clouds & Rayleigh glow (Task 3).
+ * - Scene 3B & 3C: Atmospheric Ingress & Deep Underwater Aquarium Glass Tunnel (Task 3).
+ * - Scene 4: Aquarium Exit, Terminus Stellae Grand Railway Station Arrival,
+ *            Physical Exponential Deceleration, and Closed Celestial Gate (Task 4).
  * 
- * Performance:
- * Fully optimized for AMD Ryzen 7320U (Radeon 610M) and mobile devices. Zero external image dependencies,
- * zero network delay, 100% self-contained procedural generation.
+ * Hardware Compatibility:
+ * AMD Ryzen 7320U (Radeon 610M) & mobile devices.
+ * 100% self-contained procedural generation, zero external network assets.
  */
 
 (function () {
@@ -70,7 +65,7 @@
       this.currentLookAt = { x: 0, y: 0, z: 0 };
 
       // ======================================================================
-      // TASK 2: LOCOMOTIVE & KINETIC LINKAGE
+      // LOCOMOTIVE & KINETIC LINKAGE (Task 2)
       // ======================================================================
       this.trainGroup = null;
       this.locomotiveGroup = null;
@@ -83,7 +78,8 @@
       this.headlightVolumetric = null;
       this.starlightBeams = [];
 
-      this.trainState = 'parked'; // 'parked'|'approaching'|'igniting'|'cruising'|'earth_approach'|'atmospheric_entry'|'aquarium_tunnel'
+      this.trainState = 'parked'; 
+      // 'parked' | 'approaching' | 'igniting' | 'cruising' | 'earth_approach' | 'aquarium_tunnel' | 'station_approach' | 'station_arrival' | 'station_parked'
       this.trainProgress = 0.075;
       this.trainSpeed = 0.0;
       this.targetSpeed = 0.0;
@@ -93,25 +89,27 @@
       this.chimePlayed = false;
 
       // ======================================================================
-      // TASK 3: MULTI-STAGE CONTINUOUS RAILWAY & WORLDS
+      // MULTI-STAGE TRACKS & WORLDS (Tasks 2, 3 & 4)
       // ======================================================================
-      this.currentScene = 'milkyway'; // 'milkyway' | 'earth' | 'aquarium'
+      this.currentScene = 'milkyway'; // 'milkyway' | 'earth' | 'aquarium' | 'station'
       this.activeTrackCurve = null;
       this.milkyWayCurve = null;
       this.earthCurve = null;
       this.aquariumCurve = null;
+      this.stationCurve = null;
 
       this.milkyWayRailwayGroup = null;
       this.earthRailwayGroup = null;
       this.aquariumRailwayGroup = null;
+      this.stationRailwayGroup = null;
 
-      // Earth Objects
+      // Earth Objects (Task 3)
       this.earthGroup = null;
       this.earthMesh = null;
       this.cloudMesh = null;
       this.earthAtmoMesh = null;
 
-      // Aquarium Objects
+      // Aquarium Objects (Task 3)
       this.aquariumGroup = null;
       this.aquariumTunnel = null;
       this.fishList = [];
@@ -121,10 +119,18 @@
       this.marineSnow = null;
       this.oceanSoundPlayed = false;
 
+      // Station Objects (Task 4)
+      this.stationGroup = null;
+      this.stationPlatform = null;
+      this.stationCanopy = null;
+      this.stationLanterns = [];
+      this.stationMist = null;
+      this.closedGateGroup = null;
+      this.stationArrivalSoundPlayed = false;
+
       // Lighting transition references
       this.ambientLight = null;
       this.coreLight = null;
-      this.aquariumLight = null;
 
       this.init();
     }
@@ -145,16 +151,17 @@
         // Build continuous multi-stage tracks
         this.createContinuousRailways();
 
-        // Build Earth & Aquarium Worlds
+        // Build Earth, Aquarium & Final Station Worlds
         this.createEarthSystem();
         this.createAquariumEnvironment();
+        this.createFinalStationEnvironment();
 
-        // Build Train
+        // Build Locomotive & Carriages
         this.createCinematicTrain();
 
         this.bindEvents();
         this.animate();
-        console.log('[MilkyWay] Photorealistic galaxy, locomotive, Earth approach & aquarium tunnel initialized.');
+        console.log('[MilkyWay] Photorealistic galaxy, locomotive, Earth, aquarium & final station initialized.');
       } catch (err) {
         console.error('[MilkyWay] WebGL initialization failed:', err);
         this.initCanvasFallback();
@@ -168,7 +175,7 @@
       this.scene = new THREE.Scene();
       this.scene.fog = new THREE.FogExp2(0x030614, 0.0016);
 
-      this.camera = new THREE.PerspectiveCamera(52, width / height, 1, 4500);
+      this.camera = new THREE.PerspectiveCamera(52, width / height, 1, 5000);
       this.camera.position.set(this.baseCamPos.x, this.baseCamPos.y, this.baseCamPos.z);
       this.camera.lookAt(0, 0, 0);
 
@@ -210,7 +217,7 @@
     }
 
     // ======================================================================
-    // SCENE 1: THE MILKY WAY GALAXY
+    // SCENE 1: THE MILKY WAY GALAXY (Task 1)
     // ======================================================================
     createMilkyWay() {
       const totalStars = this.options.starCount + this.options.coreCount;
@@ -472,7 +479,7 @@
     }
 
     // ======================================================================
-    // CONTINUOUS MULTI-STAGE RAILWAY TRACKS (Task 2 & 3)
+    // CONTINUOUS MULTI-STAGE RAILWAY TRACKS (Tasks 2, 3 & 4)
     // ======================================================================
     createContinuousRailways() {
       // 1. Milky Way Railway Curve (Perseus Arm Outer Rim)
@@ -486,7 +493,7 @@
         new THREE.Vector3(360, 68, -280)
       ]);
 
-      // 2. Earth Approach Railway Curve (Connecting from Milky Way into Sol System Orbit)
+      // 2. Earth Approach Railway Curve (Connecting into Sol System Orbit)
       this.earthCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(360, 68, -280),
         new THREE.Vector3(480, 84, -398),
@@ -508,17 +515,30 @@
         new THREE.Vector3(1440, -98, -1620)
       ]);
 
+      // 4. Final Railway Station Curve (Task 4: Terminus Stellae Platform Berth)
+      this.stationCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1440, -98, -1620),
+        new THREE.Vector3(1525, -92, -1725),
+        new THREE.Vector3(1615, -86, -1835),
+        new THREE.Vector3(1705, -84, -1945),
+        new THREE.Vector3(1790, -84, -2055),
+        new THREE.Vector3(1860, -84, -2150),
+        new THREE.Vector3(1910, -84, -2220)
+      ]);
+
       this.activeTrackCurve = this.milkyWayCurve;
       this.railwayCurve = this.milkyWayCurve; // backwards compatibility
 
       // Build 3D physical tracks
       this.milkyWayRailwayGroup = this.buildTrackMesh(this.milkyWayCurve, { isSpace: true });
       this.earthRailwayGroup = this.buildTrackMesh(this.earthCurve, { isSpace: true });
-      this.aquariumRailwayGroup = this.buildTrackMesh(this.aquariumCurve, { isSpace: false });
+      this.aquariumRailwayGroup = this.buildTrackMesh(this.aquariumCurve, { isSpace: false, color: 0x0284c7 });
+      this.stationRailwayGroup = this.buildTrackMesh(this.stationCurve, { isSpace: false, color: 0xd97706 });
 
       this.scene.add(this.milkyWayRailwayGroup);
       this.scene.add(this.earthRailwayGroup);
       this.scene.add(this.aquariumRailwayGroup);
+      this.scene.add(this.stationRailwayGroup);
     }
 
     buildTrackMesh(curve, options = {}) {
@@ -541,7 +561,7 @@
         color: options.isSpace ? 0x1e1b4b : 0x0f172a,
         metalness: 0.75,
         roughness: 0.45,
-        emissive: options.isSpace ? 0x312e81 : 0x0284c7,
+        emissive: options.color || 0x312e81,
         emissiveIntensity: 0.3
       });
 
@@ -581,7 +601,7 @@
 
       const centerLineGeom = new THREE.BufferGeometry().setFromPoints(curve.getPoints(100));
       const centerLineMat = new THREE.LineBasicMaterial({
-        color: options.isSpace ? 0x38bdf8 : 0x06b6d4,
+        color: options.color || (options.isSpace ? 0x38bdf8 : 0x06b6d4),
         transparent: true,
         opacity: 0.65,
         blending: THREE.AdditiveBlending
@@ -599,14 +619,11 @@
       this.earthGroup = new THREE.Group();
       this.earthGroup.name = 'earthSystem';
       this.earthGroup.position.set(730, 115, -570);
-      this.earthGroup.rotation.z = (23.4 * Math.PI) / 180; // Earth axial tilt
+      this.earthGroup.rotation.z = (23.4 * Math.PI) / 180;
 
       const earthRadius = 75;
-
-      // 1. Procedural Surface Textures
       const { earthTexture, cloudTexture } = this.createEarthTextures();
 
-      // 2. Earth Planet Sphere
       const earthGeom = new THREE.SphereGeometry(earthRadius, 48, 36);
       const earthMat = new THREE.MeshStandardMaterial({
         map: earthTexture,
@@ -618,7 +635,6 @@
       this.earthMesh = new THREE.Mesh(earthGeom, earthMat);
       this.earthGroup.add(this.earthMesh);
 
-      // 3. Independent Cloud Layer
       const cloudGeom = new THREE.SphereGeometry(earthRadius + 1.2, 48, 36);
       const cloudMat = new THREE.MeshStandardMaterial({
         map: cloudTexture,
@@ -630,7 +646,6 @@
       this.cloudMesh = new THREE.Mesh(cloudGeom, cloudMat);
       this.earthGroup.add(this.cloudMesh);
 
-      // 4. Photorealistic Rayleigh Atmosphere Glow
       const atmoGeom = new THREE.SphereGeometry(earthRadius + 2.8, 48, 36);
       const atmoMat = new THREE.ShaderMaterial({
         uniforms: {
@@ -669,7 +684,6 @@
     }
 
     createEarthTextures() {
-      // 1. Earth Map Canvas
       const width = 1024;
       const height = 512;
       const earthCanvas = document.createElement('canvas');
@@ -691,7 +705,6 @@
           const ny = sinLat;
           const nz = cosLat * Math.sin(lon);
 
-          // Fast multi-frequency spherical harmonic noise for continents
           const n1 = Math.sin(nx * 2.2 + 0.5) * Math.cos(ny * 2.2) + Math.sin(nz * 2.8);
           const n2 = Math.sin(nx * 5.4) * Math.cos(ny * 4.8 + nz * 2.2) * 0.5;
           const n3 = Math.sin(nx * 11.0 + nz * 8.0) * 0.25;
@@ -699,48 +712,41 @@
 
           const idx = (y * width + x) * 4;
 
-          // Polar Ice Caps
           if (Math.abs(lat) > 1.18) {
-            data[idx]     = 235; // R
-            data[idx + 1] = 245; // G
-            data[idx + 2] = 255; // B
-            data[idx + 3] = 255; // A
-          }
-          // Oceans & Continental Coastlines
-          else if (n < 0.08) {
-            // Continental shelf turquoise transition
+            data[idx]     = 235;
+            data[idx + 1] = 245;
+            data[idx + 2] = 255;
+            data[idx + 3] = 255;
+          } else if (n < 0.08) {
             if (n > -0.04) {
-              data[idx]     = 20;  // coastal turquoise
+              data[idx]     = 20;
               data[idx + 1] = 95;
               data[idx + 2] = 135;
               data[idx + 3] = 255;
             } else {
-              data[idx]     = 10;  // deep ocean blue
+              data[idx]     = 10;
               data[idx + 1] = 28;
               data[idx + 2] = 68;
               data[idx + 3] = 255;
             }
-          }
-          // Landmasses (Temperate forests, highlands, mountains)
-          else {
+          } else {
             if (n < 0.35) {
-              data[idx]     = 38;  // rich green valley
+              data[idx]     = 38;
               data[idx + 1] = 98;
               data[idx + 2] = 45;
               data[idx + 3] = 255;
             } else if (n < 0.65) {
-              data[idx]     = 135; // golden-brown savanna/arid
+              data[idx]     = 135;
               data[idx + 1] = 122;
               data[idx + 2] = 78;
               data[idx + 3] = 255;
             } else {
-              data[idx]     = 102; // alpine mountain rock
+              data[idx]     = 102;
               data[idx + 1] = 92;
               data[idx + 2] = 85;
               data[idx + 3] = 255;
             }
 
-            // City lights sparkle on land
             if ((x * 13 + y * 29) % 89 === 0) {
               data[idx]     = 255;
               data[idx + 1] = 230;
@@ -751,7 +757,6 @@
       }
       eCtx.putImageData(imgData, 0, 0);
 
-      // 2. Cloud Map Canvas
       const cloudCanvas = document.createElement('canvas');
       cloudCanvas.width = width;
       cloudCanvas.height = height;
@@ -794,7 +799,7 @@
     }
 
     // ======================================================================
-    // TASK 3 - SCENE B & C: THE UNDERWATER AQUARIUM TUNNEL & MARINE LIFE
+    // TASK 3 - SCENE B & C: THE UNDERWATER AQUARIUM TUNNEL (Task 3)
     // ======================================================================
     createAquariumEnvironment() {
       this.aquariumGroup = new THREE.Group();
@@ -816,7 +821,7 @@
       this.aquariumTunnel = new THREE.Mesh(tunnelGeom, glassMat);
       this.aquariumGroup.add(this.aquariumTunnel);
 
-      // 2. Structural Titanium Arch Frames (Ribs) Spaced Along the Tunnel
+      // 2. Structural Titanium Arch Frames (Ribs)
       const ribCount = 36;
       const ribGeom = new THREE.TorusGeometry(7.75, 0.32, 8, 24, Math.PI * 1.55);
       const ribMat = new THREE.MeshStandardMaterial({
@@ -837,9 +842,7 @@
         this.aquariumGroup.add(ribMesh);
       }
 
-      // 3. Architectural Portal Entrance (Transition Gateway at Ingress)
-      const portalPt = this.aquariumCurve.getPointAt(0.08);
-      const portalTan = this.aquariumCurve.getTangentAt(0.08).normalize();
+      // 3. Ingress & Exit Portal Arches
       const portalGeom = new THREE.TorusGeometry(10.5, 1.4, 12, 32);
       const portalMat = new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
@@ -848,12 +851,23 @@
         emissive: 0x0284c7,
         emissiveIntensity: 0.6
       });
-      const portalMesh = new THREE.Mesh(portalGeom, portalMat);
-      portalMesh.position.copy(portalPt);
-      portalMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), portalTan);
-      this.aquariumGroup.add(portalMesh);
 
-      // 4. Underwater Ocean Floor (Undulating Sandy Seabed)
+      const inPt = this.aquariumCurve.getPointAt(0.08);
+      const inTan = this.aquariumCurve.getTangentAt(0.08).normalize();
+      const inMesh = new THREE.Mesh(portalGeom, portalMat);
+      inMesh.position.copy(inPt);
+      inMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), inTan);
+      this.aquariumGroup.add(inMesh);
+
+      // Aquarium Exit Portal Arch (leads to station approach cutting)
+      const outPt = this.aquariumCurve.getPointAt(0.96);
+      const outTan = this.aquariumCurve.getTangentAt(0.96).normalize();
+      const outMesh = new THREE.Mesh(portalGeom, portalMat);
+      outMesh.position.copy(outPt);
+      outMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), outTan);
+      this.aquariumGroup.add(outMesh);
+
+      // 4. Underwater Ocean Floor
       const seabedGeom = new THREE.PlaneGeometry(320, 800, 32, 64);
       const seabedMat = new THREE.MeshStandardMaterial({
         color: 0x0c2538,
@@ -865,16 +879,10 @@
       seabed.position.set(1210, -107, -1290);
       this.aquariumGroup.add(seabed);
 
-      // 5. Coral Reef Formations & Kelp Gardens
+      // 5. Corals, Caustics & Marine Life
       this.createCoralReefs();
-
-      // 6. Volumetric Caustic Light Rays (Sunlight filtering down)
       this.createCausticRays();
-
-      // 7. Marine Life: Fish Schools & Jellyfish
       this.createMarineLife();
-
-      // 8. Marine Snow / Floating Plankton Particles
       this.createMarineSnow();
 
       this.scene.add(this.aquariumGroup);
@@ -886,7 +894,7 @@
       const branchGeom = new THREE.CylinderGeometry(0.3, 0.8, 4.5, 6);
 
       for (let i = 0; i < 35; i++) {
-        const u = 0.15 + (i / 35) * 0.8;
+        const u = 0.15 + (i / 35) * 0.78;
         const pt = this.aquariumCurve.getPointAt(u);
         const tan = this.aquariumCurve.getTangentAt(u).normalize();
         const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
@@ -919,7 +927,6 @@
           this.aquariumGroup.add(branchCluster);
         }
 
-        // Kelp Fronds swaying in current
         if (i % 3 === 0) {
           const kelpGeom = new THREE.BoxGeometry(0.35, 12.0, 0.08);
           const kelpMat = new THREE.MeshStandardMaterial({
@@ -963,14 +970,13 @@
     }
 
     createMarineLife() {
-      // 1. Fish Schools (30 Fish across 3 species)
       const speciesList = [
         { name: 'Golden Angelfish', color: 0xfbbf24, stripe: 0x0284c7, scale: 1.2, speed: 1.1, count: 12 },
         { name: 'Silver-Blue Pelagic Runner', color: 0x38bdf8, stripe: 0xdbeafe, scale: 1.5, speed: 1.6, count: 10 },
         { name: 'Neon Coral Dartfish', color: 0x2dd4bf, stripe: 0xf43f5e, scale: 0.8, speed: 2.2, count: 8 }
       ];
 
-      speciesList.forEach((sp, sIdx) => {
+      speciesList.forEach((sp) => {
         for (let k = 0; k < sp.count; k++) {
           const fish = this.buildFishModel(sp);
           const uCenter = 0.25 + (k / sp.count) * 0.65;
@@ -988,7 +994,6 @@
         }
       });
 
-      // 2. Translucent Pulsating Jellyfish (7 Jellyfish)
       const jfColors = [0xc084fc, 0x38bdf8, 0xf472b6, 0x67e8f9, 0xa78bfa, 0x38bdf8, 0xf43f5e];
       for (let j = 0; j < 7; j++) {
         const jf = this.buildJellyfishModel(jfColors[j]);
@@ -1013,7 +1018,6 @@
     buildFishModel(species) {
       const fishGroup = new THREE.Group();
 
-      // Fish Body
       const bodyGeom = new THREE.ConeGeometry(0.75, 3.2, 8);
       bodyGeom.rotateX(Math.PI / 2);
       const bodyMat = new THREE.MeshStandardMaterial({
@@ -1027,7 +1031,6 @@
       bodyMesh.scale.set(0.45, 0.9, 1.0);
       fishGroup.add(bodyMesh);
 
-      // Tail Joint & Fin
       const tailGroup = new THREE.Group();
       tailGroup.position.set(0, 0, -1.5);
 
@@ -1057,7 +1060,6 @@
     buildJellyfishModel(hexColor) {
       const jfGroup = new THREE.Group();
 
-      // Translucent Bell (Hemisphere)
       const bellGeom = new THREE.SphereGeometry(2.4, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55);
       const bellMat = new THREE.MeshStandardMaterial({
         color: hexColor,
@@ -1070,11 +1072,10 @@
         side: THREE.DoubleSide
       });
       const bellMesh = new THREE.Mesh(bellGeom, bellMat);
-      bellMesh.rotation.x = Math.PI; // dome on top
+      bellMesh.rotation.x = Math.PI;
       jfGroup.add(bellMesh);
       jfGroup.userData.bellMesh = bellMesh;
 
-      // Inner Glowing Core
       const coreGeom = new THREE.SphereGeometry(0.7, 12, 8);
       const coreMat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
@@ -1085,7 +1086,6 @@
       core.position.y = -0.4;
       jfGroup.add(core);
 
-      // 6 Trailing Tentacles
       const tentacles = [];
       const tentMat = new THREE.LineBasicMaterial({
         color: hexColor,
@@ -1138,7 +1138,364 @@
     }
 
     // ======================================================================
-    // TASK 2: BELIEVABLE 3D LOCOMOTIVE & CARRIAGES
+    // TASK 4: THE FINAL RAILWAY STATION & CLOSED CELESTIAL GATE
+    // ======================================================================
+    createFinalStationEnvironment() {
+      this.stationGroup = new THREE.Group();
+      this.stationGroup.name = 'terminusStellaeStation';
+
+      // 1. Polished Flagstone Passenger Platform Deck
+      // Spans parallel to the arrival track curve from z = -1820 to z = -2210
+      const platGeom = new THREE.BoxGeometry(22, 2.6, 380);
+      const platTexture = this.createPlatformFlagstoneTexture();
+      const platMat = new THREE.MeshStandardMaterial({
+        map: platTexture,
+        color: 0x334155,
+        roughness: 0.58,
+        metalness: 0.18
+      });
+      this.stationPlatform = new THREE.Mesh(platGeom, platMat);
+      // Offset platform to the right side of the arrival track
+      this.stationPlatform.position.set(1788, -83.7, -2020);
+      this.stationPlatform.rotation.y = -Math.PI * 0.165; // aligns along track tangent
+      this.stationGroup.add(this.stationPlatform);
+
+      // Amber Platform Safety Edge Tactile Strip
+      const edgeGeom = new THREE.BoxGeometry(0.8, 0.12, 380);
+      const edgeMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.4,
+        roughness: 0.4
+      });
+      const edgeStrip = new THREE.Mesh(edgeGeom, edgeMat);
+      edgeStrip.position.set(-9.8, 1.35, 0);
+      this.stationPlatform.add(edgeStrip);
+
+      // 2. Grand Arched Glass & Wrought-Iron Canopy Roof
+      this.createStationCanopy();
+
+      // 3. Fluted Victorian Columns & Warm Platform Lanterns
+      this.createStationColumnsAndLanterns();
+
+      // 4. Vintage Hanging Bronze Station Clock & Ornate Terminus Sign
+      this.createStationClockAndSign();
+
+      // 5. Atmospheric Platform Mist & Warm Light Particles
+      this.createStationAtmosphericMist();
+
+      // 6. Monumental Closed Celestial Gate (Task 5 Architecture Hook)
+      this.createClosedCelestialGate();
+
+      this.scene.add(this.stationGroup);
+    }
+
+    createPlatformFlagstoneTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Flagstone grid with subtle mortar lines
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3;
+      const rows = 16;
+      const cols = 8;
+      const rh = 512 / rows;
+      const cw = 512 / cols;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = (r % 2 === 0) ? 0 : cw / 2;
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + offset;
+          const y = r * rh;
+          // Random flagstone shade variation
+          const shade = 35 + Math.floor(Math.random() * 25);
+          ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 18})`;
+          ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
+          ctx.strokeRect(x, y, cw, rh);
+        }
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(2, 12);
+      return texture;
+    }
+
+    createStationCanopy() {
+      const canopyGroup = new THREE.Group();
+      canopyGroup.position.set(1788, -83.7, -2020);
+      canopyGroup.rotation.y = -Math.PI * 0.165;
+
+      const archCount = 14;
+      const archSpacing = 28;
+      const spanWidth = 38;
+      const archHeight = 24;
+
+      const ironFrameMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.9,
+        roughness: 0.35,
+        emissive: 0x0f172a,
+        emissiveIntensity: 0.25
+      });
+
+      const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xcfd8dc,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.18,
+        metalness: 0.2,
+        transmission: 0.7,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      // Arch Truss Rings
+      for (let a = 0; a < archCount; a++) {
+        const zPos = -180 + a * archSpacing;
+
+        // Curved iron arch truss
+        const trussCurve = new THREE.EllipseCurve(
+          0, 0, spanWidth / 2, archHeight, 0, Math.PI, false, 0
+        );
+        const pts = trussCurve.getPoints(32).map(p => new THREE.Vector3(p.x, p.y + 12, zPos));
+        const spline = new THREE.CatmullRomCurve3(pts);
+        const trussGeom = new THREE.TubeGeometry(spline, 32, 0.45, 8, false);
+        const trussMesh = new THREE.Mesh(trussGeom, ironFrameMat);
+        canopyGroup.add(trussMesh);
+
+        // Cross Ties between arches
+        if (a < archCount - 1) {
+          const glassPanelGeom = new THREE.PlaneGeometry(spanWidth * 0.9, archSpacing - 1.5);
+          glassPanelGeom.rotateX(Math.PI / 2);
+          const glassPanel = new THREE.Mesh(glassPanelGeom, frostedGlassMat);
+          glassPanel.position.set(0, archHeight + 11.5, zPos + archSpacing / 2);
+          canopyGroup.add(glassPanel);
+        }
+      }
+
+      this.stationCanopy = canopyGroup;
+      this.stationGroup.add(canopyGroup);
+    }
+
+    createStationColumnsAndLanterns() {
+      const colGroup = new THREE.Group();
+      colGroup.position.set(1788, -83.7, -2020);
+      colGroup.rotation.y = -Math.PI * 0.165;
+
+      const colCount = 10;
+      const spacing = 36;
+
+      const columnGeom = new THREE.CylinderGeometry(0.55, 0.75, 18, 16);
+      const ironMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.88,
+        roughness: 0.35
+      });
+      const brassMat = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        metalness: 0.92,
+        roughness: 0.25,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.2
+      });
+
+      const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const lanternCageGeom = new THREE.BoxGeometry(1.1, 1.8, 1.1);
+
+      for (let i = 0; i < colCount; i++) {
+        const zPos = -170 + i * spacing;
+
+        // Pillar on Platform edge
+        const colMesh = new THREE.Mesh(columnGeom, ironMat);
+        colMesh.position.set(-6.5, 9.5, zPos);
+        colGroup.add(colMesh);
+
+        // Brass Base & Capital Rings
+        const ringGeom = new THREE.TorusGeometry(0.85, 0.12, 8, 18);
+        ringGeom.rotateX(Math.PI / 2);
+        const baseRing = new THREE.Mesh(ringGeom, brassMat);
+        baseRing.position.set(-6.5, 1.0, zPos);
+        colGroup.add(baseRing);
+
+        const capRing = new THREE.Mesh(ringGeom, brassMat);
+        capRing.position.set(-6.5, 17.5, zPos);
+        colGroup.add(capRing);
+
+        // Decorative Curved Bracket for Lantern
+        const bracketArmGeom = new THREE.BoxGeometry(2.4, 0.25, 0.25);
+        const bracketArm = new THREE.Mesh(bracketArmGeom, ironMat);
+        bracketArm.position.set(-5.3, 16.5, zPos);
+        colGroup.add(bracketArm);
+
+        // Hanging Victorian Amber Lantern
+        const lanternMesh = new THREE.Mesh(lanternCageGeom, lanternGlassMat);
+        lanternMesh.position.set(-4.1, 15.2, zPos);
+        colGroup.add(lanternMesh);
+
+        // Warm Platform Light Source
+        const lanternLight = new THREE.PointLight(0xfef08a, 1.25, 38, 1.8);
+        lanternLight.position.set(-4.1, 15.0, zPos);
+        colGroup.add(lanternLight);
+
+        this.stationLanterns.push({
+          mesh: lanternMesh,
+          light: lanternLight,
+          baseIntensity: 1.25,
+          seed: Math.random() * 10
+        });
+      }
+
+      this.stationGroup.add(colGroup);
+    }
+
+    createStationClockAndSign() {
+      const clockGroup = new THREE.Group();
+      clockGroup.position.set(1788, -83.7, -2020);
+      clockGroup.rotation.y = -Math.PI * 0.165;
+
+      // Double-faced Bronze Station Clock hanging mid-concourse
+      const clockGeom = new THREE.CylinderGeometry(2.2, 2.2, 0.8, 24);
+      clockGeom.rotateZ(Math.PI / 2);
+      const clockMat = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        metalness: 0.9,
+        roughness: 0.25,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.3
+      });
+      const clockFace = new THREE.Mesh(clockGeom, clockMat);
+      clockFace.position.set(0, 18.5, -45);
+      clockGroup.add(clockFace);
+
+      // Station Nameplate Plaque
+      const plaqueGeom = new THREE.BoxGeometry(16, 2.2, 0.6);
+      const plaqueMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.8,
+        roughness: 0.35,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.3
+      });
+      const plaque = new THREE.Mesh(plaqueGeom, plaqueMat);
+      plaque.position.set(0, 15.5, -45);
+      clockGroup.add(plaque);
+
+      this.stationGroup.add(clockGroup);
+    }
+
+    createStationAtmosphericMist() {
+      const count = 1200;
+      const geom = new THREE.BufferGeometry();
+      const pos = new Float32Array(count * 3);
+
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        pos[i3]     = 1740 + Math.random() * 90;
+        pos[i3 + 1] = -83 + Math.random() * 14;
+        pos[i3 + 2] = -2220 + Math.random() * 380;
+      }
+
+      geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        color: 0xfef08a,
+        size: 1.6,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      this.stationMist = new THREE.Points(geom, mat);
+      this.stationGroup.add(this.stationMist);
+    }
+
+    createClosedCelestialGate() {
+      // Monumental Stone Portal Arch & Ornate Closed Gate at Platform Terminus (Task 5 Preview)
+      this.closedGateGroup = new THREE.Group();
+      this.closedGateGroup.position.set(1912, -84.0, -2220);
+      this.closedGateGroup.rotation.y = -Math.PI * 0.165;
+
+      // 1. Grand Stone Triumphal Archway
+      const archPillarGeom = new THREE.BoxGeometry(4.5, 26, 4.5);
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.75,
+        metalness: 0.15,
+        emissive: 0x0f172a,
+        emissiveIntensity: 0.2
+      });
+
+      const leftPillar = new THREE.Mesh(archPillarGeom, stoneMat);
+      leftPillar.position.set(-11, 13, 0);
+      this.closedGateGroup.add(leftPillar);
+
+      const rightPillar = new THREE.Mesh(archPillarGeom, stoneMat);
+      rightPillar.position.set(11, 13, 0);
+      this.closedGateGroup.add(rightPillar);
+
+      const archLintelGeom = new THREE.BoxGeometry(28, 4.5, 5.0);
+      const lintel = new THREE.Mesh(archLintelGeom, stoneMat);
+      lintel.position.set(0, 26.5, 0);
+      this.closedGateGroup.add(lintel);
+
+      // 2. Closed Ornate Wrought-Iron & Brass Celestial Gate Doors
+      const gateDoorGeom = new THREE.BoxGeometry(10.2, 23.5, 0.45);
+      const gateDoorMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        metalness: 0.92,
+        roughness: 0.25,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.2
+      });
+
+      const leftDoor = new THREE.Mesh(gateDoorGeom, gateDoorMat);
+      leftDoor.position.set(-5.3, 12.0, 0);
+      this.closedGateGroup.add(leftDoor);
+
+      const rightDoor = new THREE.Mesh(gateDoorGeom, gateDoorMat);
+      rightDoor.position.set(5.3, 12.0, 0);
+      this.closedGateGroup.add(rightDoor);
+
+      // Brass Starburst Filigree Crest on Gate Center
+      const starCrestGeom = new THREE.TorusGeometry(3.2, 0.35, 8, 24);
+      const crestMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        metalness: 0.95,
+        roughness: 0.18,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.5
+      });
+      const crest = new THREE.Mesh(starCrestGeom, crestMat);
+      crest.position.set(0, 12.5, 0.35);
+      this.closedGateGroup.add(crest);
+
+      // Flanking Mystic Sconce Torches
+      const sconceGeom = new THREE.ConeGeometry(0.65, 1.8, 8);
+      const sconceMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      const sconceL = new THREE.Mesh(sconceGeom, sconceMat);
+      sconceL.position.set(-9.0, 15.0, 2.5);
+      this.closedGateGroup.add(sconceL);
+
+      const sconceR = new THREE.Mesh(sconceGeom, sconceMat);
+      sconceR.position.set(9.0, 15.0, 2.5);
+      this.closedGateGroup.add(sconceR);
+
+      const gateGlow = new THREE.PointLight(0xfef08a, 1.8, 45, 1.6);
+      gateGlow.position.set(0, 14.0, 4.0);
+      this.closedGateGroup.add(gateGlow);
+
+      this.stationGroup.add(this.closedGateGroup);
+    }
+
+    // ======================================================================
+    // PROCEDURAL 3D LOCOMOTIVE & CARRIAGES (Task 2)
     // ======================================================================
     createCinematicTrain() {
       this.trainGroup = new THREE.Group();
@@ -1188,7 +1545,6 @@
       const loco = new THREE.Group();
       loco.name = 'locomotive';
 
-      // Cowcatcher
       const cowGeom = new THREE.ConeGeometry(1.6, 2.2, 4);
       cowGeom.rotateY(Math.PI / 4);
       cowGeom.rotateX(Math.PI / 2);
@@ -1197,14 +1553,12 @@
       cowMesh.scale.set(1.2, 0.7, 1.0);
       loco.add(cowMesh);
 
-      // Boiler
       const boilerGeom = new THREE.CylinderGeometry(1.4, 1.4, 6.2, 28);
       boilerGeom.rotateX(Math.PI / 2);
       const boilerMesh = new THREE.Mesh(boilerGeom, mats.steelDark);
       boilerMesh.position.set(0, 2.1, 2.1);
       loco.add(boilerMesh);
 
-      // Brass Boiler Bands
       const bandGeom = new THREE.TorusGeometry(1.42, 0.05, 8, 28);
       const bandPositions = [0.2, 1.5, 2.8, 4.1];
       for (let pos of bandPositions) {
@@ -1213,14 +1567,12 @@
         loco.add(bandMesh);
       }
 
-      // Smokebox & Front Plate
       const frontPlateGeom = new THREE.SphereGeometry(1.4, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5);
       const frontPlate = new THREE.Mesh(frontPlateGeom, mats.steelDark);
       frontPlate.position.set(0, 2.1, 5.2);
       frontPlate.rotateX(Math.PI / 2);
       loco.add(frontPlate);
 
-      // Smokestack & Steam Dome
       const stackGeom = new THREE.CylinderGeometry(0.48, 0.35, 1.5, 18);
       const stack = new THREE.Mesh(stackGeom, mats.steelDark);
       stack.position.set(0, 3.8, 4.2);
@@ -1231,13 +1583,11 @@
       dome.position.set(0, 3.5, 1.8);
       loco.add(dome);
 
-      // Driver Cab
       const cabGeom = new THREE.BoxGeometry(3.2, 3.2, 3.6);
       const cab = new THREE.Mesh(cabGeom, mats.steelDark);
       cab.position.set(0, 2.6, -2.4);
       loco.add(cab);
 
-      // Glowing Windows
       const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
       const winGeom = new THREE.PlaneGeometry(0.9, 0.75);
       const winL = new THREE.Mesh(winGeom, winMat);
@@ -1250,7 +1600,6 @@
       winR.rotateY(Math.PI / 2);
       loco.add(winR);
 
-      // Wheels & Side Rods
       const wheelGeom = new THREE.CylinderGeometry(1.15, 1.15, 0.32, 24);
       wheelGeom.rotateZ(Math.PI / 2);
       const wheelZ = [0.2, 2.4, 4.4];
@@ -1278,10 +1627,9 @@
       loco.add(rodR);
       this.sideRods.push(rodR);
 
-      // Headlight & Volumetric Light Beam
-      const headlightCasingGeom = new THREE.CylinderGeometry(0.55, 0.42, 0.8, 18);
-      headlightCasingGeom.rotateX(Math.PI / 2);
-      const casing = new THREE.Mesh(headlightCasingGeom, mats.brass);
+      const casingGeom = new THREE.CylinderGeometry(0.55, 0.42, 0.8, 18);
+      casingGeom.rotateX(Math.PI / 2);
+      const casing = new THREE.Mesh(casingGeom, mats.brass);
       casing.position.set(0, 3.4, 5.4);
       loco.add(casing);
 
@@ -1447,20 +1795,17 @@
     }
 
     // ======================================================================
-    // MARINE LIFE & UNDERWATER CAUSTICS ANIMATION
+    // MARINE LIFE & STATION LIGHT ANIMATION
     // ======================================================================
     updateMarineLife(delta, time) {
+      if (this.currentScene !== 'aquarium' && this.currentScene !== 'earth') return;
       if (!this.aquariumCurve) return;
 
-      // 1. Fish Swimming Animation
       for (let fish of this.fishList) {
         const u = fish.userData;
         u.orbitAngle += u.orbitSpeed * delta * 0.7;
 
         const ptCenter = this.aquariumCurve.getPointAt(u.uCenter);
-        const tan = this.aquariumCurve.getTangentAt(u.uCenter).normalize();
-        const side = new THREE.Vector3().crossVectors(tan, new THREE.Vector3(0, 1, 0)).normalize();
-
         const x = ptCenter.x + Math.cos(u.orbitAngle) * u.orbitRadius;
         const y = ptCenter.y + u.heightOffset + Math.sin(time * 1.5 + u.tailWagPhase) * 1.8;
         const z = ptCenter.z + Math.sin(u.orbitAngle) * u.orbitRadius;
@@ -1479,7 +1824,6 @@
         }
       }
 
-      // 2. Jellyfish Bell Pulsation & Tentacle Waves
       for (let jf of this.jellyfishList) {
         const u = jf.userData;
         const pulse = Math.sin(time * u.pulseSpeed + u.pulsePhase);
@@ -1495,7 +1839,6 @@
 
         jf.position.y = u.baseY + Math.sin(time * u.driftSpeed + u.pulsePhase) * 3.5;
 
-        // Wave motion down tentacles
         for (let t = 0; t < jf.userData.tentacles.length; t++) {
           const line = jf.userData.tentacles[t];
           const posAttr = line.geometry.attributes.position;
@@ -1507,24 +1850,42 @@
         }
       }
 
-      // 3. Caustic Light Ray Shimmer
       for (let ray of this.causticRays) {
         ray.material.opacity = ray.userData.baseOpacity + Math.sin(time * 1.8 + ray.userData.seed) * 0.05;
         ray.rotation.z = Math.sin(time * 0.6 + ray.userData.seed) * 0.04;
       }
 
-      // 4. Kelp Fronds Swaying
       for (let kelp of this.kelpFronds) {
         kelp.rotation.z = Math.sin(time * 1.2 + kelp.userData.phase) * 0.16;
       }
 
-      // 5. Marine Snow Drift
       if (this.marineSnow) {
         const posAttr = this.marineSnow.geometry.attributes.position;
         for (let i = 1; i < posAttr.count; i += 3) {
           let y = posAttr.getY(i) - delta * 2.2;
           if (y < -115) y = -60;
           posAttr.setY(i, y);
+        }
+        posAttr.needsUpdate = true;
+      }
+    }
+
+    updateStationAtmosphere(delta, time) {
+      if (this.currentScene !== 'station') return;
+
+      // Subtle lantern light flickering / breathing
+      for (let item of this.stationLanterns) {
+        const flicker = Math.sin(time * 2.4 + item.seed) * 0.12;
+        item.light.intensity = item.baseIntensity + flicker;
+      }
+
+      // Station mist drift
+      if (this.stationMist) {
+        const posAttr = this.stationMist.geometry.attributes.position;
+        for (let i = 0; i < posAttr.count; i++) {
+          let z = posAttr.getZ(i) + delta * 1.8;
+          if (z > -1840) z = -2220;
+          posAttr.setZ(i, z);
         }
         posAttr.needsUpdate = true;
       }
@@ -1585,7 +1946,7 @@
     }
 
     engageGalaxy() {
-      if (this.isEngaged && (this.trainState === 'cruising' || this.trainState === 'aquarium_tunnel')) {
+      if (this.isEngaged && (this.trainState === 'station_parked' || this.trainState === 'station_arrival')) {
         this.resetView();
         return;
       }
@@ -1630,6 +1991,7 @@
       this.trainSpeed = 0.0;
       this.chimePlayed = false;
       this.oceanSoundPlayed = false;
+      this.stationArrivalSoundPlayed = false;
 
       this.targetCamPos = Object.assign({}, this.baseCamPos);
       this.targetLookAt = { x: 0, y: 0, z: 0 };
@@ -1638,10 +2000,12 @@
       if (this.headlightLensMat) this.headlightLensMat.emissive.setHex(0x000000);
       if (this.coneMat) this.coneMat.opacity = 0;
 
-      // Reset fog & lighting
       this.scene.fog.color.setHex(0x030614);
       this.scene.fog.density = 0.0016;
-      if (this.ambientLight) this.ambientLight.color.setHex(0x1e1b4b);
+      if (this.ambientLight) {
+        this.ambientLight.color.setHex(0x1e1b4b);
+        this.ambientLight.intensity = 1.25;
+      }
 
       const beacon = document.getElementById('galaxyBeacon');
       const beaconText = document.getElementById('galaxyBeaconText');
@@ -1714,6 +2078,35 @@
       } catch (e) {}
     }
 
+    playStationArrivalSigh() {
+      if (this.stationArrivalSoundPlayed) return;
+      this.stationArrivalSoundPlayed = true;
+
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+
+        // Warm steam dissipation sigh & soothing arrival chime
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440.0, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(329.63, ctx.currentTime + 1.2);
+
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.08, ctx.currentTime + 0.3);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 3.2);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 3.3);
+      } catch (e) {}
+    }
+
     // ======================================================================
     // UNIFIED CINEMATIC ANIMATION LOOP
     // ======================================================================
@@ -1742,6 +2135,9 @@
 
       // Marine life animation (Task 3 Scene C)
       this.updateMarineLife(delta, time);
+
+      // Station atmosphere & lantern breathing (Task 4)
+      this.updateStationAtmosphere(delta, time);
 
       // ====================================================================
       // CINEMATIC JOURNEY STATE MACHINE
@@ -1787,7 +2183,7 @@
             beaconText.innerHTML = '<span class="status-dot-active">✦</span> Headlights Primed · Boiler Pressure Rising';
           }
         }
-        // Stage 3: Milky Way Cruising (4.2s - End of Perseus Arm)
+        // Stage 3: Milky Way Cruising (Task 1 & 2)
         else if (this.currentScene === 'milkyway') {
           if (this.trainState !== 'cruising') {
             this.trainState = 'cruising';
@@ -1818,7 +2214,6 @@
             }));
           }
 
-          // Companion Tracking Camera
           const ptLoco = this.locomotiveGroup.position;
           const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
           const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
@@ -1859,7 +2254,6 @@
             }));
           }
 
-          // Camera showing Earth majestic in view
           const ptLoco = this.locomotiveGroup.position;
           const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
           const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
@@ -1875,7 +2269,7 @@
             z: this.earthGroup.position.z * 0.4 + ptLoco.z * 0.6
           };
         }
-        // Stage 5: Underwater Aquarium Tunnel Cruise (Task 3 Scene B & C)
+        // Stage 5: Underwater Aquarium Voyage & Exit Transition (Task 3 & 4)
         else if (this.currentScene === 'aquarium') {
           this.targetSpeed = 0.034;
           this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 0.85);
@@ -1889,16 +2283,27 @@
             this.ambientLight.intensity = 1.45;
           }
 
-          // Loop gentle cruise through aquarium
+          // Transition to Final Railway Station (Task 4)
           if (this.trainProgress >= 0.94) {
-            this.trainProgress = 0.12;
+            this.currentScene = 'station';
+            this.trainState = 'station_approach';
+            this.activeTrackCurve = this.stationCurve;
+            this.trainProgress = 0.02;
+
+            const coords = document.getElementById('galaxyCoords');
+            if (coords) coords.textContent = 'Terminus Stellae · The Final Station · Platform Track 01';
+            const beaconText = document.getElementById('galaxyBeaconText');
+            if (beaconText) beaconText.innerHTML = '<span class="status-dot-active">✦</span> Approaching Terminus Stellae';
+
+            window.dispatchEvent(new CustomEvent('train:scene_transition', {
+              detail: { scene: 'station_approach' }
+            }));
           }
 
           const ptLoco = this.locomotiveGroup.position;
           const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
           const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
 
-          // Companion Tracking Outside Glass Tunnel with Fish crossing view
           this.targetCamPos = {
             x: ptLoco.x + side.x * 16.0 + tanLoco.x * -10.0,
             y: ptLoco.y + 6.0,
@@ -1910,6 +2315,68 @@
             z: ptLoco.z + tanLoco.z * 20.0
           };
         }
+        // Stage 6: The Final Railway Station Arrival & Smooth Stopping (Task 4)
+        else if (this.currentScene === 'station') {
+          // Soft atmospheric fog and warm amber station ambient light
+          this.scene.fog.color.lerp(new THREE.Color(0x0f172a), 0.05);
+          this.scene.fog.density = 0.0022;
+          if (this.ambientLight) {
+            this.ambientLight.color.lerp(new THREE.Color(0xfef08a), 0.03);
+            this.ambientLight.intensity = 1.35;
+          }
+
+          // Physical progressive deceleration onto the platform berth
+          if (this.trainProgress < 0.72) {
+            // Approaching along platform: gently ramp down speed
+            this.targetSpeed = 0.022 * (1.0 - (this.trainProgress / 0.72) * 0.65);
+            this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 1.2);
+            this.trainProgress += this.trainSpeed * delta;
+          } else if (this.trainProgress < 0.88) {
+            // Final stopping glide
+            this.trainState = 'station_arrival';
+            this.targetSpeed = 0.003;
+            this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 1.6);
+            this.trainProgress += this.trainSpeed * delta;
+          } else {
+            // Full complete stop at platform berth!
+            if (this.trainState !== 'station_parked') {
+              this.trainState = 'station_parked';
+              this.trainSpeed = 0.0;
+              this.playStationArrivalSigh();
+
+              // Softly dim headlights to resting station idle
+              if (this.headlightSpot) this.headlightSpot.intensity = 1.4;
+              if (this.coneMat) this.coneMat.opacity = 0.08;
+
+              const beaconText = document.getElementById('galaxyBeaconText');
+              if (beaconText) {
+                beaconText.innerHTML = '<span class="status-dot-active">✦</span> Terminus Stellae · Arrival Completed';
+              }
+
+              window.dispatchEvent(new CustomEvent('train:station_arrival_completed', {
+                detail: { platform: 'Track 01', gateStatus: 'closed_and_locked' }
+              }));
+            }
+          }
+
+          // Cinematic Arrival Camera: Frames locomotive, glowing passenger cars,
+          // platform promenade, and the closed monumental gate at the terminus
+          const ptLoco = this.locomotiveGroup.position;
+          const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
+          const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
+
+          // Settle into an elegant three-quarter platform perspective
+          this.targetCamPos = {
+            x: ptLoco.x + side.x * 24.0 + tanLoco.x * -14.0,
+            y: ptLoco.y + 7.5,
+            z: ptLoco.z + side.z * 24.0 + tanLoco.z * -14.0
+          };
+          this.targetLookAt = {
+            x: ptLoco.x + tanLoco.x * 28.0,
+            y: ptLoco.y + 4.5,
+            z: ptLoco.z + tanLoco.z * 28.0
+          };
+        }
 
         this.updateTrainPositions(delta);
       }
@@ -1918,8 +2385,8 @@
       this.mouse.x += (this.mouse.targetX - this.mouse.x) * 0.045;
       this.mouse.y += (this.mouse.targetY - this.mouse.y) * 0.045;
 
-      const camTargetX = this.targetCamPos.x + this.mouse.x * (this.currentScene === 'aquarium' ? 1.5 : 1.0);
-      const camTargetY = this.targetCamPos.y + this.mouse.y * (this.currentScene === 'aquarium' ? 1.5 : 1.0);
+      const camTargetX = this.targetCamPos.x + this.mouse.x * (this.currentScene === 'station' ? 1.8 : 1.2);
+      const camTargetY = this.targetCamPos.y + this.mouse.y * (this.currentScene === 'station' ? 1.8 : 1.2);
       const camTargetZ = this.targetCamPos.z;
 
       const camLerp = this.trainState === 'parked' ? 0.045 : 0.055;
@@ -1937,7 +2404,7 @@
     }
 
     // ======================================================================
-    // 2D CANVAS FALLBACK (Graceful Degrade if WebGL Disabled)
+    // 2D CANVAS FALLBACK
     // ======================================================================
     initCanvasFallback() {
       const canvas = document.createElement('canvas');
