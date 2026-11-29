@@ -1,6 +1,6 @@
 /**
- * THE CINEMATIC FAREWELL JOURNEY — MILKY WAY TO TERMINUS STELLAE
- * Comprehensive WebGL2 simulation powering Scene 1, 2, 3, and 4.
+ * THE CINEMATIC FAREWELL JOURNEY — MILKY WAY TO THE MYSTERIOUS BOOK
+ * Comprehensive WebGL2 simulation powering Scene 1, 2, 3, 4, and 5.
  * 
  * Journey Sequence:
  * - Scene 1: Photorealistic 3D spiral Milky Way Galaxy (Task 1).
@@ -9,6 +9,8 @@
  * - Scene 3B & 3C: Atmospheric Ingress & Deep Underwater Aquarium Glass Tunnel (Task 3).
  * - Scene 4: Aquarium Exit, Terminus Stellae Grand Railway Station Arrival,
  *            Physical Exponential Deceleration, and Closed Celestial Gate (Task 4).
+ * - Scene 5: Cinematic Gate-Opening Sequence, Mysterious Hardcover Book on Lectern,
+ *            Interactive Hover/Click Discovery and Audio Synthesis (Task 5).
  * 
  * Hardware Compatibility:
  * AMD Ryzen 7320U (Radeon 610M) & mobile devices.
@@ -57,6 +59,7 @@
       this.coreGlowMesh = null;
       this.nebulaPlanes = [];
       this.raycaster = null;
+      this.pointer = new THREE.Vector2();
 
       // Base camera positioning
       this.baseCamPos = { x: 28, y: 155, z: 275 };
@@ -79,7 +82,8 @@
       this.starlightBeams = [];
 
       this.trainState = 'parked'; 
-      // 'parked' | 'approaching' | 'igniting' | 'cruising' | 'earth_approach' | 'aquarium_tunnel' | 'station_approach' | 'station_arrival' | 'station_parked'
+      // 'parked' | 'approaching' | 'igniting' | 'cruising' | 'earth_approach' | 'aquarium_tunnel' 
+      // | 'station_approach' | 'station_arrival' | 'station_parked' | 'gate_approaching' | 'gate_opening' | 'book_revealed'
       this.trainProgress = 0.075;
       this.trainSpeed = 0.0;
       this.targetSpeed = 0.0;
@@ -89,7 +93,7 @@
       this.chimePlayed = false;
 
       // ======================================================================
-      // MULTI-STAGE TRACKS & WORLDS (Tasks 2, 3 & 4)
+      // MULTI-STAGE TRACKS & WORLDS (Tasks 2, 3, 4 & 5)
       // ======================================================================
       this.currentScene = 'milkyway'; // 'milkyway' | 'earth' | 'aquarium' | 'station'
       this.activeTrackCurve = null;
@@ -128,6 +132,23 @@
       this.closedGateGroup = null;
       this.stationArrivalSoundPlayed = false;
 
+      // ======================================================================
+      // GATE & MYSTERIOUS BOOK STATE (Task 5)
+      // ======================================================================
+      this.leftGateHinge = null;
+      this.rightGateHinge = null;
+      this.gateOpenProgress = 0.0;
+      this.gateApproachTimer = 0.0;
+      this.stationStopTimer = 0.0;
+      this.bookGroup = null;
+      this.bookMesh = null;
+      this.bookCoverMat = null;
+      this.bookHovered = false;
+      this.bookDiscovered = false;
+      this.gateUnlockSoundPlayed = false;
+      this.bookSelectSoundPlayed = false;
+      this.sanctuarySpotlight = null;
+
       // Lighting transition references
       this.ambientLight = null;
       this.coreLight = null;
@@ -161,7 +182,7 @@
 
         this.bindEvents();
         this.animate();
-        console.log('[MilkyWay] Photorealistic galaxy, locomotive, Earth, aquarium & final station initialized.');
+        console.log('[MilkyWay] Complete photorealistic universe & mystery book sequence initialized.');
       } catch (err) {
         console.error('[MilkyWay] WebGL initialization failed:', err);
         this.initCanvasFallback();
@@ -482,7 +503,6 @@
     // CONTINUOUS MULTI-STAGE RAILWAY TRACKS (Tasks 2, 3 & 4)
     // ======================================================================
     createContinuousRailways() {
-      // 1. Milky Way Railway Curve (Perseus Arm Outer Rim)
       this.milkyWayCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-145, 24, 185),
         new THREE.Vector3(-75, 18, 125),
@@ -493,7 +513,6 @@
         new THREE.Vector3(360, 68, -280)
       ]);
 
-      // 2. Earth Approach Railway Curve (Connecting into Sol System Orbit)
       this.earthCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(360, 68, -280),
         new THREE.Vector3(480, 84, -398),
@@ -504,7 +523,6 @@
         new THREE.Vector3(980, -18, -960)
       ]);
 
-      // 3. Aquarium Tunnel Railway Curve (Deep Oceanic Canyon & Submarine Glass Tunnel)
       this.aquariumCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(980, -18, -960),
         new THREE.Vector3(1030, -55, -1050),
@@ -515,7 +533,6 @@
         new THREE.Vector3(1440, -98, -1620)
       ]);
 
-      // 4. Final Railway Station Curve (Task 4: Terminus Stellae Platform Berth)
       this.stationCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(1440, -98, -1620),
         new THREE.Vector3(1525, -92, -1725),
@@ -527,9 +544,8 @@
       ]);
 
       this.activeTrackCurve = this.milkyWayCurve;
-      this.railwayCurve = this.milkyWayCurve; // backwards compatibility
+      this.railwayCurve = this.milkyWayCurve;
 
-      // Build 3D physical tracks
       this.milkyWayRailwayGroup = this.buildTrackMesh(this.milkyWayCurve, { isSpace: true });
       this.earthRailwayGroup = this.buildTrackMesh(this.earthCurve, { isSpace: true });
       this.aquariumRailwayGroup = this.buildTrackMesh(this.aquariumCurve, { isSpace: false, color: 0x0284c7 });
@@ -805,7 +821,6 @@
       this.aquariumGroup = new THREE.Group();
       this.aquariumGroup.name = 'aquariumEnvironment';
 
-      // 1. Transparent Curved Glass Tunnel
       const tunnelGeom = new THREE.TubeGeometry(this.aquariumCurve, 140, 7.6, 18, false);
       const glassMat = new THREE.MeshPhysicalMaterial({
         color: 0x93e5f8,
@@ -821,7 +836,6 @@
       this.aquariumTunnel = new THREE.Mesh(tunnelGeom, glassMat);
       this.aquariumGroup.add(this.aquariumTunnel);
 
-      // 2. Structural Titanium Arch Frames (Ribs)
       const ribCount = 36;
       const ribGeom = new THREE.TorusGeometry(7.75, 0.32, 8, 24, Math.PI * 1.55);
       const ribMat = new THREE.MeshStandardMaterial({
@@ -842,7 +856,6 @@
         this.aquariumGroup.add(ribMesh);
       }
 
-      // 3. Ingress & Exit Portal Arches
       const portalGeom = new THREE.TorusGeometry(10.5, 1.4, 12, 32);
       const portalMat = new THREE.MeshStandardMaterial({
         color: 0x0ea5e9,
@@ -859,7 +872,6 @@
       inMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), inTan);
       this.aquariumGroup.add(inMesh);
 
-      // Aquarium Exit Portal Arch (leads to station approach cutting)
       const outPt = this.aquariumCurve.getPointAt(0.96);
       const outTan = this.aquariumCurve.getTangentAt(0.96).normalize();
       const outMesh = new THREE.Mesh(portalGeom, portalMat);
@@ -867,7 +879,6 @@
       outMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), outTan);
       this.aquariumGroup.add(outMesh);
 
-      // 4. Underwater Ocean Floor
       const seabedGeom = new THREE.PlaneGeometry(320, 800, 32, 64);
       const seabedMat = new THREE.MeshStandardMaterial({
         color: 0x0c2538,
@@ -879,7 +890,6 @@
       seabed.position.set(1210, -107, -1290);
       this.aquariumGroup.add(seabed);
 
-      // 5. Corals, Caustics & Marine Life
       this.createCoralReefs();
       this.createCausticRays();
       this.createMarineLife();
@@ -1138,14 +1148,13 @@
     }
 
     // ======================================================================
-    // TASK 4: THE FINAL RAILWAY STATION & CLOSED CELESTIAL GATE
+    // TASK 4 & 5: TERMINUS STELLAE, HINGED CELESTIAL GATE & MYSTERIOUS BOOK
     // ======================================================================
     createFinalStationEnvironment() {
       this.stationGroup = new THREE.Group();
       this.stationGroup.name = 'terminusStellaeStation';
 
       // 1. Polished Flagstone Passenger Platform Deck
-      // Spans parallel to the arrival track curve from z = -1820 to z = -2210
       const platGeom = new THREE.BoxGeometry(22, 2.6, 380);
       const platTexture = this.createPlatformFlagstoneTexture();
       const platMat = new THREE.MeshStandardMaterial({
@@ -1155,12 +1164,10 @@
         metalness: 0.18
       });
       this.stationPlatform = new THREE.Mesh(platGeom, platMat);
-      // Offset platform to the right side of the arrival track
       this.stationPlatform.position.set(1788, -83.7, -2020);
-      this.stationPlatform.rotation.y = -Math.PI * 0.165; // aligns along track tangent
+      this.stationPlatform.rotation.y = -Math.PI * 0.165;
       this.stationGroup.add(this.stationPlatform);
 
-      // Amber Platform Safety Edge Tactile Strip
       const edgeGeom = new THREE.BoxGeometry(0.8, 0.12, 380);
       const edgeMat = new THREE.MeshStandardMaterial({
         color: 0xf59e0b,
@@ -1172,20 +1179,20 @@
       edgeStrip.position.set(-9.8, 1.35, 0);
       this.stationPlatform.add(edgeStrip);
 
-      // 2. Grand Arched Glass & Wrought-Iron Canopy Roof
+      // 2. Grand Arched Canopy Roof
       this.createStationCanopy();
 
       // 3. Fluted Victorian Columns & Warm Platform Lanterns
       this.createStationColumnsAndLanterns();
 
-      // 4. Vintage Hanging Bronze Station Clock & Ornate Terminus Sign
+      // 4. Vintage Clock & Station Nameplate
       this.createStationClockAndSign();
 
-      // 5. Atmospheric Platform Mist & Warm Light Particles
+      // 5. Atmospheric Platform Mist
       this.createStationAtmosphericMist();
 
-      // 6. Monumental Closed Celestial Gate (Task 5 Architecture Hook)
-      this.createClosedCelestialGate();
+      // 6. Hinged Monumental Celestial Gate & Sanctuary Book (Task 5)
+      this.createHingedGateAndMysteriousBook();
 
       this.scene.add(this.stationGroup);
     }
@@ -1199,7 +1206,6 @@
       ctx.fillStyle = '#1e293b';
       ctx.fillRect(0, 0, 512, 512);
 
-      // Flagstone grid with subtle mortar lines
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3;
       const rows = 16;
@@ -1212,7 +1218,6 @@
         for (let c = -1; c <= cols; c++) {
           const x = c * cw + offset;
           const y = r * rh;
-          // Random flagstone shade variation
           const shade = 35 + Math.floor(Math.random() * 25);
           ctx.fillStyle = `rgb(${shade}, ${shade + 8}, ${shade + 18})`;
           ctx.fillRect(x + 2, y + 2, cw - 4, rh - 4);
@@ -1256,11 +1261,9 @@
         depthWrite: false
       });
 
-      // Arch Truss Rings
       for (let a = 0; a < archCount; a++) {
         const zPos = -180 + a * archSpacing;
 
-        // Curved iron arch truss
         const trussCurve = new THREE.EllipseCurve(
           0, 0, spanWidth / 2, archHeight, 0, Math.PI, false, 0
         );
@@ -1270,7 +1273,6 @@
         const trussMesh = new THREE.Mesh(trussGeom, ironFrameMat);
         canopyGroup.add(trussMesh);
 
-        // Cross Ties between arches
         if (a < archCount - 1) {
           const glassPanelGeom = new THREE.PlaneGeometry(spanWidth * 0.9, archSpacing - 1.5);
           glassPanelGeom.rotateX(Math.PI / 2);
@@ -1312,12 +1314,10 @@
       for (let i = 0; i < colCount; i++) {
         const zPos = -170 + i * spacing;
 
-        // Pillar on Platform edge
         const colMesh = new THREE.Mesh(columnGeom, ironMat);
         colMesh.position.set(-6.5, 9.5, zPos);
         colGroup.add(colMesh);
 
-        // Brass Base & Capital Rings
         const ringGeom = new THREE.TorusGeometry(0.85, 0.12, 8, 18);
         ringGeom.rotateX(Math.PI / 2);
         const baseRing = new THREE.Mesh(ringGeom, brassMat);
@@ -1328,18 +1328,15 @@
         capRing.position.set(-6.5, 17.5, zPos);
         colGroup.add(capRing);
 
-        // Decorative Curved Bracket for Lantern
         const bracketArmGeom = new THREE.BoxGeometry(2.4, 0.25, 0.25);
         const bracketArm = new THREE.Mesh(bracketArmGeom, ironMat);
         bracketArm.position.set(-5.3, 16.5, zPos);
         colGroup.add(bracketArm);
 
-        // Hanging Victorian Amber Lantern
         const lanternMesh = new THREE.Mesh(lanternCageGeom, lanternGlassMat);
         lanternMesh.position.set(-4.1, 15.2, zPos);
         colGroup.add(lanternMesh);
 
-        // Warm Platform Light Source
         const lanternLight = new THREE.PointLight(0xfef08a, 1.25, 38, 1.8);
         lanternLight.position.set(-4.1, 15.0, zPos);
         colGroup.add(lanternLight);
@@ -1360,7 +1357,6 @@
       clockGroup.position.set(1788, -83.7, -2020);
       clockGroup.rotation.y = -Math.PI * 0.165;
 
-      // Double-faced Bronze Station Clock hanging mid-concourse
       const clockGeom = new THREE.CylinderGeometry(2.2, 2.2, 0.8, 24);
       clockGeom.rotateZ(Math.PI / 2);
       const clockMat = new THREE.MeshStandardMaterial({
@@ -1374,7 +1370,6 @@
       clockFace.position.set(0, 18.5, -45);
       clockGroup.add(clockFace);
 
-      // Station Nameplate Plaque
       const plaqueGeom = new THREE.BoxGeometry(16, 2.2, 0.6);
       const plaqueMat = new THREE.MeshStandardMaterial({
         color: 0x0f172a,
@@ -1415,13 +1410,16 @@
       this.stationGroup.add(this.stationMist);
     }
 
-    createClosedCelestialGate() {
-      // Monumental Stone Portal Arch & Ornate Closed Gate at Platform Terminus (Task 5 Preview)
+    // ======================================================================
+    // TASK 5: HINGED GATE OPENING SEQUENCE & MYSTERIOUS BOOK REVEAL
+    // ======================================================================
+    createHingedGateAndMysteriousBook() {
       this.closedGateGroup = new THREE.Group();
+      this.closedGateGroup.name = 'celestialSanctuaryGate';
       this.closedGateGroup.position.set(1912, -84.0, -2220);
       this.closedGateGroup.rotation.y = -Math.PI * 0.165;
 
-      // 1. Grand Stone Triumphal Archway
+      // 1. Grand Stone Archway
       const archPillarGeom = new THREE.BoxGeometry(4.5, 26, 4.5);
       const stoneMat = new THREE.MeshStandardMaterial({
         color: 0x1e293b,
@@ -1444,7 +1442,7 @@
       lintel.position.set(0, 26.5, 0);
       this.closedGateGroup.add(lintel);
 
-      // 2. Closed Ornate Wrought-Iron & Brass Celestial Gate Doors
+      // 2. Kinematic Hinged Gate Doors
       const gateDoorGeom = new THREE.BoxGeometry(10.2, 23.5, 0.45);
       const gateDoorMat = new THREE.MeshStandardMaterial({
         color: 0x0f172a,
@@ -1454,13 +1452,21 @@
         emissiveIntensity: 0.2
       });
 
-      const leftDoor = new THREE.Mesh(gateDoorGeom, gateDoorMat);
-      leftDoor.position.set(-5.3, 12.0, 0);
-      this.closedGateGroup.add(leftDoor);
+      // Left Door Hinge Pivot (anchored at left pillar edge x = -10.5)
+      this.leftGateHinge = new THREE.Group();
+      this.leftGateHinge.position.set(-10.5, 12.0, 0);
+      const leftDoorMesh = new THREE.Mesh(gateDoorGeom, gateDoorMat);
+      leftDoorMesh.position.set(5.2, 0, 0);
+      this.leftGateHinge.add(leftDoorMesh);
+      this.closedGateGroup.add(this.leftGateHinge);
 
-      const rightDoor = new THREE.Mesh(gateDoorGeom, gateDoorMat);
-      rightDoor.position.set(5.3, 12.0, 0);
-      this.closedGateGroup.add(rightDoor);
+      // Right Door Hinge Pivot (anchored at right pillar edge x = +10.5)
+      this.rightGateHinge = new THREE.Group();
+      this.rightGateHinge.position.set(10.5, 12.0, 0);
+      const rightDoorMesh = new THREE.Mesh(gateDoorGeom, gateDoorMat);
+      rightDoorMesh.position.set(-5.2, 0, 0);
+      this.rightGateHinge.add(rightDoorMesh);
+      this.closedGateGroup.add(this.rightGateHinge);
 
       // Brass Starburst Filigree Crest on Gate Center
       const starCrestGeom = new THREE.TorusGeometry(3.2, 0.35, 8, 24);
@@ -1472,8 +1478,8 @@
         emissiveIntensity: 0.5
       });
       const crest = new THREE.Mesh(starCrestGeom, crestMat);
-      crest.position.set(0, 12.5, 0.35);
-      this.closedGateGroup.add(crest);
+      crest.position.set(5.2, 0.5, 0.35);
+      this.leftGateHinge.add(crest);
 
       // Flanking Mystic Sconce Torches
       const sconceGeom = new THREE.ConeGeometry(0.65, 1.8, 8);
@@ -1487,11 +1493,194 @@
       sconceR.position.set(9.0, 15.0, 2.5);
       this.closedGateGroup.add(sconceR);
 
-      const gateGlow = new THREE.PointLight(0xfef08a, 1.8, 45, 1.6);
-      gateGlow.position.set(0, 14.0, 4.0);
-      this.closedGateGroup.add(gateGlow);
+      // 3. The Celestial Sanctuary Chamber Beyond Gate
+      this.createSanctuaryAndBook();
 
       this.stationGroup.add(this.closedGateGroup);
+    }
+
+    createSanctuaryAndBook() {
+      const sanctFloorGeom = new THREE.BoxGeometry(42, 2.0, 68);
+      const sanctFloorMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.45,
+        metalness: 0.3
+      });
+      const sanctFloor = new THREE.Mesh(sanctFloorGeom, sanctFloorMat);
+      sanctFloor.position.set(0, -1.0, -34);
+      this.closedGateGroup.add(sanctFloor);
+
+      const lecternGroup = new THREE.Group();
+      lecternGroup.position.set(0, 0, -32);
+
+      const plinthBaseGeom = new THREE.CylinderGeometry(3.6, 4.2, 1.2, 16);
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.65,
+        metalness: 0.2
+      });
+      const plinthBase = new THREE.Mesh(plinthBaseGeom, stoneMat);
+      plinthBase.position.y = 0.6;
+      lecternGroup.add(plinthBase);
+
+      const shaftGeom = new THREE.CylinderGeometry(1.6, 2.0, 6.5, 16);
+      const shaft = new THREE.Mesh(shaftGeom, stoneMat);
+      shaft.position.y = 4.45;
+      lecternGroup.add(shaft);
+
+      const capitalGeom = new THREE.BoxGeometry(6.2, 0.8, 6.2);
+      const capital = new THREE.Mesh(capitalGeom, stoneMat);
+      capital.position.y = 8.1;
+      lecternGroup.add(capital);
+
+      const plateGeom = new THREE.BoxGeometry(6.4, 0.3, 7.8);
+      const velvetMat = new THREE.MeshStandardMaterial({
+        color: 0x1e1b4b,
+        roughness: 0.85,
+        metalness: 0.1
+      });
+      const readingPlate = new THREE.Mesh(plateGeom, velvetMat);
+      readingPlate.position.set(0, 8.8, 0);
+      readingPlate.rotation.x = Math.PI * 0.13;
+      lecternGroup.add(readingPlate);
+
+      // 4. The Mysterious Hardcover Book (Main Visual Focal Point)
+      this.bookGroup = new THREE.Group();
+      this.bookGroup.name = 'mysteriousBook';
+      this.bookGroup.position.set(0, 0.72, 0);
+
+      const coverTexture = this.createBookCoverTexture();
+      this.bookCoverMat = new THREE.MeshStandardMaterial({
+        map: coverTexture,
+        color: 0xffffff,
+        roughness: 0.38,
+        metalness: 0.28,
+        emissive: 0x78350f,
+        emissiveIntensity: 0.22
+      });
+
+      const coverBoardGeom = new THREE.BoxGeometry(5.4, 0.16, 7.2);
+      const frontCover = new THREE.Mesh(coverBoardGeom, this.bookCoverMat);
+      frontCover.position.set(0, 0.58, 0);
+      this.bookGroup.add(frontCover);
+
+      const backCover = new THREE.Mesh(coverBoardGeom, this.bookCoverMat);
+      backCover.position.set(0, -0.58, 0);
+      this.bookGroup.add(backCover);
+
+      const spineGeom = new THREE.CylinderGeometry(0.65, 0.65, 7.2, 16, 1, false, -Math.PI / 2, Math.PI);
+      spineGeom.rotateX(Math.PI / 2);
+      const spineMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.45,
+        metalness: 0.3,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.25
+      });
+      const spine = new THREE.Mesh(spineGeom, spineMat);
+      spine.position.set(-2.7, 0, 0);
+      this.bookGroup.add(spine);
+
+      for (let r = 0; r < 4; r++) {
+        const ribGeom = new THREE.TorusGeometry(0.68, 0.06, 6, 16, Math.PI);
+        ribGeom.rotateY(Math.PI / 2);
+        const ribMesh = new THREE.Mesh(ribGeom, this.bookCoverMat);
+        ribMesh.position.set(-2.7, 0, -2.4 + r * 1.6);
+        this.bookGroup.add(ribMesh);
+      }
+
+      const pagesGeom = new THREE.BoxGeometry(5.1, 1.02, 6.9);
+      const pagesMat = new THREE.MeshStandardMaterial({
+        color: 0xfef3c7,
+        roughness: 0.75,
+        metalness: 0.35,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.18
+      });
+      const pages = new THREE.Mesh(pagesGeom, pagesMat);
+      pages.position.set(0.12, 0, 0);
+      this.bookGroup.add(pages);
+
+      this.bookMesh = frontCover;
+      this.bookGroup.userData = { isBook: true };
+      frontCover.userData = { isBook: true };
+      readingPlate.add(this.bookGroup);
+
+      lecternGroup.add(readingPlate);
+      this.closedGateGroup.add(lecternGroup);
+
+      this.sanctuarySpotlight = new THREE.SpotLight(0xfef08a, 2.4, 55, Math.PI / 7.0, 0.35, 1.2);
+      this.sanctuarySpotlight.position.set(0, 24.0, -32);
+      this.sanctuarySpotlight.target = lecternGroup;
+      this.closedGateGroup.add(this.sanctuarySpotlight);
+    }
+
+    createBookCoverTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#080d1a';
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(28, 28, 456, 456);
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(38, 38, 436, 436);
+
+      const drawCorner = (x, y, dx, dy) => {
+        ctx.beginPath();
+        ctx.moveTo(x, y + dy * 45);
+        ctx.lineTo(x, y);
+        ctx.lineTo(x + dx * 45, y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(x + dx * 20, y + dy * 20, 10, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+      };
+      drawCorner(48, 48, 1, 1);
+      drawCorner(464, 48, -1, 1);
+      drawCorner(48, 464, 1, -1);
+      drawCorner(464, 464, -1, -1);
+
+      const cx = 256;
+      const cy = 256;
+
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 75, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fbbf24';
+      for (let i = 0; i < 8; i++) {
+        const angle = (i * Math.PI) / 4;
+        const outerR = (i % 2 === 0) ? 65 : 40;
+        const x = cx + Math.cos(angle) * outerR;
+        const y = cy + Math.sin(angle) * outerR;
+        if (i === 0) ctx.beginPath();
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      const texture = new THREE.CanvasTexture(canvas);
+      return texture;
     }
 
     // ======================================================================
@@ -1775,7 +1964,6 @@
         this.carriages[i].quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tanCoach);
       }
 
-      // Kinetic Wheel & Side Rod Movement
       if (this.trainSpeed > 0.00001) {
         this.wheelAngle += (this.trainSpeed * delta * 24.0) / this.wheelRadius;
 
@@ -1873,13 +2061,11 @@
     updateStationAtmosphere(delta, time) {
       if (this.currentScene !== 'station') return;
 
-      // Subtle lantern light flickering / breathing
       for (let item of this.stationLanterns) {
         const flicker = Math.sin(time * 2.4 + item.seed) * 0.12;
         item.light.intensity = item.baseIntensity + flicker;
       }
 
-      // Station mist drift
       if (this.stationMist) {
         const posAttr = this.stationMist.geometry.attributes.position;
         for (let i = 0; i < posAttr.count; i++) {
@@ -1889,10 +2075,15 @@
         }
         posAttr.needsUpdate = true;
       }
+
+      if (this.trainState === 'book_revealed' && this.bookCoverMat) {
+        const sheen = Math.sin(time * 2.0) * 0.08 + (this.bookHovered ? 0.45 : 0.22);
+        this.bookCoverMat.emissiveIntensity = sheen;
+      }
     }
 
     // ======================================================================
-    // EVENT BINDINGS & USER INTERACTION
+    // EVENT BINDINGS & USER INTERACTION (Task 5 Book Click & Hover)
     // ======================================================================
     bindEvents() {
       const handlePointer = (clientX, clientY) => {
@@ -1900,6 +2091,20 @@
         const ny = -(clientY / window.innerHeight) * 2 + 1;
         this.mouse.targetX = nx * 24;
         this.mouse.targetY = ny * 18;
+        this.pointer.x = nx;
+        this.pointer.y = ny;
+
+        if (this.trainState === 'book_revealed' && this.bookGroup) {
+          this.raycaster.setFromCamera(this.pointer, this.camera);
+          const intersects = this.raycaster.intersectObjects(this.bookGroup.children, true);
+          if (intersects.length > 0) {
+            this.bookHovered = true;
+            this.container.style.cursor = 'pointer';
+          } else {
+            this.bookHovered = false;
+            this.container.style.cursor = 'default';
+          }
+        }
       };
 
       window.addEventListener('mousemove', (e) => {
@@ -1916,6 +2121,24 @@
         if (e.target.closest('button, a, .modal-backdrop, .lightbox-backdrop, .goodbye-container, input, select')) {
           return;
         }
+
+        if (this.trainState === 'book_revealed' && this.bookGroup) {
+          const rect = this.renderer.domElement.getBoundingClientRect();
+          const clientX = e.clientX || (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientX : 0);
+          const clientY = e.clientY || (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : 0);
+          const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+          const ny = -((clientY - rect.top) / rect.height) * 2 + 1;
+          this.pointer.x = nx;
+          this.pointer.y = ny;
+
+          this.raycaster.setFromCamera(this.pointer, this.camera);
+          const intersects = this.raycaster.intersectObjects(this.bookGroup.children, true);
+          if (intersects.length > 0) {
+            this.triggerBookDiscovery();
+            return;
+          }
+        }
+
         this.engageGalaxy();
       };
 
@@ -1936,6 +2159,34 @@
       });
     }
 
+    triggerBookDiscovery() {
+      this.playBookSelectChime();
+
+      if (this.bookCoverMat) {
+        this.bookCoverMat.emissive.setHex(0xfef08a);
+        this.bookCoverMat.emissiveIntensity = 0.9;
+        setTimeout(() => {
+          if (this.bookCoverMat) {
+            this.bookCoverMat.emissive.setHex(0xd97706);
+            this.bookCoverMat.emissiveIntensity = 0.35;
+          }
+        }, 550);
+      }
+
+      const beaconText = document.getElementById('galaxyBeaconText');
+      if (beaconText) {
+        beaconText.innerHTML = '<span class="status-dot-active">✦</span> Mysterious Book Inspected · Awaiting Final Chapter (Task 6)';
+      }
+
+      const eventDetail = {
+        title: "Commander's Memory",
+        state: "closed_ready_for_puzzle",
+        timestamp: Date.now()
+      };
+      window.dispatchEvent(new CustomEvent('book:discovered', { detail: eventDetail }));
+      console.log('[MilkyWay] Mysterious Book inspected by user:', eventDetail);
+    }
+
     onResize() {
       const width = this.container.clientWidth || window.innerWidth;
       const height = this.container.clientHeight || window.innerHeight;
@@ -1946,7 +2197,7 @@
     }
 
     engageGalaxy() {
-      if (this.isEngaged && (this.trainState === 'station_parked' || this.trainState === 'station_arrival')) {
+      if (this.isEngaged && (this.trainState === 'book_revealed' || this.trainState === 'station_parked')) {
         this.resetView();
         return;
       }
@@ -1992,6 +2243,13 @@
       this.chimePlayed = false;
       this.oceanSoundPlayed = false;
       this.stationArrivalSoundPlayed = false;
+      this.gateUnlockSoundPlayed = false;
+      this.stationStopTimer = 0.0;
+      this.gateOpenProgress = 0.0;
+      this.gateApproachTimer = 0.0;
+
+      if (this.leftGateHinge) this.leftGateHinge.rotation.y = 0;
+      if (this.rightGateHinge) this.rightGateHinge.rotation.y = 0;
 
       this.targetCamPos = Object.assign({}, this.baseCamPos);
       this.targetLookAt = { x: 0, y: 0, z: 0 };
@@ -2017,6 +2275,7 @@
       if (coords) {
         coords.textContent = 'Sector 04 · Perseus Arm Outer Rim';
       }
+      this.container.style.cursor = 'default';
     }
 
     playStarlightChime() {
@@ -2087,7 +2346,6 @@
         if (!AudioContext) return;
         const ctx = new AudioContext();
 
-        // Warm steam dissipation sigh & soothing arrival chime
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 
@@ -2107,8 +2365,73 @@
       } catch (e) {}
     }
 
+    playGateUnlockSound() {
+      if (this.gateUnlockSoundPlayed) return;
+      this.gateUnlockSoundPlayed = true;
+
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220.0, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(146.83, ctx.currentTime + 0.8);
+
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(480, ctx.currentTime);
+        filter.frequency.linearRampToValueAtTime(220, ctx.currentTime + 1.0);
+
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.10, ctx.currentTime + 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.4);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start();
+        osc.stop(ctx.currentTime + 2.5);
+      } catch (e) {}
+    }
+
+    playBookSelectChime() {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(659.25, ctx.currentTime);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(1046.50, ctx.currentTime + 0.08);
+
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.14, ctx.currentTime + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 2.2);
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start();
+        osc2.start(ctx.currentTime + 0.08);
+        osc1.stop(ctx.currentTime + 2.3);
+        osc2.stop(ctx.currentTime + 2.3);
+      } catch (e) {}
+    }
+
     // ======================================================================
-    // UNIFIED CINEMATIC ANIMATION LOOP
+    // UNIFIED CINEMATIC ANIMATION LOOP (Tasks 1, 2, 3, 4 & 5)
     // ======================================================================
     animate() {
       this.animId = requestAnimationFrame(() => this.animate());
@@ -2125,7 +2448,7 @@
         this.coreGlowMesh.material.opacity = pulse;
       }
 
-      // Earth rotation and independent cloud drift (Task 3 Scene A)
+      // Earth rotation and cloud drift (Task 3 Scene A)
       if (this.earthMesh) {
         this.earthMesh.rotation.y += 0.0008;
       }
@@ -2136,7 +2459,7 @@
       // Marine life animation (Task 3 Scene C)
       this.updateMarineLife(delta, time);
 
-      // Station atmosphere & lantern breathing (Task 4)
+      // Station atmosphere & lantern breathing (Task 4 & 5)
       this.updateStationAtmosphere(delta, time);
 
       // ====================================================================
@@ -2197,7 +2520,6 @@
           this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 0.85);
           this.trainProgress += this.trainSpeed * delta;
 
-          // Transition to Earth Approach
           if (this.trainProgress >= 0.96) {
             this.currentScene = 'earth';
             this.trainState = 'earth_approach';
@@ -2235,7 +2557,6 @@
           this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 0.85);
           this.trainProgress += this.trainSpeed * delta;
 
-          // Transition to Underwater Aquarium Tunnel
           if (this.trainProgress >= 0.95) {
             this.currentScene = 'aquarium';
             this.trainState = 'aquarium_tunnel';
@@ -2269,13 +2590,12 @@
             z: this.earthGroup.position.z * 0.4 + ptLoco.z * 0.6
           };
         }
-        // Stage 5: Underwater Aquarium Voyage & Exit Transition (Task 3 & 4)
+        // Stage 5: Underwater Aquarium Voyage & Exit (Task 3 & 4)
         else if (this.currentScene === 'aquarium') {
           this.targetSpeed = 0.034;
           this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 0.85);
           this.trainProgress += this.trainSpeed * delta;
 
-          // Smooth underwater fog & lighting transition
           this.scene.fog.color.lerp(new THREE.Color(0x011b33), 0.04);
           this.scene.fog.density = 0.0035;
           if (this.ambientLight) {
@@ -2283,7 +2603,6 @@
             this.ambientLight.intensity = 1.45;
           }
 
-          // Transition to Final Railway Station (Task 4)
           if (this.trainProgress >= 0.94) {
             this.currentScene = 'station';
             this.trainState = 'station_approach';
@@ -2315,9 +2634,8 @@
             z: ptLoco.z + tanLoco.z * 20.0
           };
         }
-        // Stage 6: The Final Railway Station Arrival & Smooth Stopping (Task 4)
+        // Stage 6: Final Station Arrival, Gate Opening & Book Discovery (Task 4 & 5)
         else if (this.currentScene === 'station') {
-          // Soft atmospheric fog and warm amber station ambient light
           this.scene.fog.color.lerp(new THREE.Color(0x0f172a), 0.05);
           this.scene.fog.density = 0.0022;
           if (this.ambientLight) {
@@ -2325,26 +2643,53 @@
             this.ambientLight.intensity = 1.35;
           }
 
-          // Physical progressive deceleration onto the platform berth
+          // Train deceleration along platform
           if (this.trainProgress < 0.72) {
-            // Approaching along platform: gently ramp down speed
             this.targetSpeed = 0.022 * (1.0 - (this.trainProgress / 0.72) * 0.65);
             this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 1.2);
             this.trainProgress += this.trainSpeed * delta;
+
+            const ptLoco = this.locomotiveGroup.position;
+            const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
+            const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
+
+            this.targetCamPos = {
+              x: ptLoco.x + side.x * 24.0 + tanLoco.x * -14.0,
+              y: ptLoco.y + 7.5,
+              z: ptLoco.z + side.z * 24.0 + tanLoco.z * -14.0
+            };
+            this.targetLookAt = {
+              x: ptLoco.x + tanLoco.x * 28.0,
+              y: ptLoco.y + 4.5,
+              z: ptLoco.z + tanLoco.z * 28.0
+            };
           } else if (this.trainProgress < 0.88) {
-            // Final stopping glide
             this.trainState = 'station_arrival';
             this.targetSpeed = 0.003;
             this.trainSpeed += (this.targetSpeed - this.trainSpeed) * (delta * 1.6);
             this.trainProgress += this.trainSpeed * delta;
+
+            const ptLoco = this.locomotiveGroup.position;
+            const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
+            const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
+
+            this.targetCamPos = {
+              x: ptLoco.x + side.x * 24.0 + tanLoco.x * -14.0,
+              y: ptLoco.y + 7.5,
+              z: ptLoco.z + side.z * 24.0 + tanLoco.z * -14.0
+            };
+            this.targetLookAt = {
+              x: ptLoco.x + tanLoco.x * 28.0,
+              y: ptLoco.y + 4.5,
+              z: ptLoco.z + tanLoco.z * 28.0
+            };
           } else {
-            // Full complete stop at platform berth!
-            if (this.trainState !== 'station_parked') {
+            // Train fully stopped
+            if (this.trainState === 'station_arrival') {
               this.trainState = 'station_parked';
               this.trainSpeed = 0.0;
               this.playStationArrivalSigh();
 
-              // Softly dim headlights to resting station idle
               if (this.headlightSpot) this.headlightSpot.intensity = 1.4;
               if (this.coneMat) this.coneMat.opacity = 0.08;
 
@@ -2352,30 +2697,91 @@
               if (beaconText) {
                 beaconText.innerHTML = '<span class="status-dot-active">✦</span> Terminus Stellae · Arrival Completed';
               }
+            }
 
-              window.dispatchEvent(new CustomEvent('train:station_arrival_completed', {
-                detail: { platform: 'Track 01', gateStatus: 'closed_and_locked' }
-              }));
+            // Post-arrival quiet moment -> Gate approach (Task 5)
+            if (this.trainState === 'station_parked') {
+              this.stationStopTimer += delta;
+              if (this.stationStopTimer >= 2.8) {
+                this.trainState = 'gate_approaching';
+                const beaconText = document.getElementById('galaxyBeaconText');
+                if (beaconText) {
+                  beaconText.innerHTML = '<span class="status-dot-active">✦</span> Destination Beyond The Platform Beckons...';
+                }
+              }
+            }
+            // Gate approach camera glide
+            else if (this.trainState === 'gate_approaching') {
+              this.gateApproachTimer += delta;
+
+              const gatePos = this.closedGateGroup.position;
+              this.targetCamPos = {
+                x: gatePos.x - 4.5,
+                y: gatePos.y + 11.5,
+                z: gatePos.z + 32.0
+              };
+              this.targetLookAt = {
+                x: gatePos.x,
+                y: gatePos.y + 12.0,
+                z: gatePos.z
+              };
+
+              if (this.gateApproachTimer >= 3.2) {
+                this.trainState = 'gate_opening';
+                this.playGateUnlockSound();
+                const beaconText = document.getElementById('galaxyBeaconText');
+                if (beaconText) {
+                  beaconText.innerHTML = '<span class="status-dot-active">✦</span> The Celestial Sanctuary Unlocks...';
+                }
+              }
+            }
+            // Gate opening kinematic animation
+            else if (this.trainState === 'gate_opening') {
+              this.gateOpenProgress += delta * 0.32;
+              const openEase = Math.min(1.0, this.gateOpenProgress);
+              const angle = Math.sin(openEase * Math.PI * 0.5) * (Math.PI * 0.44);
+
+              if (this.leftGateHinge) this.leftGateHinge.rotation.y = -angle;
+              if (this.rightGateHinge) this.rightGateHinge.rotation.y = angle;
+
+              // Camera glides through portal into the sanctuary
+              const gatePos = this.closedGateGroup.position;
+              this.targetCamPos = {
+                x: gatePos.x - 2.0,
+                y: gatePos.y + 10.5,
+                z: gatePos.z + 18.0 - openEase * 22.0
+              };
+              this.targetLookAt = {
+                x: gatePos.x,
+                y: gatePos.y + 8.8,
+                z: gatePos.z - 32.0
+              };
+
+              if (openEase >= 1.0) {
+                this.trainState = 'book_revealed';
+                const coords = document.getElementById('galaxyCoords');
+                if (coords) coords.textContent = 'Sanctuary of Memories · Reading Chamber';
+                const beaconText = document.getElementById('galaxyBeaconText');
+                if (beaconText) {
+                  beaconText.innerHTML = '<span class="status-dot-active">✦</span> The Mysterious Book Discovered · Click or Touch the Book';
+                }
+              }
+            }
+            // Mysterious Book Revealed — Intimate Framing & Interactive Inspection
+            else if (this.trainState === 'book_revealed') {
+              const gatePos = this.closedGateGroup.position;
+              this.targetCamPos = {
+                x: gatePos.x - 0.2,
+                y: gatePos.y + 10.8,
+                z: gatePos.z - 18.5
+              };
+              this.targetLookAt = {
+                x: gatePos.x,
+                y: gatePos.y + 8.8,
+                z: gatePos.z - 32.0
+              };
             }
           }
-
-          // Cinematic Arrival Camera: Frames locomotive, glowing passenger cars,
-          // platform promenade, and the closed monumental gate at the terminus
-          const ptLoco = this.locomotiveGroup.position;
-          const tanLoco = this.activeTrackCurve.getTangentAt(Math.min(0.999, this.trainProgress)).normalize();
-          const side = new THREE.Vector3().crossVectors(tanLoco, new THREE.Vector3(0, 1, 0)).normalize();
-
-          // Settle into an elegant three-quarter platform perspective
-          this.targetCamPos = {
-            x: ptLoco.x + side.x * 24.0 + tanLoco.x * -14.0,
-            y: ptLoco.y + 7.5,
-            z: ptLoco.z + side.z * 24.0 + tanLoco.z * -14.0
-          };
-          this.targetLookAt = {
-            x: ptLoco.x + tanLoco.x * 28.0,
-            y: ptLoco.y + 4.5,
-            z: ptLoco.z + tanLoco.z * 28.0
-          };
         }
 
         this.updateTrainPositions(delta);
@@ -2385,8 +2791,8 @@
       this.mouse.x += (this.mouse.targetX - this.mouse.x) * 0.045;
       this.mouse.y += (this.mouse.targetY - this.mouse.y) * 0.045;
 
-      const camTargetX = this.targetCamPos.x + this.mouse.x * (this.currentScene === 'station' ? 1.8 : 1.2);
-      const camTargetY = this.targetCamPos.y + this.mouse.y * (this.currentScene === 'station' ? 1.8 : 1.2);
+      const camTargetX = this.targetCamPos.x + this.mouse.x * (this.trainState === 'book_revealed' ? 0.35 : 1.4);
+      const camTargetY = this.targetCamPos.y + this.mouse.y * (this.trainState === 'book_revealed' ? 0.35 : 1.4);
       const camTargetZ = this.targetCamPos.z;
 
       const camLerp = this.trainState === 'parked' ? 0.045 : 0.055;
