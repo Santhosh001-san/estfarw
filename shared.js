@@ -764,7 +764,26 @@ function initSurpriseModalListeners() {
   });
 }
 
+function toggleReflectionsDock() {
+  const container = document.getElementById('goodbyeContainer');
+  const text = document.getElementById('toggleText');
+  const icon = document.getElementById('toggleIcon');
+  if (!container) return;
+
+  const isHidden = container.classList.contains('minimized');
+  if (isHidden) {
+    container.classList.remove('minimized');
+    if (text) text.textContent = 'Hide Reflections';
+    if (icon) icon.textContent = '👁️';
+  } else {
+    container.classList.add('minimized');
+    if (text) text.textContent = 'Show Commander\'s Reflections';
+    if (icon) icon.textContent = '💬';
+  }
+}
+
 // Global exposure for event handlers
+window.toggleReflectionsDock = toggleReflectionsDock;
 window.downloadFarewellLetter = downloadFarewellLetter;
 window.showToast = showToast;
 window.renderMemoryCards = renderMemoryCards;

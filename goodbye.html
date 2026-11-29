@@ -8,15 +8,20 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=6.0">
+  <link rel="stylesheet" href="shared.css?v=7.0">
 </head>
 <body>
-  <!-- Background Animated Starfield Canvas (Configured for upward cosmic drift) -->
-  <canvas id="starfield" aria-hidden="true"></canvas>
-
-  <!-- Ambient Cosmic Nebula Overlays -->
-  <div class="nebula-glow nebula-1" aria-hidden="true"></div>
-  <div class="nebula-glow nebula-2" aria-hidden="true"></div>
+  <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
+  <div id="milkyWayWorld" class="milky-way-world" aria-label="Interactive Milky Way Galaxy Simulation">
+    <!-- Galaxy Discovery Beacon & HUD -->
+    <div class="galaxy-hud" id="galaxyHud">
+      <button type="button" class="galaxy-beacon" id="galaxyBeacon" onclick="window.milkyWayInstance && window.milkyWayInstance.engageGalaxy()" title="Click or tap to explore the Milky Way">
+        <span class="beacon-pulse" aria-hidden="true"></span>
+        <span class="beacon-text" id="galaxyBeaconText">✦ Touch the Milky Way to explore</span>
+      </button>
+      <div class="galaxy-coordinates" id="galaxyCoords">Sector 04 · Perseus Arm Outer Rim</div>
+    </div>
+  </div>
 
   <!-- Main Layout Container -->
   <div class="app-container">
@@ -46,7 +51,7 @@
 
     <!-- Main Goodbye View -->
     <main class="goodbye-view">
-      <div class="goodbye-container">
+      <div class="goodbye-container" id="goodbyeContainer">
         
         <!-- Sequential Cosmic Narrative Lines -->
         <section class="quote-sequence" aria-label="Cosmic Farewell Reflection">
@@ -186,6 +191,12 @@
       </div>
     </div>
 
+    <!-- Celestial Toggle Button to Minimize/Show Reflections Dock -->
+    <button type="button" class="btn-celestial-toggle" id="btnToggleReflections" onclick="toggleReflectionsDock()" aria-label="Toggle reflections and keepsake panel">
+      <span id="toggleIcon">👁️</span>
+      <span id="toggleText">Hide Reflections</span>
+    </button>
+
     <!-- Site Footer -->
     <footer class="site-footer">
       <p class="footer-text">Some chapters end. The memories remain. 💙</p>
@@ -194,11 +205,20 @@
 
   </div>
 
-  <script src="shared.js?v=6.0"></script>
+  <!-- Three.js & Photorealistic Milky Way World Engine -->
+  <script src="assets/three.min.js?v=128"></script>
+  <script src="milkyway.js?v=7.0"></script>
+  <script src="shared.js?v=7.0"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // Initialize starfield with upward drifting stars
-      new Starfield('starfield', { mode: 'upward' });
+      // Initialize the photorealistic 3D Milky Way Galaxy World
+      if (typeof MilkyWayGalaxy !== 'undefined') {
+        window.milkyWayInstance = new MilkyWayGalaxy('milkyWayWorld', {
+          onEngage: (detail) => {
+            console.log('[MilkyWay] Engagement triggered for Task 2:', detail);
+          }
+        });
+      }
 
       // Start the sequential message reveal
       initGoodbyeSequence();
