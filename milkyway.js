@@ -1867,7 +1867,7 @@
             vUv = uv;
             vec4 wp = modelMatrix * vec4(position, 1.0);
             vWorldPos = wp.xyz;
-            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            vNormalWorld = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
             gl_Position = projectionMatrix * viewMatrix * wp;
           }
         `,
@@ -1929,7 +1929,7 @@
           varying vec3 vNormalWorld;
           void main() {
             vNormalView = normalize(normalMatrix * normal);
-            vNormalWorld = normalize(mat3(modelMatrix) * normal);
+            vNormalWorld = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             vViewPos = -mv.xyz;
             gl_Position = projectionMatrix * mv;
@@ -1986,8 +1986,8 @@
     }
 
     generateEarthTextureSet() {
-      const w = 1024;
-      const h = 512;
+      const w = 512;
+      const h = 256;
       const dayC = document.createElement('canvas'); dayC.width = w; dayC.height = h;
       const specC = document.createElement('canvas'); specC.width = w; specC.height = h;
       const nightC = document.createElement('canvas'); nightC.width = w; nightC.height = h;
@@ -2583,14 +2583,13 @@
     }
 
     createVolumetricWaterRays(uStart, uEnd) {
-      const rayGeom = new THREE.CylinderGeometry(6.0, 20.0, 130, 18, 1, true);
+      const rayGeom = new THREE.CylinderGeometry(6.0, 20.0, 130, 16, 1, true);
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
 
-      for (let i = 0; i < 18; i++) {
-        const frac = uStart + 0.03 + (i / 18) * (uEnd - uStart - 0.06);
-        this.getCurveBasis(frac, p, t, l, u);
-
-        const rayMat = new THREE.ShaderMaterial({
+      // Share 4 ShaderMaterials across 18 sunbeams (reduces WebGL shader compiles from 18 to 4)
+      const rayMats = [];
+      for (let m = 0; m < 4; m++) {
+        rayMats.push(new THREE.ShaderMaterial({
           uniforms: {
             uColor: { value: new THREE.Color(0x7dd3fc) },
             uOpacity: { value: 0.22 }
@@ -2626,9 +2625,14 @@
           blending: THREE.AdditiveBlending,
           side: THREE.DoubleSide,
           depthWrite: false
-        });
+        }));
+      }
 
-        const ray = new THREE.Mesh(rayGeom, rayMat);
+      for (let i = 0; i < 18; i++) {
+        const frac = uStart + 0.03 + (i / 18) * (uEnd - uStart - 0.06);
+        this.getCurveBasis(frac, p, t, l, u);
+
+        const ray = new THREE.Mesh(rayGeom, rayMats[i % 4]);
         ray.position.set(p.x + ((i % 2 === 0 ? 1 : -1) * (18 + (i % 3) * 6)), p.y + 42, p.z);
         ray.rotation.set(0.18, 0, -0.14);
         ray.userData = { seed: i * 1.15, baseRotZ: -0.14 };
@@ -2666,87 +2670,35 @@
       return tex;
     }
 
-    buildSculptedFish(species) {
+    buildSculptedFish(species, sharedFish) {
       const fish = new THREE.Group();
 
-      const pts = [
-        new THREE.Vector2(0.00, 1.48),
-        new THREE.Vector2(0.25, 1.12),
-        new THREE.Vector2(0.46, 0.56),
-        new THREE.Vector2(0.52, 0.00),
-        new THREE.Vector2(0.36, -0.70),
-        new THREE.Vector2(0.14, -1.25),
-        new THREE.Vector2(0.04, -1.48)
-      ];
-      const bodyGeom = new THREE.LatheGeometry(pts, 14);
-      bodyGeom.rotateX(Math.PI / 2);
-
-      const tex = this.createFishPatternTexture(species);
-      const bodyMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        color: 0xffffff,
-        roughness: 0.28,
-        metalness: 0.35,
-        emissive: species.emissive,
-        emissiveIntensity: 0.16
-      });
-      const body = new THREE.Mesh(bodyGeom, bodyMat);
+      const body = new THREE.Mesh(sharedFish.bodyGeom, species.bodyMat);
       body.scale.set(0.48, 1.05, 1.0);
       fish.add(body);
 
-      const finMat = new THREE.MeshStandardMaterial({
-        color: species.finColor,
-        roughness: 0.35,
-        transparent: true,
-        opacity: 0.88,
-        side: THREE.DoubleSide
-      });
-
-      const dorsalShape = new THREE.Shape();
-      dorsalShape.moveTo(0, 0);
-      dorsalShape.lineTo(-0.98, 0.58);
-      dorsalShape.lineTo(-1.18, 0.05);
-      dorsalShape.closePath();
-      const dorsalGeom = new THREE.ShapeGeometry(dorsalShape);
-      dorsalGeom.rotateY(Math.PI / 2);
-      const dorsal = new THREE.Mesh(dorsalGeom, finMat);
+      const dorsal = new THREE.Mesh(sharedFish.dorsalGeom, species.finMat);
       dorsal.position.set(0, 0.44, 0.25);
       fish.add(dorsal);
 
-      const pecShape = new THREE.Shape();
-      pecShape.moveTo(0, 0);
-      pecShape.lineTo(-0.55, -0.22);
-      pecShape.lineTo(-0.35, -0.46);
-      pecShape.closePath();
-      const pecGeom = new THREE.ShapeGeometry(pecShape);
       for (const sx of [-1, 1]) {
-        const pec = new THREE.Mesh(pecGeom, finMat);
+        const pec = new THREE.Mesh(sharedFish.pecGeom, species.finMat);
         pec.position.set(sx * 0.24, -0.05, 0.45);
         pec.rotation.y = sx * 0.55;
         fish.add(pec);
       }
 
-      const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-      const irisMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
       for (const sx of [-0.18, 0.18]) {
-        const iris = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), irisMat);
+        const iris = new THREE.Mesh(sharedFish.irisGeom, sharedFish.irisMat);
         iris.position.set(sx, 0.12, 0.96);
-        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), eyeMat);
+        const pupil = new THREE.Mesh(sharedFish.pupilGeom, sharedFish.eyeMat);
         pupil.position.set(sx * 1.15, 0.12, 0.99);
         fish.add(iris, pupil);
       }
 
       const tailPivot = new THREE.Group();
       tailPivot.position.set(0, 0, -1.36);
-      const tailShape = new THREE.Shape();
-      tailShape.moveTo(0, 0);
-      tailShape.lineTo(-0.88, 0.68);
-      tailShape.lineTo(-0.52, 0.0);
-      tailShape.lineTo(-0.88, -0.68);
-      tailShape.closePath();
-      const tailGeom = new THREE.ShapeGeometry(tailShape);
-      tailGeom.rotateY(Math.PI / 2);
-      const tailFin = new THREE.Mesh(tailGeom, finMat);
+      const tailFin = new THREE.Mesh(sharedFish.tailGeom, species.finMat);
       tailPivot.add(tailFin);
       fish.add(tailPivot);
 
@@ -2837,55 +2789,23 @@
       return turtle;
     }
 
-    buildSculptedJellyfish(colorHex) {
+    buildSculptedJellyfish(colorPalette, sharedJf) {
       const jf = new THREE.Group();
 
-      const bellGeom = new THREE.SphereGeometry(2.3, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
-      const bellMat = new THREE.MeshStandardMaterial({
-        color: colorHex,
-        emissive: colorHex,
-        emissiveIntensity: 0.45,
-        transparent: true,
-        opacity: 0.56,
-        roughness: 0.14,
-        side: THREE.DoubleSide
-      });
-      const bell = new THREE.Mesh(bellGeom, bellMat);
+      const bell = new THREE.Mesh(sharedJf.bellGeom, colorPalette.bellMat);
       jf.add(bell);
       jf.userData.bell = bell;
 
-      const coreMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.78
-      });
-      const core = new THREE.Mesh(new THREE.SphereGeometry(0.68, 14, 10), coreMat);
+      const core = new THREE.Mesh(sharedJf.coreGeom, sharedJf.coreMat);
       core.scale.set(1.0, 0.65, 1.0);
       core.position.y = 0.48;
       jf.add(core);
 
-      const tentMat = new THREE.MeshBasicMaterial({
-        color: colorHex,
-        transparent: true,
-        opacity: 0.62
-      });
       const tentacles = [];
       for (let t = 0; t < 8; t++) {
         const ang = (t / 8) * Math.PI * 2;
         const rOff = 0.98 + (t % 2) * 0.45;
-        const len = 6.0 + (t % 3) * 1.4;
-        const curvePts = [];
-        for (let s = 0; s <= 5; s++) {
-          const sf = s / 5;
-          curvePts.push(new THREE.Vector3(
-            Math.sin(sf * Math.PI * 2 + t) * 0.28 * sf,
-            -sf * len,
-            Math.cos(sf * Math.PI * 1.5 + t) * 0.24 * sf
-          ));
-        }
-        const tCurve = new THREE.CatmullRomCurve3(curvePts);
-        const tGeom = new THREE.TubeGeometry(tCurve, 12, 0.052, 5, false);
-        const tent = new THREE.Mesh(tGeom, tentMat);
+        const tent = new THREE.Mesh(sharedJf.tentGeoms[t], colorPalette.tentMat);
         tent.position.set(Math.cos(ang) * rOff, 0.12, Math.sin(ang) * rOff);
         jf.add(tent);
         tentacles.push(tent);
@@ -2895,6 +2815,54 @@
     }
 
     createDetailedMarineLife(uStart, uEnd) {
+      // Shared fish geometries & materials across all 62 fish (dramatically cuts GPU memory & init time!)
+      const pts = [
+        new THREE.Vector2(0.00, 1.48),
+        new THREE.Vector2(0.25, 1.12),
+        new THREE.Vector2(0.46, 0.56),
+        new THREE.Vector2(0.52, 0.00),
+        new THREE.Vector2(0.36, -0.70),
+        new THREE.Vector2(0.14, -1.25),
+        new THREE.Vector2(0.04, -1.48)
+      ];
+      const bodyGeom = new THREE.LatheGeometry(pts, 14);
+      bodyGeom.rotateX(Math.PI / 2);
+
+      const dorsalShape = new THREE.Shape();
+      dorsalShape.moveTo(0, 0);
+      dorsalShape.lineTo(-0.98, 0.58);
+      dorsalShape.lineTo(-1.18, 0.05);
+      dorsalShape.closePath();
+      const dorsalGeom = new THREE.ShapeGeometry(dorsalShape);
+      dorsalGeom.rotateY(Math.PI / 2);
+
+      const pecShape = new THREE.Shape();
+      pecShape.moveTo(0, 0);
+      pecShape.lineTo(-0.55, -0.22);
+      pecShape.lineTo(-0.35, -0.46);
+      pecShape.closePath();
+      const pecGeom = new THREE.ShapeGeometry(pecShape);
+
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0, 0);
+      tailShape.lineTo(-0.88, 0.68);
+      tailShape.lineTo(-0.52, 0.0);
+      tailShape.lineTo(-0.88, -0.68);
+      tailShape.closePath();
+      const tailGeom = new THREE.ShapeGeometry(tailShape);
+      tailGeom.rotateY(Math.PI / 2);
+
+      const sharedFish = {
+        bodyGeom,
+        dorsalGeom,
+        pecGeom,
+        tailGeom,
+        irisGeom: new THREE.SphereGeometry(0.075, 8, 8),
+        pupilGeom: new THREE.SphereGeometry(0.045, 8, 8),
+        eyeMat: new THREE.MeshBasicMaterial({ color: 0x0f172a }),
+        irisMat: new THREE.MeshBasicMaterial({ color: 0xfef08a })
+      };
+
       const species = [
         { hexBody: '#f59e0b', hexStripe: '#fef08a', finColor: 0xfef08a, emissive: 0xd97706, pattern: 'bars', scale: 1.22, count: 16 },
         { hexBody: '#0284c7', hexStripe: '#0f172a', finColor: 0xfacc15, emissive: 0x0369a1, pattern: 'tang', scale: 1.12, count: 16 },
@@ -2902,10 +2870,26 @@
         { hexBody: '#60a5fa', hexStripe: '#1e3a8a', finColor: 0xe0f2fe, emissive: 0x1d4ed8, pattern: 'pelagic', scale: 1.40, count: 14 }
       ];
 
-      // Strictly outside 22m glass arch: orbitRadius >= 26.5m and elevated above reefs!
       species.forEach((sp, sIdx) => {
+        const tex = this.createFishPatternTexture(sp);
+        sp.bodyMat = new THREE.MeshStandardMaterial({
+          map: tex,
+          color: 0xffffff,
+          roughness: 0.28,
+          metalness: 0.35,
+          emissive: sp.emissive,
+          emissiveIntensity: 0.16
+        });
+        sp.finMat = new THREE.MeshStandardMaterial({
+          color: sp.finColor,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide
+        });
+
         for (let k = 0; k < sp.count; k++) {
-          const fish = this.buildSculptedFish(sp);
+          const fish = this.buildSculptedFish(sp, sharedFish);
           const frac = uStart + 0.03 + ((k / sp.count) * 0.85 + sIdx * 0.04) * (uEnd - uStart - 0.06);
           const clampedU = Math.min(uEnd - 0.02, Math.max(uStart + 0.02, frac));
           Object.assign(fish.userData, {
@@ -2952,11 +2936,43 @@
         this.aquariumGroup.add(turtle);
       }
 
-      // 16 Bioluminescent Jellyfish hovering around & above the glass vault
-      const jfColors = [0xc084fc, 0x38bdf8, 0xf472b6, 0x67e8f9, 0xa78bfa];
+      // Shared Jellyfish geometries & 5 color material sets across 16 jellyfish
+      const tentGeoms = [];
+      for (let t = 0; t < 8; t++) {
+        const len = 6.0 + (t % 3) * 1.4;
+        const curvePts = [];
+        for (let s = 0; s <= 5; s++) {
+          const sf = s / 5;
+          curvePts.push(new THREE.Vector3(
+            Math.sin(sf * Math.PI * 2 + t) * 0.28 * sf,
+            -sf * len,
+            Math.cos(sf * Math.PI * 1.5 + t) * 0.24 * sf
+          ));
+        }
+        tentGeoms.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), 10, 0.052, 5, false));
+      }
+      const sharedJf = {
+        bellGeom: new THREE.SphereGeometry(2.3, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        coreGeom: new THREE.SphereGeometry(0.68, 12, 8),
+        coreMat: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.78 }),
+        tentGeoms
+      };
+      const jfColors = [0xc084fc, 0x38bdf8, 0xf472b6, 0x67e8f9, 0xa78bfa].map(colorHex => ({
+        bellMat: new THREE.MeshStandardMaterial({
+          color: colorHex,
+          emissive: colorHex,
+          emissiveIntensity: 0.45,
+          transparent: true,
+          opacity: 0.56,
+          roughness: 0.14,
+          side: THREE.DoubleSide
+        }),
+        tentMat: new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.62 })
+      }));
+
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
       for (let j = 0; j < 16; j++) {
-        const jf = this.buildSculptedJellyfish(jfColors[j % jfColors.length]);
+        const jf = this.buildSculptedJellyfish(jfColors[j % jfColors.length], sharedJf);
         const frac = uStart + 0.04 + (j / 16) * (uEnd - uStart - 0.08);
         this.getCurveBasis(frac, p, t, l, u);
 
