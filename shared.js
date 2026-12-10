@@ -603,16 +603,22 @@ function showToast(message) {
 // ==========================================================================
 // 8. SURPRISE MODAL & PHOTO REVEAL ENGINE (goodbye.html)
 // ==========================================================================
+let previousSurpriseFocus = null;
+
 function openSurpriseModal() {
   const modal = document.getElementById('surpriseModal');
   if (!modal) return;
 
+  previousSurpriseFocus =
+    document.activeElement instanceof HTMLElement ? document.activeElement : null;
   modal.style.display = 'flex';
   document.body.style.overflow = 'hidden';
 
   // Small delay for smooth CSS transition
   requestAnimationFrame(() => {
     modal.classList.add('open');
+    const closeButton = modal.querySelector('.modal-close');
+    if (closeButton instanceof HTMLElement) closeButton.focus();
   });
 
   // Focus trap / keyboard handler
@@ -623,11 +629,21 @@ function closeSurpriseModal() {
   const modal = document.getElementById('surpriseModal');
   if (!modal) return;
 
+  const lightbox = document.getElementById('photoLightbox');
+  if (lightbox && lightbox.classList.contains('open')) {
+    lightbox.classList.remove('open');
+    lightbox.style.display = 'none';
+  }
+
   modal.classList.remove('open');
   document.body.style.overflow = '';
 
   setTimeout(() => {
     modal.style.display = 'none';
+    if (previousSurpriseFocus && document.contains(previousSurpriseFocus)) {
+      previousSurpriseFocus.focus();
+    }
+    previousSurpriseFocus = null;
   }, 350);
 }
 
@@ -663,6 +679,28 @@ function toggleSurprisePhoto() {
     btn.classList.remove('btn-secondary');
     btn.classList.add('btn-primary');
   }
+}
+
+function restoreSurprisePhoto() {
+  const container = document.getElementById('surprisePhotoContainer');
+  const btn = document.getElementById('btnRevealPhoto');
+  const btnIcon = document.getElementById('revealBtnIcon');
+  const btnText = document.getElementById('revealBtnText');
+  const hint = document.getElementById('surpriseHint');
+  if (!container || !btn) return;
+
+  try {
+    if (localStorage.getItem('commander_surprise_unlocked') !== 'true') return;
+  } catch (e) {
+    return;
+  }
+
+  container.style.display = 'flex';
+  if (btnIcon) btnIcon.textContent = '👁️';
+  if (btnText) btnText.textContent = 'Hide Photo';
+  if (hint) hint.textContent = '✨ Photo unlocked! You can view or hide this anytime.';
+  btn.classList.add('btn-secondary');
+  btn.classList.remove('btn-primary');
 }
 
 function openPhotoNewTab() {
@@ -726,6 +764,10 @@ function closeLightbox() {
   lightbox.classList.remove('open');
   setTimeout(() => {
     lightbox.style.display = 'none';
+    const modal = document.getElementById('surpriseModal');
+    if (!modal || !modal.classList.contains('open')) {
+      document.body.style.overflow = '';
+    }
   }, 300);
 }
 
@@ -793,6 +835,7 @@ window.Starfield = Starfield;
 window.openSurpriseModal = openSurpriseModal;
 window.closeSurpriseModal = closeSurpriseModal;
 window.toggleSurprisePhoto = toggleSurprisePhoto;
+window.restoreSurprisePhoto = restoreSurprisePhoto;
 window.openPhotoNewTab = openPhotoNewTab;
 window.openLightbox = openLightbox;
 window.closeLightbox = closeLightbox;

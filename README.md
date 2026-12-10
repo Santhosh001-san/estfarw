@@ -117,19 +117,17 @@ Share this link with Estelle whenever you are ready.
 
 ## ✏️ How to Customize Text & Memories
 
-All personalized texts are stored in a clean configuration object inside **`shared.js`**. You don't need to touch HTML!
+The letter and memory cards are configured in **`shared.js`**:
 
-Open `shared.js` and locate `SITE_CONFIG` at the top:
-- **`recipient`**: Change the name (`Estelle`) or nickname (`Commander`).
 - **`letter.paragraphs`**: Edit or add paragraphs to the farewell letter.
 - **`memories`**: Customize the 3 memory cards with your own shared moments, icons, and tags.
-- **`goodbyeSequence`**: Customize the cosmic reveal quotes.
-- **`surprise`**: Customize the 3 lines, button label, and caption for the photo surprise.
+
+The farewell page messages and surprise text are written in **`goodbye.html`**.
 
 ### 📷 How to Add Your Real Photo:
 1. Simply copy your photo into `d:\estfw\assets\`
 2. Name it `my-photo.jpg` (replacing the placeholder file).
-3. That's it! When Commander clicks "Surprise, Commander" and unlocks the photo, she will see your real picture.
+3. That's it! When Commander clicks "Surprise, Commander" and unlocks the photo, she will see your picture.
 
 ---
 

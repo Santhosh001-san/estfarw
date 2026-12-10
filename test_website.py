@@ -52,6 +52,7 @@ for hf in html_files:
 # Check specific user prompt requirements
 with open('index.html', 'r', encoding='utf-8') as f:
     idx_content = f.read()
+    assert idx_content.startswith('<!DOCTYPE html>'), "index.html must begin with a valid HTML doctype"
     assert "THE LAST CHAPTER" in idx_content, "index.html missing 'THE LAST CHAPTER'"
     assert "For Estelle, My Commander 🌙" in idx_content, "index.html missing subtitle"
     assert "Hey, Commander… before you go, there's something I want you to know." in idx_content
@@ -73,6 +74,7 @@ with open('letter.html', 'r', encoding='utf-8') as f:
 
 with open('goodbye.html', 'r', encoding='utf-8') as f:
     gb_content = f.read()
+    assert 'src="assets/my-photo.jpg"' in gb_content, "goodbye.html must use the documented photo path"
     assert "Some chapters end..." in gb_content
     assert "Some memories stay..." in gb_content
     assert "And some people will always have a special place in our story." in gb_content

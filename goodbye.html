@@ -8,20 +8,41 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=10.0">
+  <link rel="stylesheet" href="shared.css?v=13.1">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
-  <div id="milkyWayWorld" class="milky-way-world" aria-label="Interactive Milky Way Galaxy Simulation">
-    <!-- Galaxy Discovery Beacon & HUD -->
-    <div class="galaxy-hud" id="galaxyHud">
-      <button type="button" class="galaxy-beacon" id="galaxyBeacon" onclick="window.milkyWayInstance && window.milkyWayInstance.engageGalaxy()" title="Click or tap to explore the Milky Way">
-        <span class="beacon-pulse" aria-hidden="true"></span>
-        <span class="beacon-text" id="galaxyBeaconText">✦ Touch the Milky Way to explore</span>
-      </button>
-      <div class="galaxy-coordinates" id="galaxyCoords">Sector 04 · Perseus Arm Outer Rim</div>
+  <div id="milkyWayWorld" class="milky-way-world" role="region" aria-label="Interactive Milky Way Galaxy Simulation"></div>
+
+  <!-- Top-Center Start the Journey & Progress HUD (root stacking level above app-container) -->
+  <div class="galaxy-hud" id="galaxyHud">
+    <button type="button" class="galaxy-beacon start-journey-btn" id="galaxyBeacon" onclick="window.milkyWayInstance && window.milkyWayInstance.startJourney()" title="Click or tap to start the cosmic train journey">
+      <span class="beacon-pulse" aria-hidden="true"></span>
+      <span class="beacon-text" id="galaxyBeaconText">✦ Start the Journey</span>
+    </button>
+    <div class="galaxy-coordinates" id="galaxyCoords">Sector 01 · Milky Way Outer Rim · Train Ready</div>
+    <div class="journey-stage-pills" id="journeyStagePills" role="group" aria-label="Journey Progress">
+      <span class="stage-pill active" data-stage="milkyway">Milky Way</span>
+      <span class="stage-pill" data-stage="starfield">Starfield</span>
+      <span class="stage-pill" data-stage="earth">Earth</span>
+      <span class="stage-pill" data-stage="aquarium">Aquarium</span>
     </div>
   </div>
+
+  <!-- Top-Right 5-Camera View Selector (root stacking level above app-container) -->
+  <aside class="camera-selector" id="cameraSelector" aria-label="Camera View Selector">
+    <div class="camera-selector-label">
+      <span aria-hidden="true">🎥</span>
+      <span>Camera</span>
+    </div>
+    <div class="camera-options" role="radiogroup" aria-label="Train Camera Angles">
+      <button type="button" class="cam-btn active" data-cam="cinematic" role="radio" aria-checked="true" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('cinematic')">Cinematic View</button>
+      <button type="button" class="cam-btn" data-cam="chase" role="radio" aria-checked="false" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('chase')">Chase View</button>
+      <button type="button" class="cam-btn" data-cam="front" role="radio" aria-checked="false" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('front')">Front View</button>
+      <button type="button" class="cam-btn" data-cam="side" role="radio" aria-checked="false" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('side')">Side View</button>
+      <button type="button" class="cam-btn" data-cam="overhead" role="radio" aria-checked="false" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('overhead')">Overhead View</button>
+    </div>
+  </aside>
 
   <!-- Main Layout Container -->
   <div class="app-container">
@@ -138,11 +159,11 @@
         <!-- Photo Reveal Container -->
         <div class="surprise-photo-container" id="surprisePhotoContainer" style="display: none;">
           <div class="surprise-photo-frame" onclick="openLightbox()" title="Click to view in Full HD">
-            <img id="commanderSurpriseImg" 
-                 src="WhatsApp%20Image%202026-10-20%20at%2011.54.49%20AM.jpeg" 
-                 onerror="handlePhotoError(this)" 
-                 alt="Photo for Commander" 
-                 loading="lazy" />
+            <img id="commanderSurpriseImg"
+                 src="assets/my-photo.jpg"
+                 onerror="handlePhotoError(this)"
+                 alt="Photo for Commander"
+                 loading="lazy">
             <div class="photo-zoom-hint" aria-hidden="true">
               <span>🔍</span>
               <span>Tap to Zoom HD</span>
@@ -163,7 +184,7 @@
               <span aria-hidden="true">🔍</span>
               <span>Full HD View</span>
             </button>
-            <a id="downloadPhotoLink" href="WhatsApp%20Image%202026-10-20%20at%2011.54.49%20AM.jpeg" download="Photo-For-Commander.jpg" target="_blank" rel="noopener noreferrer" class="btn-subtle">
+            <a id="downloadPhotoLink" href="assets/my-photo.jpg" download="Photo-For-Commander.jpg" target="_blank" rel="noopener noreferrer" class="btn-subtle">
               <span aria-hidden="true">📥</span>
               <span>Save Photo</span>
             </a>
@@ -177,13 +198,13 @@
     <div class="lightbox-backdrop" id="photoLightbox" role="dialog" aria-modal="true" aria-label="HD Photo Viewer" style="display: none;">
       <div class="lightbox-content">
         <button type="button" class="lightbox-close" onclick="closeLightbox()" aria-label="Close HD photo view">✕</button>
-        <img class="lightbox-img" 
+        <img class="lightbox-img"
              id="lightboxPhotoImg"
-             src="WhatsApp%20Image%202026-10-20%20at%2011.54.49%20AM.jpeg" 
-             alt="Photo for Commander in HD" 
-             onerror="handlePhotoError(this)" />
+             src="assets/my-photo.jpg"
+             alt="Photo for Commander in HD"
+             onerror="handlePhotoError(this)">
         <div class="surprise-photo-tools" style="margin-top: 0.5rem;">
-          <a id="lightboxDownloadLink" href="WhatsApp%20Image%202026-10-20%20at%2011.54.49%20AM.jpeg" download="Photo-For-Commander.jpg" target="_blank" rel="noopener noreferrer" class="btn-primary" style="padding: 0.65rem 1.6rem; font-size: 0.9rem;">
+          <a id="lightboxDownloadLink" href="assets/my-photo.jpg" download="Photo-For-Commander.jpg" target="_blank" rel="noopener noreferrer" class="btn-primary" style="padding: 0.65rem 1.6rem; font-size: 0.9rem;">
             <span aria-hidden="true">📥</span>
             <span>Save Photo to Device</span>
           </a>
@@ -207,21 +228,34 @@
 
   <!-- Three.js & Photorealistic Milky Way World Engine -->
   <script src="assets/three.min.js?v=128"></script>
-  <script src="milkyway.js?v=10.0"></script>
-  <script src="shared.js?v=10.0"></script>
+  <script src="milkyway.js?v=13.1"></script>
+  <script src="shared.js?v=10.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      // Initialize the photorealistic 3D Milky Way Galaxy World
-      if (typeof MilkyWayGalaxy !== 'undefined') {
-        window.milkyWayInstance = new MilkyWayGalaxy('milkyWayWorld', {
+      // Initialize the photorealistic 3D Milky Way Galaxy & Train Journey Engine
+      if (typeof window.MilkyWayGalaxy !== 'undefined') {
+        window.milkyWayInstance = new window.MilkyWayGalaxy('milkyWayWorld', {
           onEngage: (detail) => {
-            console.log('[MilkyWay] Engagement triggered for Task 2:', detail);
+            console.log('[MilkyWay] Journey started:', detail);
+            const container = document.getElementById('goodbyeContainer');
+            const toggleText = document.getElementById('toggleText');
+            const toggleIcon = document.getElementById('toggleIcon');
+            if (container && !container.classList.contains('minimized')) {
+              container.classList.add('minimized');
+              if (toggleText) toggleText.textContent = "Show Reflections";
+              if (toggleIcon) toggleIcon.textContent = "💬";
+            }
           }
         });
       }
 
       // Start the sequential message reveal
-      initGoodbyeSequence();
+      if (typeof window.initGoodbyeSequence === 'function') {
+        window.initGoodbyeSequence();
+      }
+      if (typeof window.restoreSurprisePhoto === 'function') {
+        window.restoreSurprisePhoto();
+      }
     });
   </script>
 </body>
