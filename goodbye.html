@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=13.1">
+  <link rel="stylesheet" href="shared.css?v=14.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -55,9 +55,114 @@
     </header>
   </div>
 
-  <!-- Three.js & Photorealistic Milky Way World Engine -->
+  <!-- Station 1: Docked Prompt ("Step Into the Lost City") -->
+  <div class="station-arrival-prompt" id="stationArrivalPrompt" hidden>
+    <div class="station-arrival-badge">Station 01 · Submerged Sanctuary</div>
+    <h2 class="station-arrival-title">The Lost Underwater City</h2>
+    <p class="station-arrival-sub">The carriage door has opened beside an ancient sunken station platform.</p>
+    <button type="button" class="galaxy-beacon station-enter-btn" id="btnStepLostCity">
+      <span class="beacon-pulse" aria-hidden="true"></span>
+      <span>✦ Step Into the Lost City</span>
+    </button>
+  </div>
+
+  <!-- Station 1: Compact 3D Exploration HUD (Desktop + Mobile Touch Controls) -->
+  <div class="station-explore-hud" id="stationExploreHud" hidden>
+    <div class="explore-top-bar">
+      <div class="symbol-tracker" id="symbolTracker" aria-label="Lost City Milestones">
+        <span class="tracker-label">City Secrets</span>
+        <div class="tracker-dots" id="cityMilestoneDots">
+          <span class="seal-dot" data-task="gate" title="The Ancient Gate"></span>
+          <span class="seal-dot" data-task="guardian" title="The Guardian Statue"></span>
+          <span class="seal-dot" data-task="library" title="The Lost Library (3 Tablets)"></span>
+          <span class="seal-dot" data-task="coral" title="The Coral Garden"></span>
+          <span class="seal-dot" data-task="treasure" title="The Forgotten Treasure"></span>
+          <span class="seal-dot" data-task="bell" title="The Sunken Bell Tower"></span>
+          <span class="seal-dot" data-task="puzzle" title="The Ancient Symbol Puzzle"></span>
+        </div>
+        <span class="tracker-count" id="sealCountText">0 / 7</span>
+      </div>
+      <div class="explore-objective" id="exploreObjective">Turn the two mechanical wheels to unseal the Ancient Gate</div>
+      <div class="explore-relic-strip" id="exploreRelicStrip" hidden>
+        <span class="relic-chip" id="chipKey" hidden>🗝 Brass Key</span>
+        <span class="relic-chip" id="chipClue" hidden>📜 Alignment: ☽ · ☀ · 〰</span>
+      </div>
+      <!-- Subtle Action Feedback Banner inside top-bar flow (zero overlap!) -->
+      <div class="explore-feedback-pill" id="exploreFeedbackPill" hidden></div>
+    </div>
+
+    <!-- Compact Proximity Prompt -->
+    <div class="explore-prompt-toast" id="explorePromptToast" hidden>
+      <span class="prompt-key" id="explorePromptKey">E</span>
+      <div class="prompt-copy">
+        <span class="prompt-name" id="explorePromptName">Mechanical Wheel</span>
+        <span class="prompt-text" id="explorePromptText">Press E to rotate wheel</span>
+      </div>
+    </div>
+
+    <!-- Lost Library Illustrated Visual Mural Card (Compact, non-blocking) -->
+    <div class="library-mural-card" id="libraryMuralCard" hidden>
+      <div class="mural-header">
+        <span class="mural-tag" id="muralTag">Ancient Tablet I of III</span>
+        <button type="button" class="mural-close-btn" id="btnCloseMural" aria-label="Close Tablet View">✕</button>
+      </div>
+      <canvas id="muralCanvas" class="mural-canvas" width="380" height="146"></canvas>
+      <h3 class="mural-title" id="muralTitle">The Starfarers' Oath</h3>
+      <p class="mural-caption" id="muralCaption"></p>
+    </div>
+
+    <!-- Central Ancient Symbol Puzzle Compact Tuner (Bottom-centered so 3D Dials stay in full view) -->
+    <div class="symbol-puzzle-panel" id="symbolPuzzlePanel" hidden>
+      <div class="puzzle-panel-head">
+        <span>Central Symbol Alignment</span>
+        <span class="puzzle-clue-hint" id="puzzleClueHint">Clue: Discover 3 Library Tablets</span>
+        <button type="button" class="mural-close-btn" id="btnClosePuzzle" aria-label="Close Puzzle">✕</button>
+      </div>
+      <div class="puzzle-wheels-row">
+        <button type="button" class="puzzle-wheel-btn" data-dial="0">
+          <span class="dial-label">Seal I</span>
+          <span class="dial-glyph" id="dialGlyph0">☽</span>
+          <span class="dial-step">↻ Rotate</span>
+        </button>
+        <button type="button" class="puzzle-wheel-btn" data-dial="1">
+          <span class="dial-label">Seal II</span>
+          <span class="dial-glyph" id="dialGlyph1">🔱</span>
+          <span class="dial-step">↻ Rotate</span>
+        </button>
+        <button type="button" class="puzzle-wheel-btn" data-dial="2">
+          <span class="dial-label">Seal III</span>
+          <span class="dial-glyph" id="dialGlyph2">☀</span>
+          <span class="dial-step">↻ Rotate</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="explore-controls-bar">
+      <div class="touch-joystick" id="touchJoystick" aria-label="Movement Joystick">
+        <div class="joystick-base" id="joystickBase">
+          <div class="joystick-knob" id="joystickKnob"></div>
+        </div>
+        <span class="joystick-hint">Move · Drag Screen to Look</span>
+      </div>
+
+      <div class="desktop-keys-hint" id="desktopKeysHint">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows: Move</span>
+        <span><kbd>Shift</kbd>: Run</span>
+        <span>Drag: Look</span>
+        <span><kbd>E</kbd>: Interact</span>
+      </div>
+
+      <div class="explore-action-buttons">
+        <button type="button" class="btn-station-interact" id="btnStationInteract" hidden>✦ Interact</button>
+        <button type="button" class="btn-return-train" id="btnReturnToTrain">🚆 Return to Train</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Three.js, Station 1 Engine & Photorealistic Milky Way World Engine -->
   <script src="assets/three.min.js?v=128"></script>
-  <script src="milkyway.js?v=13.6"></script>
+  <script src="station1.js?v=2.0"></script>
+  <script src="milkyway.js?v=14.0"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize only the 3D Milky Way & Cinematic Train Journey

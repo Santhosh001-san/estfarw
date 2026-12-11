@@ -68,6 +68,13 @@
       this.isPausedAtStation = false;
       this.activationTimer = 0;
 
+      // Station 1 Exploration State (The Lost Underwater City)
+      this.stationOneVisited = false;
+      this.stationOneMode = 'idle'; // 'idle' | 'arriving' | 'docked' | 'exploring'
+      this.station1Door = null;
+      this.station1DoorOpen = 0;
+      this.lostCity = null;
+
       // Track & Physical Kinematics
       this.masterCurve = null;
       this.totalTrackLength = 1;
@@ -388,8 +395,8 @@
       this.landmarks.aquariumPortal = findNearestU(waypoints[15]);
       this.landmarks.aquariumEnd = 0.976;
 
-      // Clean milestone anchors reserved for the two future Earth stations (no station assets built yet)
-      this.stationHooks.stationOneU = findNearestU(waypoints[9]);
+      // Station 1 located in underwater aquarium sanctuary; Station 2 anchor reserved untouched for next phase
+      this.stationHooks.stationOneU = findNearestU(waypoints[17]);
       this.stationHooks.stationTwoU = findNearestU(waypoints[19]);
     }
 
@@ -1795,6 +1802,8 @@
       const winZ = [-3.65, -2.2, -0.75, 0.75, 2.2, 3.65];
       for (const wz of winZ) {
         for (const sx of [-1.46, 1.46]) {
+          // Reserve front-right vestibule bay of Coach 0 for animated Station 1 Passenger Door
+          if (!isObservationTail && sx > 0 && wz > 3.2) continue;
           const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.08, 0.98), mats.brass);
           frame.position.set(sx, 2.52, wz);
           const innerLit = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.90, 0.82), mats.warmGlass);
@@ -1805,6 +1814,25 @@
           transom.position.set(sx + Math.sign(sx) * 0.03, 2.74, wz);
           coach.add(frame, innerLit, sillBar, transom);
         }
+      }
+
+      if (!isObservationTail) {
+        // Articulated Vestibule Passenger Door on Platform Side (+X) of Coach 0
+        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 1.18), mats.brass);
+        doorFrame.position.set(1.47, 2.25, 4.15);
+        const innerStepLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.96), mats.warmGlass);
+        innerStepLight.position.set(1.42, 2.22, 4.15);
+        const doorPivot = new THREE.Group();
+        doorPivot.position.set(1.49, 2.22, 4.63);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.96), mats.navyEnamel);
+        doorLeaf.position.set(0, 0, -0.48);
+        const doorWin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.72, 0.56), mats.warmGlass);
+        doorWin.position.set(0.01, 0.32, -0.48);
+        const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.96), mats.brass);
+        doorTrim.position.set(0.01, -0.42, -0.48);
+        doorPivot.add(doorLeaf, doorWin, doorTrim);
+        coach.add(doorFrame, innerStepLight, doorPivot);
+        this.station1Door = doorPivot;
       }
 
       if (isObservationTail) {
@@ -2649,9 +2677,15 @@
           gUv[uvK + 1] = (i / tunnelSamples) * 48.0;
         }
 
+        const st1U = this.stationHooks.stationOneU;
+        const st1MinU = st1U - 30.0 / this.totalTrackLength;
+        const st1MaxU = st1U + 4.0 / this.totalTrackLength;
         for (let j = 0; j < 4; j++) {
           const lx = bedProfile[j][0];
-          const uy = bedProfile[j][1];
+          let uy = bedProfile[j][1];
+          if (lx > 0 && frac >= st1MinU && frac <= st1MaxU) {
+            uy = Math.min(uy, -2.5);
+          }
           const k = (i * 4 + j) * 3;
           bPos[k]     = p.x + l.x * lx + u.x * uy;
           bPos[k + 1] = p.y + l.y * lx + u.y * uy;
@@ -2764,12 +2798,18 @@
 
       const dummy = new THREE.Object3D();
       const mBasis = new THREE.Matrix4();
+      const st1U = this.stationHooks.stationOneU;
+      const st1BayMinU = st1U - 27.0 / this.totalTrackLength;
+      const st1BayMaxU = st1U + 2.0 / this.totalTrackLength;
       for (let i = 0; i < ribCount; i++) {
         const frac = uStart + (i / (ribCount - 1)) * (uEnd - uStart - 0.006);
         this.getCurveBasis(frac, p, t, l, u);
         mBasis.makeBasis(l, u, t);
         dummy.quaternion.setFromRotationMatrix(mBasis);
+
+        const inStationBay = frac >= st1BayMinU && frac <= st1BayMaxU;
         dummy.position.copy(p);
+        dummy.scale.setScalar(inStationBay ? 0 : 1);
         dummy.updateMatrix();
         ribInst.setMatrixAt(i, dummy.matrix);
 
@@ -2777,6 +2817,7 @@
         dummy.updateMatrix();
         sconceInstL.setMatrixAt(i, dummy.matrix);
 
+        dummy.scale.setScalar(1);
         dummy.position.copy(p).addScaledVector(u, -0.78).addScaledVector(l, -15.0);
         dummy.updateMatrix();
         sconceInstR.setMatrixAt(i, dummy.matrix);
@@ -2865,16 +2906,32 @@
       const idx = [];
 
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
+      const st1U = this.stationHooks.stationOneU;
       for (let i = 0; i <= segU; i++) {
         const frac = uStart + (i / segU) * (uEnd - uStart);
         this.getCurveBasis(frac, p, t, l, u);
+        const duCity = Math.abs(frac - st1U);
+        const cityFactor = duCity <= 0.052
+          ? 1.0
+          : (duCity < 0.088 ? 0.5 + 0.5 * Math.cos(((duCity - 0.052) / 0.036) * Math.PI) : 0.0);
 
         for (let j = 0; j <= segW; j++) {
           const latFrac = (j / segW) * 2 - 1;
           const latDist = latFrac * halfSpan;
-          const canyonWall = Math.pow(Math.max(0, (Math.abs(latDist) - 24) / (halfSpan - 24)), 1.65) * 44.0;
+          const rawWall = Math.pow(Math.max(0, (Math.abs(latDist) - 24) / (halfSpan - 24)), 1.65) * 44.0;
+          // Carve flat-floor submerged amphitheater basin on +X side of Station 1 for Plaza & Hidden Chamber
+          let latBasin = 0.0;
+          if (latDist >= 16 && latDist <= 142) {
+            latBasin = 1.0;
+          } else if (latDist > 8 && latDist < 16) {
+            latBasin = (latDist - 8) / 8;
+          } else if (latDist > 142 && latDist < 165) {
+            latBasin = 1.0 - (latDist - 142) / 23;
+          }
+          const basinMask = cityFactor * latBasin;
+          const canyonWall = rawWall * (1.0 - basinMask * 0.98);
           const sandRipple = Math.sin(i * 0.65 + j * 0.5) * 1.8 + Math.cos(i * 0.35 - j * 0.9) * 1.2;
-          const yOff = -4.6 + canyonWall + (Math.abs(latDist) > 26 ? sandRipple : 0);
+          const yOff = THREE.MathUtils.lerp(-4.6 + canyonWall + (Math.abs(latDist) > 26 ? sandRipple : 0), -2.45, basinMask);
 
           const vx = p.x + l.x * latDist;
           const vy = p.y + yOff;
@@ -2913,12 +2970,12 @@
           const w2 = Math.sin(u * 3.0 - v * 2.0) + Math.cos(v * 4.0 + u * 2.0);
           const ridge1 = Math.pow(Math.max(0, 1.0 - Math.abs(w1) * 0.92), 4.0);
           const ridge2 = Math.pow(Math.max(0, 1.0 - Math.abs(w2) * 0.95), 4.5);
-          const caustic = Math.min(1.0, ridge1 * 0.75 + ridge2 * 0.55);
+          const caustic = Math.min(1.0, ridge1 * 0.65 + ridge2 * 0.45);
           const ripple = 0.5 + 0.5 * Math.sin(v * 6.0 + Math.sin(u * 2.0) * 1.4);
           const idx = (py * cw + px) * 4;
-          sImg.data[idx]     = Math.min(255, Math.floor(10 + ripple * 12 + caustic * 78));
-          sImg.data[idx + 1] = Math.min(255, Math.floor(42 + ripple * 18 + caustic * 158));
-          sImg.data[idx + 2] = Math.min(255, Math.floor(74 + ripple * 24 + caustic * 172));
+          sImg.data[idx]     = Math.min(255, Math.floor(8 + ripple * 9 + caustic * 36));
+          sImg.data[idx + 1] = Math.min(255, Math.floor(28 + ripple * 12 + caustic * 78));
+          sImg.data[idx + 2] = Math.min(255, Math.floor(52 + ripple * 16 + caustic * 96));
           sImg.data[idx + 3] = 255;
         }
       }
@@ -2980,6 +3037,10 @@
         this.getCurveBasis(frac, p, t, l, u);
 
         const sideSign = i % 2 === 0 ? 1 : -1;
+        // Keep the +X amphitheater basin of Station 1 completely free of aquarium boulders/coral
+        if (sideSign > 0 && Math.abs(frac - this.stationHooks.stationOneU) < 0.088) {
+          continue;
+        }
         // Strictly outside the 22m glass tunnel arch!
         const latDist = sideSign * (27.5 + (i % 4) * 6.5 + Math.random() * 7.0);
         const basePos = p.clone().addScaledVector(l, latDist);
@@ -3577,6 +3638,13 @@
       this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.02 && u < this.landmarks.aquariumPortal + 0.04;
       // Strict requirement: Aquarium appears ONLY AFTER track enters inside Earth (r < 520m)!
       this.aquariumGroup.visible = u >= crossU + 0.045;
+      // Lazy-build Station 1 Lost Underwater City only once approaching/inside underwater sanctuary
+      if (!this.lostCity && u >= this.landmarks.aquariumPortal - 0.03 && typeof window.LostCityStation !== 'undefined') {
+        this.lostCity = new window.LostCityStation(this);
+      }
+      if (this.lostCity && this.lostCity.cityGroup) {
+        this.lostCity.cityGroup.visible = this.aquariumGroup.visible;
+      }
 
       // Fade Earth smoothly right after crossing inside Earth's cloud shell (r < 520 -> aquariumPortal)
       let earthAlpha = 1.0;
@@ -3630,13 +3698,14 @@
 
       const blendRate = delta > 0 ? Math.min(1, delta * 2.4) : 1;
       if (inAquarium) {
+        const targetFog = this.stationOneMode === 'exploring' ? 0.0052 : 0.0026;
         this.scene.background.lerp(this._fogOceanColor, blendRate);
         this.scene.fog.color.lerp(this._fogOceanColor, blendRate);
-        this.scene.fog.density += (0.0026 - this.scene.fog.density) * blendRate;
+        this.scene.fog.density += (targetFog - this.scene.fog.density) * blendRate;
         this.ambientLight.color.lerp(this._ambOceanColor, blendRate);
-        this.ambientLight.intensity += (0.85 - this.ambientLight.intensity) * blendRate;
-        if (this.hemiLight) this.hemiLight.intensity += (0.55 - this.hemiLight.intensity) * blendRate;
-        if (this.sunLight) this.sunLight.intensity += (1.35 - this.sunLight.intensity) * blendRate;
+        this.ambientLight.intensity += (0.72 - this.ambientLight.intensity) * blendRate;
+        if (this.hemiLight) this.hemiLight.intensity += (0.62 - this.hemiLight.intensity) * blendRate;
+        if (this.sunLight) this.sunLight.intensity += (1.28 - this.sunLight.intensity) * blendRate;
       } else if (inDescent) {
         // Continuous sky brightening: Space -> Stratosphere Cobalt -> Sunlit Ocean Horizon Sky -> Subsea Blue
         const tDesc = Math.max(0, Math.min(1, (u - this.landmarks.descentStart) / Math.max(0.001, (this.landmarks.aquariumPortal - 0.015) - this.landmarks.descentStart)));
@@ -3971,9 +4040,59 @@
       window.dispatchEvent(new CustomEvent('train:station_resumed', { detail: { progress: this.trainProgress } }));
     }
 
+    enterStationOne() {
+      if (this.stationOneMode !== 'docked') return;
+      if (!this.lostCity && typeof window.LostCityStation !== 'undefined') {
+        this.lostCity = new window.LostCityStation(this);
+      }
+      if (!this.lostCity) return;
+      this.stationOneMode = 'exploring';
+      const promptEl = document.getElementById('stationArrivalPrompt');
+      const hudEl = document.getElementById('galaxyHud');
+      const camEl = document.getElementById('cameraSelector');
+      if (promptEl) promptEl.hidden = true;
+      if (hudEl) hudEl.hidden = true;
+      if (camEl) camEl.hidden = true;
+      this.lostCity.enter();
+    }
+
+    exitStationOne() {
+      if (this.stationOneMode !== 'exploring' && this.stationOneMode !== 'docked') return;
+      if (this.lostCity) this.lostCity.exit();
+      this.stationOneMode = 'idle';
+      this.stationOneVisited = true;
+      const promptEl = document.getElementById('stationArrivalPrompt');
+      const hudEl = document.getElementById('galaxyHud');
+      const camEl = document.getElementById('cameraSelector');
+      if (promptEl) promptEl.hidden = true;
+      if (hudEl) hudEl.hidden = false;
+      if (camEl) camEl.hidden = false;
+      this.isPausedAtStation = false;
+      this.journeyState = 'aquarium';
+      this.updateHUD(
+        '✦ Underwater Aquarium Tunnel',
+        'Departing Station 01 · Lost Underwater City',
+        'aquarium',
+        true,
+        false
+      );
+      window.dispatchEvent(new CustomEvent('train:station_resumed', { detail: { station: 1, progress: this.trainProgress } }));
+    }
+
     resetView() {
       this.isEngaged = false;
       this.isPausedAtStation = false;
+      this.stationOneVisited = false;
+      this.stationOneMode = 'idle';
+      this.station1DoorOpen = 0;
+      if (this.station1Door) this.station1Door.rotation.y = 0;
+      if (this.lostCity) this.lostCity.reset();
+      const promptEl = document.getElementById('stationArrivalPrompt');
+      const hudEl = document.getElementById('galaxyHud');
+      const camEl = document.getElementById('cameraSelector');
+      if (promptEl) promptEl.hidden = true;
+      if (hudEl) hudEl.hidden = false;
+      if (camEl) camEl.hidden = false;
       this.journeyState = 'parked';
       this.activationTimer = 0;
       this.trainProgress = this.parkedProgress;
@@ -4125,6 +4244,11 @@
       window.addEventListener('touchmove', this._touchListener, { passive: true });
       window.addEventListener('resize', this._resizeListener);
       document.addEventListener('visibilitychange', this._visListener);
+
+      const stepCityBtn = document.getElementById('btnStepLostCity');
+      if (stepCityBtn) {
+        stepCityBtn.addEventListener('click', () => this.enterStationOne());
+      }
     }
 
     onResize() {
@@ -4231,18 +4355,44 @@
               window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'earth_entry' } }));
             }
           } else if (u < this.landmarks.aquariumEnd) {
-            targetSpeed = 17.5;
-            if (this.journeyState !== 'aquarium') {
-              this.journeyState = 'aquarium';
-              this.playOceanChime();
-              this.updateHUD(
-                '✦ Underwater Aquarium Tunnel',
-                'Sector 04 · Deep Marine Sanctuary · Depth 340m',
-                'aquarium',
-                true,
-                false
-              );
-              window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'aquarium_tunnel' } }));
+            const st1U = this.stationHooks.stationOneU;
+            if (!this.stationOneVisited && u >= st1U - 0.045 && u <= st1U + 0.01) {
+              // Smooth deceleration into Station 1 (The Lost Underwater City)
+              this.stationOneMode = 'arriving';
+              const rem = Math.max(0, st1U - u);
+              targetSpeed = Math.max(2.0, (rem / 0.045) * 16.5);
+              if (u >= st1U - 0.0008) {
+                this.trainProgress = st1U;
+                targetSpeed = 0.0;
+                this.currentLinearSpeed = 0.0;
+                this.isPausedAtStation = true;
+                this.stationOneMode = 'docked';
+                this.journeyState = 'paused_station';
+                const promptEl = document.getElementById('stationArrivalPrompt');
+                if (promptEl) promptEl.hidden = false;
+                this.updateHUD(
+                  '✦ Station 01 · The Lost City',
+                  'Train Stopped · Step Onto the Sunken Platform',
+                  'aquarium',
+                  true,
+                  false
+                );
+                window.dispatchEvent(new CustomEvent('train:station_arrived', { detail: { station: 1 } }));
+              }
+            } else {
+              targetSpeed = 17.5;
+              if (this.journeyState !== 'aquarium') {
+                this.journeyState = 'aquarium';
+                this.playOceanChime();
+                this.updateHUD(
+                  '✦ Underwater Aquarium Tunnel',
+                  'Sector 04 · Deep Marine Sanctuary · Depth 340m',
+                  'aquarium',
+                  true,
+                  false
+                );
+                window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'aquarium_tunnel' } }));
+              }
             }
           } else {
             targetSpeed = 0.0;
@@ -4268,10 +4418,25 @@
         this.trainProgress = Math.min(0.994, this.trainProgress + (this.currentLinearSpeed * delta) / this.totalTrackLength);
       }
 
+      // Smoothly animate Coach 0 passenger vestibule door open when docked/exploring Station 1
+      const targetDoor = (this.stationOneMode === 'docked' || this.stationOneMode === 'exploring') ? 1.0 : 0.0;
+      this.station1DoorOpen += (targetDoor - this.station1DoorOpen) * Math.min(1, delta * 3.5);
+      if (this.station1Door) {
+        this.station1Door.rotation.y = this.station1DoorOpen * (Math.PI * 0.56);
+      }
+
       this.updateTrainTransform(delta);
       this.updateSceneVisibilityAndAtmosphere(delta);
       this.updateMarineAnimations(delta, elapsed);
-      this.updateCameraDirector(delta, elapsed);
+
+      if (this.lostCity && this.aquariumGroup.visible) {
+        this.lostCity.updateAmbient(delta, elapsed);
+      }
+      if (this.stationOneMode === 'exploring' && this.lostCity) {
+        this.lostCity.updatePlayerAndCamera(delta, elapsed);
+      } else {
+        this.updateCameraDirector(delta, elapsed);
+      }
 
       this.renderer.render(this.scene, this.camera);
     }
@@ -4339,6 +4504,9 @@
       }
       if (this.envRenderTarget) {
         this.envRenderTarget.dispose();
+      }
+      if (this.lostCity && typeof this.lostCity.dispose === 'function') {
+        this.lostCity.dispose();
       }
       if (this.renderer) {
         this.renderer.dispose();
