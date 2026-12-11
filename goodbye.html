@@ -84,12 +84,28 @@
       </div>
       <div class="explore-objective" id="exploreObjective">Turn the two mechanical wheels to unseal the Ancient Gate</div>
       <div class="explore-relic-strip" id="exploreRelicStrip" hidden>
+        <span class="relic-chip" id="chipSeal" hidden>✦ Guardian Crest</span>
         <span class="relic-chip" id="chipKey" hidden>🗝 Brass Key</span>
         <span class="relic-chip" id="chipClue" hidden>📜 Alignment: ☽ · ☀ · 〰</span>
       </div>
       <!-- Subtle Action Feedback Banner inside top-bar flow (zero overlap!) -->
       <div class="explore-feedback-pill" id="exploreFeedbackPill" hidden></div>
     </div>
+
+    <!-- Top-Right Compact Journal & Ocean Audio Controls -->
+    <div class="explore-util-bar">
+      <button type="button" class="explore-util-btn" id="btnToggleJournal" title="Open Explorer Journal">📖 Journal</button>
+      <button type="button" class="explore-util-btn" id="btnToggleAudio" title="Toggle Ocean Audio">🔊 Sound</button>
+    </div>
+
+    <!-- Collapsible Unobtrusive Exploration Journal -->
+    <aside class="explorer-journal-drawer" id="explorerJournalDrawer" hidden aria-label="Exploration Journal">
+      <div class="mural-header">
+        <span class="mural-tag">Sunken City Journal</span>
+        <button type="button" class="mural-close-btn" id="btnCloseJournal" aria-label="Close Journal">✕</button>
+      </div>
+      <ul class="journal-list" id="journalList"></ul>
+    </aside>
 
     <!-- Compact Proximity Prompt -->
     <div class="explore-prompt-toast" id="explorePromptToast" hidden>
@@ -161,8 +177,8 @@
 
   <!-- Three.js, Station 1 Engine & Photorealistic Milky Way World Engine -->
   <script src="assets/three.min.js?v=128"></script>
-  <script src="station1.js?v=2.0"></script>
-  <script src="milkyway.js?v=14.0"></script>
+  <script src="station1.js?v=2.1"></script>
+  <script src="milkyway.js?v=14.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize only the 3D Milky Way & Cinematic Train Journey

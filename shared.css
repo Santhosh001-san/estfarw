@@ -1812,6 +1812,7 @@ a:focus-visible, button:focus-visible {
 .relic-chip[hidden],
 .explore-prompt-toast[hidden],
 .explore-feedback-pill[hidden],
+.explorer-journal-drawer[hidden],
 .btn-station-interact[hidden],
 .library-mural-card[hidden],
 .symbol-puzzle-panel[hidden] {
@@ -2018,7 +2019,7 @@ a:focus-visible, button:focus-visible {
 
 .library-mural-card {
   position: fixed;
-  bottom: 92px;
+  bottom: 138px;
   right: 20px;
   z-index: 42;
   width: min(90vw, 396px);
@@ -2030,6 +2031,84 @@ a:focus-visible, button:focus-visible {
   border-radius: 16px;
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
   pointer-events: auto;
+}
+
+.explore-util-bar {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 38;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  pointer-events: auto;
+}
+
+.explore-util-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(6, 15, 36, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  color: #e2e8f0;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.15s ease;
+}
+
+.explore-util-btn:hover {
+  border-color: rgba(125, 211, 252, 0.65);
+  transform: translateY(-1px);
+}
+
+.explore-util-btn.muted {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.18);
+}
+
+.explorer-journal-drawer {
+  position: fixed;
+  top: 56px;
+  right: 20px;
+  z-index: 42;
+  width: min(90vw, 310px);
+  padding: 0.85rem 1rem;
+  background: rgba(8, 16, 36, 0.92);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  border-radius: 16px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+}
+
+.journal-list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.journal-item {
+  font-size: 0.76rem;
+  line-height: 1.38;
+  padding: 0.36rem 0.55rem;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.65);
+  border-left: 2px solid rgba(148, 163, 184, 0.35);
+  color: rgba(203, 213, 225, 0.85);
+}
+
+.journal-item.done {
+  border-left-color: #fbbf24;
+  color: #fef3c7;
 }
 
 .mural-header {
@@ -2291,8 +2370,21 @@ a:focus-visible, button:focus-visible {
     display: none !important;
   }
 
+  .explore-util-bar {
+    top: 46px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+
+  .explorer-journal-drawer {
+    top: 84px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+
   .explore-top-bar {
-    margin-top: 44px;
+    margin-top: 76px;
   }
 
   .library-mural-card {

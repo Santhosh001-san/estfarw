@@ -2911,22 +2911,22 @@
         const frac = uStart + (i / segU) * (uEnd - uStart);
         this.getCurveBasis(frac, p, t, l, u);
         const duCity = Math.abs(frac - st1U);
-        const cityFactor = duCity <= 0.052
+        const cityFactor = duCity <= 0.068
           ? 1.0
-          : (duCity < 0.088 ? 0.5 + 0.5 * Math.cos(((duCity - 0.052) / 0.036) * Math.PI) : 0.0);
+          : (duCity < 0.105 ? 0.5 + 0.5 * Math.cos(((duCity - 0.068) / 0.037) * Math.PI) : 0.0);
 
         for (let j = 0; j <= segW; j++) {
           const latFrac = (j / segW) * 2 - 1;
           const latDist = latFrac * halfSpan;
           const rawWall = Math.pow(Math.max(0, (Math.abs(latDist) - 24) / (halfSpan - 24)), 1.65) * 44.0;
-          // Carve flat-floor submerged amphitheater basin on +X side of Station 1 for Plaza & Hidden Chamber
+          // Carve wide deep-ocean basin on +X side of Station 1 so background horizons fade into water naturally
           let latBasin = 0.0;
-          if (latDist >= 16 && latDist <= 142) {
+          if (latDist >= 16 && latDist <= 156) {
             latBasin = 1.0;
           } else if (latDist > 8 && latDist < 16) {
             latBasin = (latDist - 8) / 8;
-          } else if (latDist > 142 && latDist < 165) {
-            latBasin = 1.0 - (latDist - 142) / 23;
+          } else if (latDist > 156 && latDist < 165) {
+            latBasin = 1.0 - (latDist - 156) / 9;
           }
           const basinMask = cityFactor * latBasin;
           const canyonWall = rawWall * (1.0 - basinMask * 0.98);
@@ -3698,14 +3698,15 @@
 
       const blendRate = delta > 0 ? Math.min(1, delta * 2.4) : 1;
       if (inAquarium) {
-        const targetFog = this.stationOneMode === 'exploring' ? 0.0052 : 0.0026;
+        const isExploring = this.stationOneMode === 'exploring';
+        const targetFog = isExploring ? 0.0084 : 0.0026;
         this.scene.background.lerp(this._fogOceanColor, blendRate);
         this.scene.fog.color.lerp(this._fogOceanColor, blendRate);
         this.scene.fog.density += (targetFog - this.scene.fog.density) * blendRate;
         this.ambientLight.color.lerp(this._ambOceanColor, blendRate);
-        this.ambientLight.intensity += (0.72 - this.ambientLight.intensity) * blendRate;
-        if (this.hemiLight) this.hemiLight.intensity += (0.62 - this.hemiLight.intensity) * blendRate;
-        if (this.sunLight) this.sunLight.intensity += (1.28 - this.sunLight.intensity) * blendRate;
+        this.ambientLight.intensity += ((isExploring ? 0.48 : 0.72) - this.ambientLight.intensity) * blendRate;
+        if (this.hemiLight) this.hemiLight.intensity += ((isExploring ? 0.52 : 0.62) - this.hemiLight.intensity) * blendRate;
+        if (this.sunLight) this.sunLight.intensity += ((isExploring ? 0.92 : 1.28) - this.sunLight.intensity) * blendRate;
       } else if (inDescent) {
         // Continuous sky brightening: Space -> Stratosphere Cobalt -> Sunlit Ocean Horizon Sky -> Subsea Blue
         const tDesc = Math.max(0, Math.min(1, (u - this.landmarks.descentStart) / Math.max(0.001, (this.landmarks.aquariumPortal - 0.015) - this.landmarks.descentStart)));
