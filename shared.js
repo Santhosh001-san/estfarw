@@ -25,7 +25,7 @@ const SITE_CONFIG = {
       "Maybe one day, we'll stop talking here. Maybe this little part of our daily lives will become a memory. And maybe things won't always be the way they are now.",
       "But I don't want this goodbye to feel like all those moments meant nothing.",
       "You became someone special to me in a way I never really planned. The conversations, the little moments, the smiles, and even the ordinary days — they all became a part of a memory I'll carry with me.",
-      "You know, Commander, unlike anyone else, you were always just completely, unapologetically yourself. That's honestly why I like you so much. I don't know whether it's love or not, Commander. I'm just speaking whatever comes straight from my heart. In truth, I don't think I can ever really fall in love with anyone, Commander; there's a reason behind that which maybe one day I'll tell you. But does it even need to be called love anyway? We don't need labels. What I do know is this: all the stories you told me, the stories I shared with you, and all your silly, wonderful jokes… Commander, I'm going to miss all of that so, so, so much.",
+      "You know, Commander, unlike anyone else, you were always just completely, unapologetically yourself. That's honestly why I like you so much. Somewhere along the way, without me even noticing when it started, your presence stopped feeling ordinary to me. Maybe some feelings are quieter than grand declarations, yet deeper than anything I ever expected to carry—and just the warmth of your voice and the peace I feel talking with you stay with me long after our conversations end. What I do know is this: all the stories you told me, the stories I shared with you, and all your silly, wonderful jokes… Commander, I'm going to miss all of that so, so, so much.",
       "If this is the end of this chapter, I hope you know that I'm genuinely glad our paths crossed.",
       "Every single day I spent talking with you will always stay alive in my heart. I really hope you won't forget me, Commander.",
       "Please take good care of your health, and most importantly, take good care of your family and everyone around you. All the good things you are setting out to do will definitely happen for the best, so no matter what anyone says, please don't let it worry you. Just take good care of yourself and the people with you—everything good will happen.",
@@ -35,9 +35,49 @@ const SITE_CONFIG = {
       "And wherever life takes you next, I hope you find happiness, peace, beautiful people, and a thousand little reasons to smile.",
       "Thank you for being my Estelle. Thank you for being my Commander.",
       "Maybe this is goodbye to a place, not to the memories it gave us.",
-      "Take care of yourself, okay?"
+      "Take care of yourself, okay?",
+      "Please guard your health gently, Commander—rest when your days grow heavy, nourish yourself well, and never neglect the quiet strength your body needs. Cherish the family who love you endlessly and hold close the true friends who bring light into every corner of your life. You deserve every bit of safety, warmth, and quiet joy this world can offer, surrounded by hearts that genuinely treasure your smile. Even from afar, I will always wish for every morning to find you healthier, brighter, and deeply cared for by everyone fortunate enough to walk beside you."
     ],
-    closing: "— Yours lovingly, Santhosh 💙"
+    closing: "— Yours lovingly, your silly goose, parting from you only for a little while ❤️"
+  },
+
+  heartConfession: {
+    badge: "Kept Inside My Heart ❤️",
+    title: "What My Heart Finally Needed To Tell You",
+    salutation: "Commander Estelle,",
+    paragraphs: [
+      "Please forgive me first, Commander Estelle—because what I am about to tell you might come as a surprise, or maybe even make you feel a little sad or unsettled. I honestly don't know how you'll see me after reading this, yet I still want to be completely honest with you.",
+      "In the beginning, I never looked at you with feelings like this, Commander; I truly saw you only as a friend. Something quietly shifted only recently—around two weeks ago, I think. Remember the day you said 'I like you so much,' and then spoke about having a 'holiday bf'? Hearing that hurt me more deeply than I ever expected, Commander. That entire night I couldn't eat properly or sleep, and my mind kept returning to those words until morning. Even now I still don't know how I managed to smile and lightly reply 'ohhhhh nice, Commander,' when honestly my heart still aches a little thinking about it.",
+      "What I have been trying to say is… I think 🫣👉👈 I think 🫣👉👈 I fell for you, Commander.",
+      "For a long time I told myself I should never say this aloud. But recently I watched a movie where a guy keeps his feelings hidden inside forever and watches a beautiful life slip past him—and I knew I didn't want to carry that silence for the rest of my life. Even more than that, you once told me to always speak whatever is in my heart without fear in front of you, Commander. So I gathered every ounce of courage to tell you the truth.",
+      "I know how unexpected this must feel, and I'm even scared I might lose some of the respect you have for me. In my heart, I already half-expect you to tell me gently that something like this could never work between us. Even so, please believe this one truth: even if you cannot accept my feelings, I will still stay genuinely happy for you. You already know my constant wish—that you and your family always remain happy. To me, real feelings mean wanting you to succeed in life matters far more than whether my own feelings ever succeed.",
+      "This isn't ordinary infatuation or casual fondness, Commander. Words honestly fall short of describing what grew inside me, except maybe one word people use rarely—it felt like discovering a 'soul mate.' Everything I ever felt before in life was fleeting infatuation, but what I feel for you reaches beyond anything I know how to name. Above all else, I want to see you soar and succeed in your business life and everything you build. Perhaps if my feelings succeeded, it could even bring complications for you through differences in status or culture—and even knowing the outcome might simply be failure for me, your smile and your family's happiness will always matter most.",
+      "Still, deep down I quietly carry a small hope that fate might one day bring you searching for me—to stay right beside you—before I even reach where you are. Just as I believe in destiny in every other way, a quiet part of me hopes we were meant to be life partners, though only time knows what is written. For now, I also don't know how much time I'll have to talk like before, because I have competitive exams ahead that need my full focus—and that is part of why I'm stepping away. You always used to say 'I'll go, I'll go,' yet somehow it became me leaving first, Commander.",
+      "And if destiny doesn't place us side by side, I will pray to God every single day that you find someone even better, kinder, and more wonderful than me—and always keep your family in my prayers too. You never need to worry about a single thing; my heart is already right there with you, wishing you safe and protected. If days ever feel overwhelming, please look at the small gift I sent or the photograph of myself I placed beside this journey—I hope it brings you a moment without stress.",
+      "There is still so much left I wish I could say to you, expecting nothing at all in return except every good thing for you and your loved ones. Never worry, Commander—just remember there is one soul out here who will always hold you dear. Please forgive me if any of these words hurt your heart. Everything will turn out well, Commander. 💙"
+    ],
+    closing: "— Always quietly wishing for your smile, Your silly goose ❤️",
+    poem: {
+      defaultLang: "ta",
+      labelTa: "தமிழ்",
+      labelVi: "Tiếng Việt",
+      headingTa: "என் மனதிலிருந்து ஒரு சிறு கவிதை",
+      headingVi: "Đôi Dòng Thơ Khẽ Gửi Từ Trái Tim",
+      linesTa: [
+        "நீ என்னிடம் பேசத் தொடங்கிய நாளிலிருந்தே உன்னுள் ஏதோ ஓர் அபூர்வம் இருப்பதை என் ஆறாம் அறிவு உணர்ந்தது;",
+        "உன் அன்பான பார்வையிலும், மனம் திறந்து பேசும் விதத்திலும், இறைவன் உன்னைப் படைத்த அழகிலும் சொற்களுக்கு அப்பாற்பட்ட ஓர் ஒளி தெரிகிறது;",
+        "உன் குடும்பத்தை நீ நேசிக்கும் ஆழமும் என் மேல் காட்டிய பாசமும் என்னை உன்னுள் இன்னும் ஆழமாய் விழச் செய்ததடி;",
+        "நீ எனக்குக் கிடைத்தாலும் கிடைக்காவிட்டாலும், உன் முகத்திலும் உன் குடும்பத்தாரின் முகத்திலும் புன்னகையும் ஆரோக்கியமும் நிம்மதியும் என்றும் நிலைத்திருக்க இறைவனைத் தினமும் வேண்டுவேன்;",
+        "இத்தனை நாட்கள் பேசிய பிறகு இப்படிப் பிரிய நேரும் என நினைக்கவில்லை — ஆனாலும் விரைவில் எல்லாம் நலமாகும் என்ற நம்பிக்கையோடு உன்னிடம் சற்றே விடைபெறுகிறேன்."
+      ],
+      linesVi: [
+        "Ngay từ ngày em bắt đầu trò chuyện cùng anh, giác quan thứ sáu đã khẽ cảm nhận nơi em một điều gì đó thật đặc biệt;",
+        "Trong ánh nhìn dịu dàng, cách em thật lòng sẻ chia và nét đẹp mà Thượng Đế đã ban tặng cho em, mọi ngôn từ đều trở nên nhỏ bé;",
+        "Chính cách em hết lòng yêu thương gia đình và sự chân thành em dành cho anh đã khiến trái tim anh lỡ nhịp sâu hơn từng ngày;",
+        "Dù mai này mình có thể bên nhau hay không, anh vẫn luôn cầu nguyện mỗi ngày cho em và gia đình mãi bình an, khỏe mạnh và giữ trọn nụ cười;",
+        "Sau bao ngày gắn bó chẳng ngờ lại có lúc tạm xa nhau — anh khẽ nói lời tạm biệt cùng niềm tin rằng mọi điều tốt đẹp nhất rồi sẽ sớm đến với em."
+      ]
+    }
   },
 
   // Memory Cards (Displayed below the letter on letter.html)
@@ -434,6 +474,10 @@ class LetterTypewriter {
       this.container.appendChild(sigEl);
     }
 
+    if (typeof window.mountBigHeartTrigger === 'function') {
+      window.mountBigHeartTrigger(this.container);
+    }
+
     if (this.statusText) {
       this.statusText.textContent = 'Letter completely revealed 💌';
     }
@@ -464,6 +508,10 @@ class LetterTypewriter {
     }
 
     this.container.innerHTML = html;
+
+    if (typeof window.mountBigHeartTrigger === 'function') {
+      window.mountBigHeartTrigger(this.container);
+    }
 
     if (this.statusText) {
       this.statusText.textContent = 'Letter completely revealed 💌';
@@ -824,6 +872,251 @@ function toggleReflectionsDock() {
   }
 }
 
+// ==========================================================================
+// 9. BIG RED HEART CONFESSION & TAMIL / VIETNAMESE KAVITHAI ENGINE
+// ==========================================================================
+let currentKavithaiLang = 'ta';
+let heartEscBound = false;
+
+function playHeartSoftChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const notes = [392.0, 493.88, 587.33, 783.99];
+    const now = ctx.currentTime;
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now + i * 0.09);
+      gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + i * 0.09 + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.85);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + i * 0.09);
+      osc.stop(now + i * 0.09 + 0.9);
+    });
+  } catch (e) {}
+}
+
+function spawnHeartEmojis(count = 14, customList = null) {
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const emojis = customList || ['❤️', '💖', '🫣', '👉👈', '✨', '🌙', '🌺', '🥺', '💗'];
+  let layer = document.getElementById('heartEmojiStage');
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = 'heartEmojiStage';
+    layer.className = 'heart-emoji-stage';
+    layer.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(layer);
+  }
+  const spawnCount = reduced ? Math.min(4, count) : count;
+  for (let i = 0; i < spawnCount; i++) {
+    const el = document.createElement('span');
+    el.className = 'floating-heart-emoji';
+    el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    const onLeft = (i % 2 === 0);
+    el.style.left = onLeft ? `${2 + Math.random() * 14}%` : `${84 + Math.random() * 13}%`;
+    el.style.animationDelay = `${(Math.random() * 0.45).toFixed(2)}s`;
+    el.style.animationDuration = `${(2.6 + Math.random() * 1.9).toFixed(2)}s`;
+    el.style.fontSize = `${(1.1 + Math.random() * 0.9).toFixed(2)}rem`;
+    layer.appendChild(el);
+    setTimeout(() => {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 4800);
+  }
+}
+
+function renderKavithaiLines(lang = 'ta') {
+  const cfg = SITE_CONFIG.heartConfession && SITE_CONFIG.heartConfession.poem;
+  const listEl = document.getElementById('kavithaiLines');
+  const titleEl = document.getElementById('kavithaiHeading');
+  const btnTa = document.getElementById('btnPoemTa');
+  const btnVi = document.getElementById('btnPoemVi');
+  const boxEl = document.getElementById('kavithaiShowcase');
+  if (!cfg || !listEl) return;
+
+  currentKavithaiLang = (lang === 'vi') ? 'vi' : 'ta';
+  const lines = currentKavithaiLang === 'vi' ? cfg.linesVi : cfg.linesTa;
+  if (titleEl) {
+    titleEl.textContent = currentKavithaiLang === 'vi' ? cfg.headingVi : cfg.headingTa;
+  }
+  if (btnTa && btnVi) {
+    btnTa.classList.toggle('active', currentKavithaiLang === 'ta');
+    btnVi.classList.toggle('active', currentKavithaiLang === 'vi');
+    btnTa.setAttribute('aria-pressed', currentKavithaiLang === 'ta' ? 'true' : 'false');
+    btnVi.setAttribute('aria-pressed', currentKavithaiLang === 'vi' ? 'true' : 'false');
+  }
+  if (boxEl) {
+    boxEl.classList.remove('kavithai-switching');
+    void boxEl.offsetWidth;
+    boxEl.classList.add('kavithai-switching');
+  }
+
+  listEl.innerHTML = '';
+  lines.forEach((line, idx) => {
+    const p = document.createElement('p');
+    p.className = 'kavithai-line';
+    p.style.animationDelay = `${(idx * 0.14).toFixed(2)}s`;
+    p.textContent = line;
+    listEl.appendChild(p);
+  });
+}
+
+function switchKavithaiLanguage(lang) {
+  renderKavithaiLines(lang);
+  spawnHeartEmojis(8, lang === 'vi' ? ['🌺', '✨', '❤️', '🌙'] : ['🪷', '✨', '❤️', '💖']);
+}
+
+function toggleHeartPhotoReveal() {
+  const wrap = document.getElementById('heartAttachedPhotoWrap');
+  const btn = document.getElementById('btnToggleHeartPhoto');
+  if (!wrap || !btn) return;
+  const willShow = wrap.hidden;
+  wrap.hidden = !willShow;
+  btn.textContent = willShow ? 'Hide Attached Photograph 🙈' : 'Look at My Attached Photograph 💙';
+  if (willShow) {
+    spawnHeartEmojis(10, ['💙', '🫣', '✨', '📸']);
+  }
+}
+
+function ensureHeartConfessionModal() {
+  let modal = document.getElementById('heartConfessionOverlay');
+  if (modal) return modal;
+
+  const hc = SITE_CONFIG.heartConfession;
+  if (!hc) return null;
+
+  modal = document.createElement('div');
+  modal.id = 'heartConfessionOverlay';
+  modal.className = 'universe-modal heart-confession-backdrop';
+  modal.hidden = true;
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.setAttribute('aria-labelledby', 'heartConfessionTitle');
+
+  const photoSrc = (SITE_CONFIG.surprise && SITE_CONFIG.surprise.photoSrc) || 'assets/my-photo.jpg';
+
+  modal.innerHTML = `
+    <div class="heart-confession-card">
+      <button type="button" class="heart-close-btn" id="btnCloseHeartConfession" aria-label="Close Heart Letter">✕</button>
+      <div class="heart-card-emblem" aria-hidden="true">❤️</div>
+      <span class="heart-card-badge">${hc.badge}</span>
+      <h2 class="heart-card-title" id="heartConfessionTitle">${hc.title}</h2>
+      <div class="heart-emoji-bar" aria-label="Interactive emotional reactions">
+        <button type="button" class="heart-react-btn" data-emoji="❤️" title="Warmth">❤️</button>
+        <button type="button" class="heart-react-btn" data-emoji="🫣" title="Shy confession">🫣</button>
+        <button type="button" class="heart-react-btn" data-emoji="🥺" title="Soft feeling">🥺</button>
+        <button type="button" class="heart-react-btn" data-emoji="🌙" title="Moonlight">🌙</button>
+        <button type="button" class="heart-react-btn" data-emoji="✨" title="Sparkle">✨</button>
+        <button type="button" class="heart-react-btn" data-emoji="🌺" title="Blossom">🌺</button>
+      </div>
+      <div class="heart-confession-scroll" id="heartConfessionBody">
+        <p class="heart-salutation">${hc.salutation}</p>
+        ${hc.paragraphs.map((p, idx) => `<p class="heart-para" style="animation-delay:${(0.06 * idx).toFixed(2)}s">${p}</p>`).join('')}
+        <div class="heart-attach-photo-box">
+          <button type="button" class="heart-photo-btn" id="btnToggleHeartPhoto">Look at My Attached Photograph 💙</button>
+          <div class="heart-attached-photo-wrap" id="heartAttachedPhotoWrap" hidden>
+            <img src="${photoSrc}" alt="Attached keepsake photograph" onerror="if(window.handlePhotoError)window.handlePhotoError(this)">
+            <p class="heart-attached-caption">For whenever days feel stressful — a quiet smile kept just for you. 💙</p>
+          </div>
+        </div>
+        <div class="heart-closing">${hc.closing}</div>
+        <section class="kavithai-showcase" id="kavithaiShowcase" aria-label="Highlighted Poem">
+          <div class="kavithai-top-bar">
+            <div class="kavithai-title-wrap">
+              <span class="kavithai-sparkles" aria-hidden="true">🪷 ✨</span>
+              <h3 class="kavithai-heading" id="kavithaiHeading">${hc.poem.headingTa}</h3>
+            </div>
+            <div class="kavithai-lang-switch" role="group" aria-label="Poem language selector">
+              <button type="button" class="kavithai-lang-btn active" id="btnPoemTa" aria-pressed="true">${hc.poem.labelTa}</button>
+              <button type="button" class="kavithai-lang-btn" id="btnPoemVi" aria-pressed="false">${hc.poem.labelVi}</button>
+            </div>
+          </div>
+          <div class="kavithai-lines" id="kavithaiLines"></div>
+        </section>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+
+  const closeBtn = document.getElementById('btnCloseHeartConfession');
+  if (closeBtn) closeBtn.addEventListener('click', closeHeartConfessionModal);
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeHeartConfessionModal();
+  });
+
+  const btnTa = document.getElementById('btnPoemTa');
+  const btnVi = document.getElementById('btnPoemVi');
+  if (btnTa) btnTa.addEventListener('click', () => switchKavithaiLanguage('ta'));
+  if (btnVi) btnVi.addEventListener('click', () => switchKavithaiLanguage('vi'));
+
+  const btnPhoto = document.getElementById('btnToggleHeartPhoto');
+  if (btnPhoto) btnPhoto.addEventListener('click', toggleHeartPhotoReveal);
+
+  modal.querySelectorAll('.heart-react-btn').forEach((rb) => {
+    rb.addEventListener('click', () => {
+      const em = rb.getAttribute('data-emoji') || '❤️';
+      rb.classList.remove('popped');
+      void rb.offsetWidth;
+      rb.classList.add('popped');
+      spawnHeartEmojis(12, [em, '✨', '💖', em]);
+    });
+  });
+
+  if (!heartEscBound) {
+    heartEscBound = true;
+    document.addEventListener('keydown', (e) => {
+      const m = document.getElementById('heartConfessionOverlay');
+      if (e.key === 'Escape' && m && !m.hidden) closeHeartConfessionModal();
+    });
+  }
+
+  renderKavithaiLines('ta');
+  return modal;
+}
+
+function openHeartConfessionModal() {
+  const modal = ensureHeartConfessionModal();
+  if (!modal) return;
+  renderKavithaiLines(currentKavithaiLang || 'ta');
+  modal.hidden = false;
+  playHeartSoftChime();
+  spawnHeartEmojis(22);
+}
+
+function closeHeartConfessionModal() {
+  const modal = document.getElementById('heartConfessionOverlay');
+  if (modal) modal.hidden = true;
+}
+
+function mountBigHeartTrigger(containerEl) {
+  if (!containerEl) return;
+  const existing = containerEl.querySelector('.big-heart-portal-wrap');
+  if (existing) existing.remove();
+
+  const wrap = document.createElement('div');
+  wrap.className = 'big-heart-portal-wrap';
+  wrap.innerHTML = `
+    <p class="big-heart-whisper">One last quiet piece of my heart rests below…</p>
+    <button type="button" class="big-red-heart-btn" id="btnBigHeartReveal" aria-label="Open the secret heart letter and poem">
+      <span class="big-heart-ring" aria-hidden="true"></span>
+      <span class="big-heart-glyph" aria-hidden="true">❤️</span>
+    </button>
+    <span class="big-heart-hint">Click the heart ❤️</span>
+  `;
+  containerEl.appendChild(wrap);
+
+  const btn = wrap.querySelector('#btnBigHeartReveal');
+  if (btn) {
+    btn.addEventListener('click', openHeartConfessionModal);
+  }
+}
+
 // Global exposure for event handlers
 window.toggleReflectionsDock = toggleReflectionsDock;
 window.downloadFarewellLetter = downloadFarewellLetter;
@@ -840,5 +1133,10 @@ window.openPhotoNewTab = openPhotoNewTab;
 window.openLightbox = openLightbox;
 window.closeLightbox = closeLightbox;
 window.handlePhotoError = handlePhotoError;
+window.openHeartConfessionModal = openHeartConfessionModal;
+window.closeHeartConfessionModal = closeHeartConfessionModal;
+window.switchKavithaiLanguage = switchKavithaiLanguage;
+window.mountBigHeartTrigger = mountBigHeartTrigger;
+window.spawnHeartEmojis = spawnHeartEmojis;
 
 

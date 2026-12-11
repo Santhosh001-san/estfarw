@@ -2780,4 +2780,477 @@ a:focus-visible, button:focus-visible {
   }
 }
 
+/* ==========================================================================
+   BIG RED HEART PORTAL, SECRET CONFESSION & TAMIL/VIETNAMESE KAVITHAI
+   ========================================================================== */
+.big-heart-portal-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px dashed rgba(190, 24, 93, 0.28);
+  text-align: center;
+}
+
+.big-heart-whisper {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.88rem;
+  color: #881337;
+}
+
+.letter-paper .big-heart-whisper {
+  color: #fbcfe8;
+}
+
+.big-red-heart-btn {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 63, 94, 0.72);
+  background: radial-gradient(circle at 32% 30%, #fb7185 0%, #e11d48 52%, #881337 100%);
+  box-shadow:
+    0 10px 28px rgba(225, 29, 72, 0.48),
+    0 0 24px rgba(244, 63, 94, 0.55);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  animation: bigHeartBeat 1.55s ease-in-out infinite;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.big-red-heart-btn:hover {
+  transform: scale(1.1);
+  box-shadow:
+    0 14px 36px rgba(225, 29, 72, 0.68),
+    0 0 38px rgba(251, 113, 133, 0.78);
+}
+
+.big-heart-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(244, 63, 94, 0.55);
+  animation: heartRippleRing 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  pointer-events: none;
+}
+
+.big-heart-glyph {
+  font-size: 2.25rem;
+  line-height: 1;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.35));
+}
+
+.big-heart-hint {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #be123c;
+}
+
+.letter-paper .big-heart-hint {
+  color: #fda4af;
+}
+
+@keyframes bigHeartBeat {
+  0%, 100% { transform: scale(1); }
+  14% { transform: scale(1.12); }
+  28% { transform: scale(1); }
+  42% { transform: scale(1.08); }
+  70% { transform: scale(1); }
+}
+
+@keyframes heartRippleRing {
+  0% { transform: scale(0.95); opacity: 0.75; }
+  100% { transform: scale(1.48); opacity: 0; }
+}
+
+.heart-emoji-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.floating-heart-emoji {
+  position: absolute;
+  bottom: -40px;
+  animation-name: heartFloatUp;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: forwards;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+@keyframes heartFloatUp {
+  0%   { transform: translateY(0) translateX(0) scale(0.65) rotate(-8deg); opacity: 0; }
+  15%  { opacity: 0.96; }
+  55%  { transform: translateY(-48vh) translateX(18px) scale(1.12) rotate(10deg); opacity: 0.9; }
+  100% { transform: translateY(-98vh) translateX(-16px) scale(0.85) rotate(-12deg); opacity: 0; }
+}
+
+.heart-confession-backdrop {
+  z-index: 120;
+  background: radial-gradient(circle at 50% 35%, rgba(76, 10, 32, 0.88), rgba(6, 10, 24, 0.95));
+}
+
+.heart-confession-backdrop[hidden],
+.heart-attached-photo-wrap[hidden] {
+  display: none !important;
+}
+
+.heart-confession-card {
+  position: relative;
+  width: min(94vw, 720px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 1.85rem 2rem 1.5rem;
+  border-radius: 22px;
+  background: linear-gradient(165deg, rgba(28, 12, 30, 0.97) 0%, rgba(12, 16, 36, 0.98) 55%, rgba(28, 10, 26, 0.98) 100%);
+  border: 1.5px solid rgba(251, 113, 133, 0.52);
+  box-shadow:
+    0 32px 90px rgba(0, 0, 0, 0.88),
+    0 0 42px rgba(225, 29, 72, 0.25),
+    inset 0 0 36px rgba(244, 63, 94, 0.08);
+  color: #f8fafc;
+  animation: heartCardBloom 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes heartCardBloom {
+  from { opacity: 0; transform: scale(0.9) translateY(20px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.heart-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(253, 164, 175, 0.4);
+  background: rgba(136, 19, 55, 0.32);
+  color: #ffe4e6;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.heart-card-emblem {
+  align-self: center;
+  font-size: 2rem;
+  animation: bigHeartBeat 1.6s ease-in-out infinite;
+  margin-bottom: 0.2rem;
+}
+
+.heart-card-badge {
+  align-self: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fda4af;
+  margin-bottom: 0.2rem;
+}
+
+.heart-card-title {
+  margin: 0 0 0.55rem;
+  text-align: center;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.18rem, 2.3vw, 1.5rem);
+  color: #fff1f2;
+  text-shadow: 0 2px 14px rgba(244, 63, 94, 0.35);
+}
+
+.heart-emoji-bar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.heart-react-btn {
+  padding: 0.32rem 0.62rem;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 113, 133, 0.34);
+  background: rgba(136, 19, 55, 0.24);
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.heart-react-btn:hover {
+  transform: translateY(-2px) scale(1.12);
+  background: rgba(225, 29, 72, 0.38);
+  box-shadow: 0 0 14px rgba(244, 63, 94, 0.4);
+}
+
+.heart-react-btn.popped {
+  animation: emojiPop 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes emojiPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.36) rotate(8deg); }
+  100% { transform: scale(1); }
+}
+
+.heart-confession-scroll {
+  overflow-y: auto;
+  padding-right: 0.55rem;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(0.94rem, 1.48vw, 1.03rem);
+  line-height: 1.8;
+  color: rgba(255, 241, 242, 0.94);
+}
+
+.heart-confession-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.heart-confession-scroll::-webkit-scrollbar-thumb {
+  background: rgba(251, 113, 133, 0.42);
+  border-radius: 999px;
+}
+
+.heart-salutation {
+  margin: 0 0 0.75rem;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #fecdd3;
+}
+
+.heart-para {
+  margin: 0 0 0.95rem;
+  opacity: 0;
+  animation: heartParaFadeIn 0.65s ease forwards;
+}
+
+@keyframes heartParaFadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.heart-attach-photo-box {
+  margin: 0.9rem 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.heart-photo-btn {
+  padding: 0.52rem 1.15rem;
+  border-radius: 999px;
+  border: 1px solid rgba(147, 197, 253, 0.55);
+  background: linear-gradient(135deg, rgba(30, 58, 138, 0.65), rgba(15, 23, 42, 0.85));
+  color: #e0f2fe;
+  font-family: var(--font-body);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.heart-photo-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+}
+
+.heart-attached-photo-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 16px;
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  animation: parchmentOpen 0.55s ease;
+}
+
+.heart-attached-photo-wrap img {
+  display: block;
+  max-width: min(72vw, 240px);
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+.heart-attached-caption {
+  margin: 0;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: #bae6fd;
+  text-align: center;
+}
+
+.heart-closing {
+  margin: 0.85rem 0 1.25rem;
+  text-align: right;
+  font-style: italic;
+  font-weight: 700;
+  color: #fda4af;
+}
+
+/* Highlighted Animated Tamil / Vietnamese Kavithai Box */
+.kavithai-showcase {
+  position: relative;
+  margin-top: 0.75rem;
+  padding: 1.25rem 1.35rem;
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(136, 19, 55, 0.36) 0%, rgba(30, 27, 75, 0.58) 52%, rgba(120, 53, 15, 0.34) 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.58);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.45),
+    0 0 28px rgba(251, 113, 133, 0.25),
+    inset 0 0 24px rgba(253, 224, 71, 0.09);
+  overflow: hidden;
+}
+
+.kavithai-showcase::before {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, transparent 0%, rgba(253, 224, 71, 0.12) 15%, transparent 30%);
+  animation: kavithaiAuraSpin 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes kavithaiAuraSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.kavithai-top-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid rgba(253, 224, 71, 0.24);
+}
+
+.kavithai-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.kavithai-sparkles {
+  font-size: 1rem;
+  animation: twinkleFloat 2.4s ease-in-out infinite;
+}
+
+@keyframes twinkleFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-3px) scale(1.12); }
+}
+
+.kavithai-heading {
+  margin: 0;
+  font-family: 'Segoe UI', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  font-size: clamp(0.95rem, 1.8vw, 1.12rem);
+  color: #fde68a;
+  letter-spacing: 0.02em;
+}
+
+.kavithai-lang-switch {
+  display: inline-flex;
+  gap: 0.35rem;
+  padding: 0.22rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(251, 191, 36, 0.32);
+}
+
+.kavithai-lang-btn {
+  padding: 0.3rem 0.78rem;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: rgba(254, 243, 199, 0.78);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.25s ease, color 0.25s ease, transform 0.2s ease;
+}
+
+.kavithai-lang-btn.active {
+  background: linear-gradient(135deg, #f59e0b, #e11d48);
+  color: #ffffff;
+  box-shadow: 0 3px 12px rgba(244, 63, 94, 0.42);
+}
+
+.kavithai-lines {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.62rem;
+}
+
+.kavithai-line {
+  margin: 0;
+  padding: 0.55rem 0.78rem;
+  border-left: 3px solid #fbbf24;
+  border-radius: 0 10px 10px 0;
+  background: rgba(15, 23, 42, 0.42);
+  font-family: 'Segoe UI', 'Noto Sans', system-ui, -apple-system, sans-serif;
+  font-size: clamp(0.9rem, 1.55vw, 1rem);
+  line-height: 1.72;
+  color: #fef9c3;
+  opacity: 0;
+  transform: translateX(-10px);
+  animation: kavithaiLineIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes kavithaiLineIn {
+  from { opacity: 0; transform: translateX(-12px) scale(0.98); filter: blur(2px); }
+  to   { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+}
+
+.kavithai-switching .kavithai-lines {
+  animation: kavithaiPulseSwap 0.42s ease;
+}
+
+@keyframes kavithaiPulseSwap {
+  0%   { opacity: 0.3; transform: scale(0.985); }
+  100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .big-red-heart-btn,
+  .big-heart-ring,
+  .heart-card-emblem,
+  .kavithai-showcase::before,
+  .kavithai-sparkles,
+  .floating-heart-emoji,
+  .heart-para,
+  .kavithai-line {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .heart-confession-card {
+    padding: 1.35rem 1.1rem 1.1rem;
+  }
+}
+
 

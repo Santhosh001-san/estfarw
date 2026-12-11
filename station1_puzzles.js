@@ -187,6 +187,10 @@
           body.appendChild(p);
         }
       }
+      const heartSlot = document.getElementById('parchmentHeartSlot');
+      if (heartSlot && typeof window.mountBigHeartTrigger === 'function') {
+        window.mountBigHeartTrigger(heartSlot);
+      }
       overlay.hidden = false;
     }
 
