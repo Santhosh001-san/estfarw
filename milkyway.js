@@ -339,24 +339,24 @@
         new THREE.Vector3(275,  44, -155),
         new THREE.Vector3(368,  46, -255),
 
-        // 4. Giant Earth Orbital Railway (Earth centered at (740, -540, -490), R=520 -> R_orbit ~ 615, ~105 deg arc!)
-        new THREE.Vector3(455,  -5, -375),
-        new THREE.Vector3(650,  55, -580), // Level orbital overlook crest (future Station 1 zone)
-        new THREE.Vector3(925,  30, -635),
-        new THREE.Vector3(1165, -105, -590),
-        new THREE.Vector3(1285, -235, -505),
+        // 4. Giant Earth Orbital Railway (Earth centered at (740, -540, -490), R=520 -> stays over planet silhouette)
+        new THREE.Vector3(460,   10, -370),
+        new THREE.Vector3(645,   55, -555), // Level orbital overlook crest (future Station 1 zone)
+        new THREE.Vector3(865,   15, -595), // Curving cleanly over sunlit planet (r = 578m, no overshoot past horizon)
+        new THREE.Vector3(1030, -100, -525), // Touching down toward clouds (r = 528m)
+        new THREE.Vector3(1110, -230, -435), // Piercing Earth surface (r = 486m < 520m, inside Earth!)
 
-        // 5. Earth Atmospheric Entry & Stratospheric Cloud Descent (toward ocean level Y = -502)
-        new THREE.Vector3(1275, -365, -395), // Skimming upper atmosphere & swirling clouds
-        new THREE.Vector3(1282, -458, -260), // Passing beneath cloud deck above glistening ocean
-        new THREE.Vector3(1298, -536, -105), // Subsea Ocean Caisson Portal (34m below ocean surface!)
+        // 5. Continuous Smooth Spiral Inside Earth Through Clouds to Interior Ocean
+        new THREE.Vector3(1105, -360, -345), // r = 432m inside Earth clouds
+        new THREE.Vector3(1025, -460, -290), // r = 357m above interior Ocean Horizon
+        new THREE.Vector3(905,  -512, -295), // Subsea Ocean Caisson Portal INSIDE Earth (r = 257m)
 
-        // 6. Panoramic 44m x 26m Coral Canyon Glass Aquarium Tunnel (level marine floor Y = -552)
-        new THREE.Vector3(1332, -552,  +65),
-        new THREE.Vector3(1388, -552, +235),
-        new THREE.Vector3(1446, -552, +405),
-        new THREE.Vector3(1492, -552, +575), // Level terminal approach (future Station 2 zone)
-        new THREE.Vector3(1522, -552, +745)
+        // 6. Panoramic 44m x 26m Coral Canyon Glass Aquarium Tunnel Ending Inside Earth (floor Y = -526)
+        new THREE.Vector3(775, -526, -345),  // r = 150m
+        new THREE.Vector3(650, -526, -430),  // r = 109m deep Earth interior sanctuary
+        new THREE.Vector3(555, -526, -540),  // r = 192m
+        new THREE.Vector3(495, -526, -660),  // r = 298m level terminal approach (future Station 2 zone)
+        new THREE.Vector3(465, -526, -770)   // r = 393m clean stop strictly inside Earth (< 520m)
       ];
 
       this.masterCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.5);
@@ -383,7 +383,8 @@
       this.trainProgress = this.parkedProgress;
       this.landmarks.starfieldStart = findNearestU(waypoints[6]);
       this.landmarks.earthStart = findNearestU(waypoints[7]);
-      this.landmarks.descentStart = findNearestU(waypoints[12]);
+      this.landmarks.descentStart = findNearestU(waypoints[10]);
+      this.landmarks.surfaceCrossU = findNearestU(waypoints[11]);
       this.landmarks.aquariumPortal = findNearestU(waypoints[15]);
       this.landmarks.aquariumEnd = 0.976;
 
@@ -3570,16 +3571,18 @@
       const inAquarium = u >= this.landmarks.aquariumPortal - 0.015;
       const nearEarth = u >= this.landmarks.starfieldStart - 0.14;
 
+      const crossU = this.landmarks.surfaceCrossU || (this.landmarks.descentStart + 0.04);
       this.milkyWayGroup.visible = u < this.landmarks.aquariumPortal + 0.02;
       this.earthGroup.visible = nearEarth && u < this.landmarks.aquariumPortal + 0.005;
-      this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.03 && u < this.landmarks.aquariumPortal + 0.04;
-      this.aquariumGroup.visible = u >= this.landmarks.descentStart + 0.085;
+      this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.02 && u < this.landmarks.aquariumPortal + 0.04;
+      // Strict requirement: Aquarium appears ONLY AFTER track enters inside Earth (r < 520m)!
+      this.aquariumGroup.visible = u >= crossU + 0.045;
 
-      // Fade Earth cleanly behind billowing cloud veil right as train pierces clouds into ocean sky dome
+      // Fade Earth smoothly right after crossing inside Earth's cloud shell (r < 520 -> aquariumPortal)
       let earthAlpha = 1.0;
-      if (u > this.landmarks.descentStart + 0.032) {
+      if (u > crossU) {
         const fadeEnd = this.landmarks.aquariumPortal - 0.012;
-        const fadeStart = this.landmarks.descentStart + 0.032;
+        const fadeStart = crossU;
         earthAlpha = Math.max(0.0, 1.0 - (u - fadeStart) / Math.max(0.001, fadeEnd - fadeStart));
       }
       if (this.earthMat) {
@@ -3769,7 +3772,7 @@
       };
 
       const inAquarium = prog >= this.landmarks.aquariumPortal - 0.015;
-      const wDive = smoothstep(this.landmarks.aquariumPortal - 0.055, this.landmarks.aquariumPortal - 0.008, prog);
+      const wDive = smoothstep(this.landmarks.descentStart, this.landmarks.aquariumPortal + 0.01, prog);
 
       let leftOff = -20.0;
       let upOff = 8.0;
@@ -3829,13 +3832,12 @@
           const wDesc = smoothstep(this.landmarks.descentStart - 0.02, this.landmarks.descentStart + 0.04, prog);
           const sweep = Math.sin(elapsed * 0.22) * 3.8 * (1.0 - wDive);
 
-          // During Earth Orbit, swing hero camera gracefully onto outer-sky side (+leftOff, +upOff)
-          // looking across the locomotive & coaches straight down onto the colossal 1040m curving Earth!
-          const archClimb = Math.sin(wEarth * Math.PI) * (1.0 - wDive) * 8.5;
+          // Smoothly glide from +19.5 (Earth Orbit) to +9.8 (Aquarium) on the SAME side — ZERO side flip or flow snap!
+          const archClimb = Math.sin(wEarth * Math.PI) * (1.0 - wDive) * 7.5;
 
           leftOff = THREE.MathUtils.lerp(-16.0 + sweep, -17.0, wStar);
-          leftOff = THREE.MathUtils.lerp(leftOff, 19.5, wEarth * (1.0 - wDive * 0.6));
-          leftOff = THREE.MathUtils.lerp(leftOff, -9.8, wDive); // Smooth dive back inside 22m glass dome!
+          leftOff = THREE.MathUtils.lerp(leftOff, 19.5, wEarth);
+          leftOff = THREE.MathUtils.lerp(leftOff, 9.8, wDive); // Smooth continuous glide inside 22m glass dome!
 
           upOff = THREE.MathUtils.lerp(6.0, 5.2, wStar);
           upOff = THREE.MathUtils.lerp(upOff, 10.2, wEarth) + archClimb;
