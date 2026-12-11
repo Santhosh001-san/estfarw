@@ -124,11 +124,16 @@
       this.dustSprites = [];
       this.galaxyPlaneMat = null;
       this.earthMesh = null;
+      this.earthMat = null;
       this.cloudMesh = null;
+      this.cloudMat = null;
+      this.atmoMat = null;
       this.moonMesh = null;
-      this.earthPos = typeof THREE !== 'undefined' ? new THREE.Vector3(495, 22, -490) : null;
-      this.earthRadius = 155;
+      this.earthPos = typeof THREE !== 'undefined' ? new THREE.Vector3(740, -540, -490) : null;
+      this.earthRadius = 520;
       this.cloudVeilSprites = [];
+      this.cloudDescentGroup = null;
+      this.cloudDeckMeshes = [];
       this.oceanSurfaceMesh = null;
       this.oceanSurfaceMat = null;
       this.fishSchools = [];
@@ -157,10 +162,12 @@
         this._vWorldUp = new THREE.Vector3(0, 1, 0);
         this._matBasis = new THREE.Matrix4();
         this._fogSpaceColor = new THREE.Color(0x02040c);
-        this._fogAtmoColor = new THREE.Color(0x092448);
-        this._fogOceanColor = new THREE.Color(0x042b4d);
+        this._fogStratColor = new THREE.Color(0x0c3468);
+        this._fogSkyColor = new THREE.Color(0x165e96);
+        this._fogOceanColor = new THREE.Color(0x021428);
         this._ambSpaceColor = new THREE.Color(0x465482);
-        this._ambOceanColor = new THREE.Color(0x167ca6);
+        this._ambSkyColor = new THREE.Color(0x64addb);
+        this._ambOceanColor = new THREE.Color(0x0c4266);
       }
 
       this.init();
@@ -181,6 +188,7 @@
         this.createRailwayInfrastructure();
         this.createExpressTrain();
         this.createEarthSystem();
+        this.createAtmosphericCloudDeck();
         this.createOceanEntryAndAquariumWorld();
 
         this.updateTrainTransform(0);
@@ -207,7 +215,7 @@
       this.scene.background = new THREE.Color(0x02040c);
       this.scene.fog = new THREE.FogExp2(0x02040c, 0.00014);
 
-      this.camera = new THREE.PerspectiveCamera(48, width / height, 0.5, 5200);
+      this.camera = new THREE.PerspectiveCamera(48, width / height, 0.5, 7600);
 
       this.renderer = new THREE.WebGLRenderer({
         antialias: !this.isMobile,
@@ -229,7 +237,7 @@
       this.renderer.domElement.style.display = 'block';
       this.container.appendChild(this.renderer.domElement);
 
-      // Balanced 3-Point Celestial + Fill Lighting so train metals & colors look crisp, never flat black!
+      // Balanced 3-Point Celestial + Fill Lighting so train metals & Earth terrain look crisp
       this.ambientLight = new THREE.AmbientLight(0x465482, 1.15);
       this.scene.add(this.ambientLight);
 
@@ -237,7 +245,7 @@
       this.scene.add(this.hemiLight);
 
       this.sunLight = new THREE.DirectionalLight(0xfff7e8, 2.45);
-      this.sunLight.position.set(280, 420, 260);
+      this.sunLight.position.set(420, 480, -140);
       this.scene.add(this.sunLight);
 
       // Opposite Galactic Rim Fill so shadow flank of locomotive & coaches still shows rich sculpted depth
@@ -253,12 +261,14 @@
       this.trackGroup = new THREE.Group();
       this.trainRoot = new THREE.Group();
       this.earthGroup = new THREE.Group();
+      this.cloudDescentGroup = new THREE.Group();
       this.aquariumGroup = new THREE.Group();
 
       this.scene.add(this.milkyWayGroup);
       this.scene.add(this.trackGroup);
       this.scene.add(this.trainRoot);
       this.scene.add(this.earthGroup);
+      this.scene.add(this.cloudDescentGroup);
       this.scene.add(this.aquariumGroup);
     }
 
@@ -315,46 +325,48 @@
     // ========================================================================
     buildMasterTrackCurve() {
       const waypoints = [
-        // Staging & Parked Start
+        // 1. Staging & Parked Start (Milky Way Outer Rim)
         new THREE.Vector3(-235, 34, 245),
         new THREE.Vector3(-165, 29, 186),
         new THREE.Vector3(-96,  24, 128), // Parked locomotive sits cleanly here
-        new THREE.Vector3(-14,  21, 70),  // Sweeps below tilted Milky Way core
+        new THREE.Vector3(-14,  21,  70), // Sweeps below tilted Milky Way core
 
-        // Milky Way Traverse
-        new THREE.Vector3(76,   22, 12),
-        new THREE.Vector3(172,  29, -56),
+        // 2. Milky Way Traverse
+        new THREE.Vector3(76,   24,  10),
+        new THREE.Vector3(175,  32, -65),
 
-        // Deep Starfield & Open Clusters
-        new THREE.Vector3(268,  44, -142),
-        new THREE.Vector3(364,  68, -242),
+        // 3. Deep Starfield & Open Clusters -> Earth Horizon Reveal
+        new THREE.Vector3(275,  44, -155),
+        new THREE.Vector3(368,  46, -255),
 
-        // Earth Orbital Approach (Earth centered at (495, 22, -490), R=155 -> safe orbit arc R >= 188)
-        new THREE.Vector3(445, 118, -315),
-        new THREE.Vector3(548, 146, -345), // Grade-level orbital overlook (future Station 1 zone)
-        new THREE.Vector3(648, 126, -425),
-        new THREE.Vector3(725,  62, -555),
+        // 4. Giant Earth Orbital Railway (Earth centered at (740, -540, -490), R=520 -> R_orbit ~ 615, ~105 deg arc!)
+        new THREE.Vector3(455,  -5, -375),
+        new THREE.Vector3(650,  55, -580), // Level orbital overlook crest (future Station 1 zone)
+        new THREE.Vector3(925,  30, -635),
+        new THREE.Vector3(1165, -105, -590),
+        new THREE.Vector3(1285, -235, -505),
 
-        // Atmospheric Cloud Descent -> Coastal Viaduct -> Subsea Ocean Dive Portal
-        new THREE.Vector3(765, -18, -685),
-        new THREE.Vector3(792, -82, -818), // Aquarium Portal Mouth
+        // 5. Earth Atmospheric Entry & Stratospheric Cloud Descent (toward ocean level Y = -502)
+        new THREE.Vector3(1275, -365, -395), // Skimming upper atmosphere & swirling clouds
+        new THREE.Vector3(1282, -458, -260), // Passing beneath cloud deck above glistening ocean
+        new THREE.Vector3(1298, -536, -105), // Subsea Ocean Caisson Portal (34m below ocean surface!)
 
-        // Panoramic 44m x 26m Coral Canyon Glass Tunnel
-        new THREE.Vector3(832, -95, -955),
-        new THREE.Vector3(896, -97, -1095),
-        new THREE.Vector3(962, -95, -1240),
-        new THREE.Vector3(1010, -94, -1392), // Level terminal approach (future Station 2 zone)
-        new THREE.Vector3(1036, -94, -1542)
+        // 6. Panoramic 44m x 26m Coral Canyon Glass Aquarium Tunnel (level marine floor Y = -552)
+        new THREE.Vector3(1332, -552,  +65),
+        new THREE.Vector3(1388, -552, +235),
+        new THREE.Vector3(1446, -552, +405),
+        new THREE.Vector3(1492, -552, +575), // Level terminal approach (future Station 2 zone)
+        new THREE.Vector3(1522, -552, +745)
       ];
 
       this.masterCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.5);
-      this.masterCurve.arcLengthDivisions = 950;
+      this.masterCurve.arcLengthDivisions = 1200;
       this.totalTrackLength = this.masterCurve.getLength();
 
       const findNearestU = (targetVec) => {
         let bestU = 0;
         let bestDist = Infinity;
-        const steps = 450;
+        const steps = 600;
         for (let i = 0; i <= steps; i++) {
           const u = i / steps;
           const p = this.masterCurve.getPointAt(u);
@@ -371,13 +383,13 @@
       this.trainProgress = this.parkedProgress;
       this.landmarks.starfieldStart = findNearestU(waypoints[6]);
       this.landmarks.earthStart = findNearestU(waypoints[7]);
-      this.landmarks.descentStart = findNearestU(waypoints[11]);
-      this.landmarks.aquariumPortal = findNearestU(waypoints[13]);
-      this.landmarks.aquariumEnd = 0.974;
+      this.landmarks.descentStart = findNearestU(waypoints[12]);
+      this.landmarks.aquariumPortal = findNearestU(waypoints[15]);
+      this.landmarks.aquariumEnd = 0.976;
 
       // Clean milestone anchors reserved for the two future Earth stations (no station assets built yet)
       this.stationHooks.stationOneU = findNearestU(waypoints[9]);
-      this.stationHooks.stationTwoU = findNearestU(waypoints[17]);
+      this.stationHooks.stationTwoU = findNearestU(waypoints[19]);
     }
 
     /**
@@ -966,7 +978,7 @@
     createRailwayInfrastructure() {
       const GAUGE = 2.0; // Wheels sit centered on x = +/- 1.0
       const halfG = GAUGE * 0.5;
-      const samples = 640;
+      const samples = 820;
 
       const buildSweptBoxStrip = (xOffset, halfW, yBottom, yTop, includeUV) => {
         const profile = [
@@ -1073,7 +1085,7 @@
       }
 
       // Instanced Oak Timber Sleepers + Iron Rail Chairs
-      const tieCount = Math.floor(this.totalTrackLength / 1.25);
+      const tieCount = Math.min(2400, Math.floor(this.totalTrackLength / 1.45));
       const tieGeom = new THREE.BoxGeometry(3.32, 0.16, 0.40);
       const tieMat = new THREE.MeshStandardMaterial({
         map: this.createSleeperTexture(),
@@ -1841,23 +1853,29 @@
     }
 
     // ========================================================================
-    // 6. MASSIVE EARTH (R=155), COMPANION MOON & CLOUD-VEIL DESCENT
+    // 6. PHOTOREALISTIC SATELLITE EARTH (R=520), CLOUDS, RAYLEIGH ATMOSPHERE & MOON
     // ========================================================================
     createEarthSystem() {
       this.earthGroup.position.copy(this.earthPos);
-      this.earthGroup.rotation.z = (23.4 * Math.PI) / 180;
+      // Tilt Earth so equatorial & mid-latitude continents/oceans sit beneath the orbital viaduct (no polar pinch overhead)
+      this.earthGroup.rotation.set(1.22, 0.45, -0.35);
 
       const { dayTex, specTex, nightTex, cloudTex } = this.generateEarthTextureSet();
-
-      const earthGeom = new THREE.SphereGeometry(this.earthRadius, 64, 48);
+      const earthGeom = new THREE.SphereGeometry(this.earthRadius, this.isMobile ? 64 : 96, this.isMobile ? 48 : 72);
       const sunDirWorld = this.sunLight.position.clone().normalize();
 
-      const earthMat = new THREE.ShaderMaterial({
+      this.earthMat = new THREE.ShaderMaterial({
         uniforms: {
           uDayTex: { value: dayTex },
+          uNormalTex: { value: specTex },
+          uHasNormalTex: { value: 0.0 },
           uSpecTex: { value: specTex },
           uNightTex: { value: nightTex },
-          uSunDir: { value: sunDirWorld }
+          uCloudTex: { value: cloudTex },
+          uCloudShift: { value: 0.0 },
+          uSunDir: { value: sunDirWorld },
+          uTexelSize: { value: new THREE.Vector2(1.0 / 2048, 1.0 / 1024) },
+          uGlobalOpacity: { value: 1.0 }
         },
         vertexShader: `
           varying vec2 vUv;
@@ -1873,9 +1891,15 @@
         `,
         fragmentShader: `
           uniform sampler2D uDayTex;
+          uniform sampler2D uNormalTex;
+          uniform float uHasNormalTex;
           uniform sampler2D uSpecTex;
           uniform sampler2D uNightTex;
+          uniform sampler2D uCloudTex;
+          uniform float uCloudShift;
           uniform vec3 uSunDir;
+          uniform vec2 uTexelSize;
+          uniform float uGlobalOpacity;
           varying vec2 vUv;
           varying vec3 vNormalWorld;
           varying vec3 vWorldPos;
@@ -1884,45 +1908,119 @@
             vec3 L = normalize(uSunDir);
             vec3 V = normalize(cameraPosition - vWorldPos);
 
-            float NdotL = dot(N, L);
-            float dayFactor = smoothstep(-0.16, 0.28, NdotL);
-            float twilight = smoothstep(-0.22, 0.04, NdotL) * (1.0 - smoothstep(0.04, 0.34, NdotL));
-
             vec3 dayCol = texture2D(uDayTex, vUv).rgb;
             vec3 nightLights = texture2D(uNightTex, vUv).rgb;
-            float isOcean = texture2D(uSpecTex, vUv).r;
+            vec3 sp = texture2D(uSpecTex, vUv).rgb;
+            float oceanMask = sp.r;
 
+            // Right-handed tangent-space mountain relief normal perturbation
+            vec3 worldUp = abs(N.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+            vec3 tangentE = normalize(cross(worldUp, N));
+            vec3 bitangentN = normalize(cross(N, tangentE));
+            vec3 Np = N;
+            if (uHasNormalTex > 0.5) {
+              vec3 nMap = texture2D(uNormalTex, vUv).xyz * 2.0 - 1.0;
+              nMap.xy *= 1.15 * (1.0 - oceanMask * 0.7);
+              Np = normalize(tangentE * nMap.x + bitangentN * nMap.y + N * nMap.z);
+            } else {
+              float hC = sp.g;
+              float hR = texture2D(uSpecTex, vUv + vec2(uTexelSize.x * 2.0, 0.0)).g;
+              float hU = texture2D(uSpecTex, vUv + vec2(0.0, uTexelSize.y * 2.0)).g;
+              float shoreFade = smoothstep(0.16, 0.42, hC);
+              float bumpAmt = (1.0 - oceanMask) * shoreFade * 0.85;
+              Np = normalize(N + tangentE * ((hC - hR) * bumpAmt) + bitangentN * ((hC - hU) * bumpAmt));
+            }
+
+            // Physical soft cloud shadow projected onto continents & oceans below (use rgb*a so black space in PNG is 0)
+            vec2 shadowUv = vec2(fract(vUv.x - uCloudShift - 0.0035), clamp(vUv.y + 0.0020, 0.001, 0.999));
+            vec4 cloudSample = texture2D(uCloudTex, shadowUv);
+            float cloudShadow = cloudSample.r * cloudSample.a;
+            float shade = 1.0 - cloudShadow * 0.46;
+
+            float NdotL = dot(Np, L);
+            float baseNdotL = dot(N, L);
+            float dayFactor = smoothstep(-0.12, 0.22, baseNdotL);
+            float twilight = smoothstep(-0.18, 0.02, baseNdotL) * (1.0 - smoothstep(0.02, 0.26, baseNdotL));
+
+            // Crisp solar ocean glitter & vivid NASA Blue Marble daylight bounce
             vec3 H = normalize(L + V);
-            float spec = pow(max(0.0, dot(N, H)), 46.0) * isOcean * max(0.0, NdotL);
+            float spec = pow(max(0.0, dot(Np, H)), 58.0) * oceanMask * max(0.0, NdotL) * shade;
+            float NdotV = max(0.0, dot(N, V));
+            float viewFresnel = pow(1.0 - NdotV, 3.8);
 
-            vec3 sunlit = dayCol * (0.20 + 0.96 * max(0.0, NdotL)) + vec3(0.88, 0.94, 1.0) * spec * 0.65;
-            vec3 darkSide = dayCol * 0.045 + nightLights * (1.0 - dayFactor) * 1.45;
-            vec3 atmoTint = vec3(0.18, 0.56, 0.96) * twilight * 0.28;
+            vec3 albedo = pow(max(vec3(0.0), dayCol), vec3(0.92));
+            albedo = mix(albedo, albedo * vec3(0.78, 0.94, 1.22), oceanMask * 0.55);
+            vec3 sunlit = albedo * (0.05 + 1.02 * max(0.0, NdotL) * shade) + vec3(1.0, 0.96, 0.88) * spec * 0.68;
+            vec3 cityGlow = max(vec3(0.0), nightLights - vec3(0.14)) * 2.4;
+            vec3 darkSide = dayCol * 0.015 + cityGlow * (1.0 - dayFactor) * (1.0 - cloudShadow * 0.55);
+            vec3 atmoTwilight = mix(vec3(0.18, 0.52, 0.96), vec3(0.95, 0.46, 0.18), twilight) * twilight * 0.28;
+            vec3 aerialScatter = vec3(0.24, 0.62, 0.98) * viewFresnel * (0.14 + 0.86 * max(0.0, baseNdotL + 0.18));
 
-            float fresnel = pow(1.0 - max(0.0, dot(N, V)), 3.6);
-            vec3 rimGlow = vec3(0.34, 0.74, 1.0) * fresnel * (0.25 + 0.75 * max(0.0, NdotL + 0.2));
-
-            gl_FragColor = vec4(mix(darkSide, sunlit, dayFactor) + atmoTint + rimGlow, 1.0);
+            vec3 finalCol = mix(darkSide, sunlit, dayFactor) + atmoTwilight + aerialScatter * 0.72;
+            gl_FragColor = vec4(finalCol, uGlobalOpacity);
           }
-        `
+        `,
+        transparent: false,
+        depthWrite: true
       });
-      this.earthMesh = new THREE.Mesh(earthGeom, earthMat);
+      this.earthMesh = new THREE.Mesh(earthGeom, this.earthMat);
+      this.earthMesh.rotation.y = 1.15;
       this.earthGroup.add(this.earthMesh);
 
-      const cloudGeom = new THREE.SphereGeometry(this.earthRadius + 2.2, 56, 40);
-      const cloudMat = new THREE.MeshStandardMaterial({
-        map: cloudTex,
+      // Sunlit Cloud Sphere Shader (dark on Earth night side, crisp snow-white on sunlit side!)
+      const cloudGeom = new THREE.SphereGeometry(this.earthRadius + 5.2, this.isMobile ? 56 : 80, this.isMobile ? 40 : 60);
+      this.cloudMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uCloudTex: { value: cloudTex },
+          uSunDir: { value: sunDirWorld },
+          uGlobalOpacity: { value: 1.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalWorld;
+          void main() {
+            vUv = uv;
+            vNormalWorld = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform sampler2D uCloudTex;
+          uniform vec3 uSunDir;
+          uniform float uGlobalOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalWorld;
+          void main() {
+            vec4 tex = texture2D(uCloudTex, vUv);
+            float poleFade = smoothstep(0.0, 0.075, vUv.y) * smoothstep(1.0, 0.925, vUv.y);
+            float cloudMask = tex.r * tex.a * poleFade;
+            float alpha = clamp(cloudMask * 1.15, 0.0, 0.95) * uGlobalOpacity;
+            if (alpha < 0.015) discard;
+            vec3 N = normalize(vNormalWorld);
+            vec3 L = normalize(uSunDir);
+            float NdotL = dot(N, L);
+            float lit = smoothstep(-0.14, 0.34, NdotL);
+            float twilight = smoothstep(-0.18, 0.0, NdotL) * (1.0 - smoothstep(0.0, 0.18, NdotL));
+            vec3 nightCloud = vec3(0.015, 0.025, 0.055);
+            vec3 dayCloud = vec3(0.98, 0.99, 1.0) * (0.38 + 0.72 * max(0.0, NdotL));
+            vec3 col = mix(nightCloud, dayCloud, lit) + vec3(0.95, 0.52, 0.28) * twilight * 0.24;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
         transparent: true,
-        opacity: 0.78,
-        roughness: 0.9,
         depthWrite: false
       });
-      this.cloudMesh = new THREE.Mesh(cloudGeom, cloudMat);
+      this.cloudMesh = new THREE.Mesh(cloudGeom, this.cloudMat);
+      this.cloudMesh.rotation.y = 1.15;
       this.earthGroup.add(this.cloudMesh);
 
-      const atmoGeom = new THREE.SphereGeometry(this.earthRadius + 8.5, 56, 40);
-      const atmoMat = new THREE.ShaderMaterial({
-        uniforms: { uSunDir: { value: sunDirWorld } },
+      // Seamless BackSide Rayleigh Atmosphere Halo (vanishes cleanly to 0.0 at outer edge — NO outer shell step!)
+      const atmoGeom = new THREE.SphereGeometry(this.earthRadius + 24.0, 64, 48);
+      this.atmoMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uSunDir: { value: sunDirWorld },
+          uGlobalOpacity: { value: 1.0 }
+        },
         vertexShader: `
           varying vec3 vNormalView;
           varying vec3 vViewPos;
@@ -1937,17 +2035,22 @@
         `,
         fragmentShader: `
           uniform vec3 uSunDir;
+          uniform float uGlobalOpacity;
           varying vec3 vNormalView;
           varying vec3 vViewPos;
           varying vec3 vNormalWorld;
           void main() {
             vec3 N = normalize(vNormalView);
             vec3 V = normalize(vViewPos);
-            float rim = clamp(0.62 - dot(N, V), 0.0, 1.0);
-            float halo = pow(rim, 3.2);
-            float sunSide = smoothstep(-0.35, 0.55, dot(normalize(vNormalWorld), normalize(uSunDir)));
-            vec3 col = mix(vec3(0.08, 0.25, 0.65), vec3(0.36, 0.80, 1.0), sunSide);
-            gl_FragColor = vec4(col, halo * (0.28 + 0.68 * sunSide));
+            float limb = abs(dot(N, V));
+            // Strictly 0.0 at outer space boundary (limb == 0.0), peaking cleanly right along Earth's surface limb
+            float halo = pow(smoothstep(0.0, 0.295, limb), 2.6);
+            float sunDot = dot(normalize(vNormalWorld), normalize(uSunDir));
+            float sunSide = smoothstep(-0.30, 0.48, sunDot);
+            float sunsetBand = smoothstep(-0.24, 0.0, sunDot) * (1.0 - smoothstep(0.0, 0.22, sunDot));
+            vec3 blueScatter = mix(vec3(0.05, 0.18, 0.52), vec3(0.36, 0.80, 1.0), sunSide);
+            vec3 col = mix(blueScatter, vec3(0.96, 0.50, 0.24), sunsetBand * 0.45);
+            gl_FragColor = vec4(col, halo * (0.14 + 0.82 * sunSide) * uGlobalOpacity);
           }
         `,
         transparent: true,
@@ -1955,156 +2058,502 @@
         side: THREE.BackSide,
         depthWrite: false
       });
-      this.earthGroup.add(new THREE.Mesh(atmoGeom, atmoMat));
+      this.earthGroup.add(new THREE.Mesh(atmoGeom, this.atmoMat));
 
-      // Companion Moon in Orbital Distance
-      this.moonMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(24, 28, 20),
-        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.88, metalness: 0.05 })
-      );
-      this.moonMesh.position.set(-290, 145, -180);
+      // Companion Moon with Lunar Map
+      const moonMat = new THREE.MeshStandardMaterial({
+        map: this.generateMoonTexture(),
+        roughness: 0.92,
+        metalness: 0.03,
+        transparent: true,
+        opacity: 1.0
+      });
+      this.moonMesh = new THREE.Mesh(new THREE.SphereGeometry(56, 36, 28), moonMat);
+      this.moonMesh.position.set(-760, 410, -340);
       this.earthGroup.add(this.moonMesh);
 
-      // Soft Atmospheric Cloud-Descent Mist Veil (world space around descent path)
-      const mistTex = this.createSoftParticleTexture('rgba(224, 242, 254, 0.44)');
-      const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
-      for (let i = 0; i < 28; i++) {
-        const frac = this.landmarks.descentStart + 0.015 + (i / 28) * 0.070;
-        this.getCurveBasis(frac, p, t, l, u);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: mistTex,
-          transparent: true,
-          opacity: 0.48,
-          depthWrite: false
-        }));
-        const sideDist = (i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 6);
-        sp.position.copy(p).addScaledVector(l, sideDist).addScaledVector(u, (i % 3 - 1) * 5).sub(this.earthPos);
-        sp.scale.set(32 + (i % 5) * 6, 20 + (i % 3) * 4, 1);
-        this.cloudVeilSprites.push(sp);
-        this.earthGroup.add(sp);
+      // Upgrade asynchronously to genuine 2048x1024 NASA Blue Marble + Black Marble + Normal + Specular + Clouds in Browser
+      if (typeof THREE.TextureLoader !== 'undefined' && typeof Image !== 'undefined') {
+        const loader = new THREE.TextureLoader();
+        const maxAniso = this.renderer && this.renderer.capabilities ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) : 4;
+        const configureTex = (tex, isColor, wrapX) => {
+          tex.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
+          tex.anisotropy = maxAniso;
+          if (wrapX) tex.wrapS = THREE.RepeatWrapping;
+          return tex;
+        };
+
+        loader.load('assets/earth_day.jpg', (tex) => {
+          configureTex(tex, true, false);
+          this.earthMat.uniforms.uDayTex.value = tex;
+        });
+        loader.load('assets/earth_normal.jpg', (tex) => {
+          configureTex(tex, false, false);
+          this.earthMat.uniforms.uNormalTex.value = tex;
+          this.earthMat.uniforms.uHasNormalTex.value = 1.0;
+        });
+        loader.load('assets/earth_specular.jpg', (tex) => {
+          configureTex(tex, false, false);
+          this.earthMat.uniforms.uSpecTex.value = tex;
+        });
+        loader.load('assets/earth_lights.png', (tex) => {
+          configureTex(tex, true, false);
+          this.earthMat.uniforms.uNightTex.value = tex;
+        });
+        loader.load('assets/earth_clouds.png', (tex) => {
+          configureTex(tex, true, true);
+          this.earthMat.uniforms.uCloudTex.value = tex;
+          this.cloudMat.uniforms.uCloudTex.value = tex;
+        });
+        loader.load('assets/moon.jpg', (tex) => {
+          configureTex(tex, true, false);
+          moonMat.map = tex;
+          moonMat.needsUpdate = true;
+        });
       }
     }
 
+    createAtmosphericCloudDeck() {
+      // Multi-layered volumetric 3D cloud banks along atmospheric entry corridor (u = descentStart -> portal)
+      const mistTex = this.createSoftParticleTexture('rgba(241, 248, 255, 0.62)');
+      const warmMistTex = this.createSoftParticleTexture('rgba(224, 242, 254, 0.54)');
+      const count = this.isMobile ? 28 : 44;
+      const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
+
+      for (let i = 0; i < count; i++) {
+        const frac = this.landmarks.descentStart + 0.008 + (i / (count - 1)) * 0.095;
+        this.getCurveBasis(frac, p, t, l, u);
+
+        const ringSign = i % 2 === 0 ? 1 : -1;
+        const latOffset = ringSign * (14 + (i % 5) * 9.5);
+        const upOffset = ((i % 4) - 1.5) * 8.5 + (frac > this.landmarks.aquariumPortal - 0.025 ? 8.0 : 0.0);
+
+        const mat = new THREE.SpriteMaterial({
+          map: i % 3 === 0 ? warmMistTex : mistTex,
+          transparent: true,
+          opacity: 0.0,
+          depthWrite: false
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.position.copy(p).addScaledVector(l, latOffset).addScaledVector(u, upOffset);
+        const wScale = 44 + (i % 6) * 11;
+        const hScale = 22 + (i % 4) * 5;
+        sp.scale.set(wScale, hScale, 1);
+        sp.userData = {
+          baseFrac: frac,
+          baseOpacity: 0.36 + (i % 3) * 0.14,
+          driftPhase: i * 0.71
+        };
+        this.cloudDeckMeshes.push(sp);
+        this.cloudVeilSprites.push(sp);
+        this.cloudDescentGroup.add(sp);
+      }
+    }
+
+    generateMoonTexture() {
+      const w = 256, h = 128;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillRect(0, 0, w, h);
+
+      // Dark basalt lunar maria patches
+      const maria = [
+        [72, 48, 34, 22], [116, 40, 26, 20], [148, 52, 30, 18],
+        [52, 72, 24, 16], [178, 66, 22, 16], [104, 78, 20, 14]
+      ];
+      for (const [mx, my, rx, ry] of maria) {
+        const g = ctx.createRadialGradient(mx, my, 2, mx, my, Math.max(rx, ry));
+        g.addColorStop(0, 'rgba(71, 85, 105, 0.78)');
+        g.addColorStop(0.6, 'rgba(100, 116, 139, 0.45)');
+        g.addColorStop(1, 'rgba(148, 163, 184, 0.0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(mx, my, rx, ry, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle rayed impact craters
+      for (let i = 0; i < 42; i++) {
+        const cx = (i * 59 + 17) % w;
+        const cy = 14 + ((i * 37 + 11) % (h - 28));
+        const r = 2 + (i % 5) * 1.4;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(226, 232, 240, 0.42)' : 'rgba(51, 65, 85, 0.35)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
     generateEarthTextureSet() {
-      const w = 512;
-      const h = 256;
+      const w = 256;
+      const h = 128;
+
       const dayC = document.createElement('canvas'); dayC.width = w; dayC.height = h;
       const specC = document.createElement('canvas'); specC.width = w; specC.height = h;
       const nightC = document.createElement('canvas'); nightC.width = w; nightC.height = h;
       const cloudC = document.createElement('canvas'); cloudC.width = w; cloudC.height = h;
+      const maskC = document.createElement('canvas'); maskC.width = w; maskC.height = h;
 
       const dCtx = dayC.getContext('2d');
       const sCtx = specC.getContext('2d');
       const nCtx = nightC.getContext('2d');
       const cCtx = cloudC.getContext('2d');
+      const mCtx = maskC.getContext('2d');
 
-      const dImg = dCtx.createImageData(w, h);
-      const sImg = sCtx.createImageData(w, h);
-      const nImg = nCtx.createImageData(w, h);
-      const cImg = cCtx.createImageData(w, h);
+      const toXY = (lon, lat) => [((lon + 180) / 360) * w, ((90 - lat) / 180) * h];
+      const buildOrganicPts = (pts) => {
+        const organicPts = [];
+        for (let i = 0; i < pts.length; i++) {
+          const [lonA, latA] = pts[i];
+          const [lonB, latB] = pts[(i + 1) % pts.length];
+          const segLen = Math.hypot(lonB - lonA, latB - latA);
+          const sub = Math.max(3, Math.min(10, Math.ceil(segLen / 2.6)));
+          for (let s = 0; s < sub; s++) {
+            const f = s / sub;
+            let lo = lonA + (lonB - lonA) * f;
+            let la = latA + (latB - latA) * f;
+            const edgeAmp = Math.sin(f * Math.PI);
+            const wob1 = Math.sin(lo * 0.34 + la * 0.27) * 2.1 + Math.cos(lo * 0.62 - la * 0.51) * 1.1;
+            const wob2 = Math.cos(lo * 0.29 - la * 0.41) * 1.6 + Math.sin(lo * 0.71 + la * 0.38) * 0.85;
+            lo += wob1 * edgeAmp;
+            la += wob2 * edgeAmp;
+            organicPts.push([lo, Math.max(-89.5, Math.min(89.5, la))]);
+          }
+        }
+        return organicPts;
+      };
+      const appendSubPath = (ctx, organicPts) => {
+        for (let i = 0; i < organicPts.length; i++) {
+          const [px, py] = toXY(organicPts[i][0], organicPts[i][1]);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      };
 
+      // Geographic Continental Polygons (lon, lat)
+      const continents = [
+        // North America
+        [[-168,66],[-162,55],[-140,60],[-128,50],[-124,40],[-117,32],[-110,23],[-105,19],[-96,15],[-84,10],[-78,8],[-82,15],[-88,21],[-90,21],[-97,26],[-94,29],[-88,30],[-82,25],[-80,32],[-75,36],[-70,42],[-65,45],[-60,46],[-64,51],[-56,52],[-64,60],[-78,63],[-82,54],[-92,58],[-95,67],[-112,70],[-136,70],[-156,71]],
+        // Greenland
+        [[-52,60],[-44,60],[-34,68],[-18,74],[-20,82],[-55,82],[-72,77],[-58,70]],
+        // South America
+        [[-79,9],[-74,11],[-68,12],[-61,10],[-50,1],[-35,-6],[-38,-14],[-41,-22],[-48,-28],[-54,-34],[-62,-41],[-67,-50],[-69,-55],[-74,-53],[-75,-42],[-72,-30],[-70,-18],[-78,-12],[-81,-5]],
+        // Africa
+        [[-17,15],[-12,28],[-6,36],[10,37],[11,33],[25,31],[32,31],[43,12],[51,12],[48,2],[41,-4],[40,-15],[35,-24],[28,-33],[18,-35],[14,-23],[12,-12],[9,4],[2,6],[-8,5],[-16,11]],
+        // Madagascar
+        [[44,-25],[48,-25],[50,-14],[47,-12],[44,-18]],
+        // Europe
+        [[-9,37],[-9,43],[-2,44],[-4,48],[2,51],[8,54],[8,58],[5,62],[15,69],[28,71],[32,66],[28,60],[22,59],[20,54],[14,54],[12,44],[18,40],[15,38],[12,42],[8,44],[3,42],[-5,36]],
+        // Great Britain & Ireland
+        [[-6,50],[-5,55],[-6,58],[-2,58],[1,52],[-2,50]],
+        // Eurasia (Arabia, Asia, India, SE Asia, Siberia)
+        [[28,41],[35,36],[35,30],[42,14],[52,15],[60,22],[56,26],[62,25],[68,23],[73,15],[77,8],[80,13],[86,21],[92,21],[97,15],[100,6],[104,2],[104,10],[109,13],[108,21],[116,22],[122,30],[120,38],[126,38],[128,35],[131,42],[140,52],[142,60],[162,60],[175,66],[168,70],[135,72],[105,76],[75,72],[58,69],[42,67],[34,62],[30,52]],
+        // Japan Islands
+        [[130,31],[134,34],[140,36],[142,41],[145,44],[140,44],[136,37],[131,34]],
+        // Sumatra / Java / Borneo / New Guinea
+        [[95,5],[104,-6],[106,-6],[100,1]],
+        [[109,-3],[118,-3],[118,6],[110,2]],
+        [[132,-2],[148,-8],[146,-10],[136,-5]],
+        // Australia & New Zealand
+        [[114,-22],[122,-17],[132,-12],[137,-15],[142,-11],[147,-19],[153,-28],[150,-37],[142,-38],[135,-34],[124,-34],[115,-34],[113,-27]],
+        [[167,-46],[172,-43],[178,-38],[175,-35],[171,-41],[166,-45]],
+        // Antarctica
+        [[-180,-70],[-120,-73],[-60,-65],[-40,-72],[10,-70],[70,-68],[135,-67],[180,-72],[180,-90],[-180,-90]]
+      ];
+
+      // 1. Deep Ocean Bathymetry Base
+      const ocGrad = dCtx.createLinearGradient(0, 0, 0, h);
+      ocGrad.addColorStop(0.00, '#0a2548');
+      ocGrad.addColorStop(0.22, '#06264d');
+      ocGrad.addColorStop(0.50, '#09386b');
+      ocGrad.addColorStop(0.78, '#06264d');
+      ocGrad.addColorStop(1.00, '#0c2a4f');
+      dCtx.fillStyle = ocGrad;
+      dCtx.fillRect(0, 0, w, h);
+
+      // Subtle submarine mid-ocean ridges & trenches
+      dCtx.strokeStyle = 'rgba(26, 95, 148, 0.24)';
+      dCtx.lineWidth = Math.max(4, w * 0.012);
+      dCtx.beginPath();
+      dCtx.moveTo(w * 0.39, h * 0.14);
+      dCtx.quadraticCurveTo(w * 0.42, h * 0.48, w * 0.45, h * 0.82);
+      dCtx.stroke();
+      dCtx.beginPath();
+      dCtx.moveTo(w * 0.67, h * 0.56);
+      dCtx.quadraticCurveTo(w * 0.62, h * 0.70, w * 0.52, h * 0.76);
+      dCtx.stroke();
+
+      // Precompute organic coastal shapes so all layers match accurately
+      const organicContinents = continents.map(buildOrganicPts);
+
+      // 2. Soft Turquoise Continental Shelf Shallow-Water Halos
+      dCtx.lineJoin = 'round';
+      for (const orgPoly of organicContinents) {
+        dCtx.beginPath();
+        appendSubPath(dCtx, orgPoly);
+        dCtx.strokeStyle = 'rgba(20, 148, 178, 0.22)';
+        dCtx.lineWidth = Math.max(6, w * 0.010);
+        dCtx.stroke();
+        dCtx.strokeStyle = 'rgba(42, 198, 214, 0.18)';
+        dCtx.lineWidth = Math.max(3, w * 0.004);
+        dCtx.stroke();
+      }
+
+      // 3. Solid Landmass Mask (White over Black) & Regional Biome Painting
+      mCtx.fillStyle = '#000000';
+      mCtx.fillRect(0, 0, w, h);
+      mCtx.fillStyle = '#ffffff';
+      for (const orgPoly of organicContinents) {
+        mCtx.beginPath();
+        appendSubPath(mCtx, orgPoly);
+        mCtx.fill();
+      }
+
+      dCtx.save();
+      dCtx.beginPath();
+      for (const orgPoly of organicContinents) {
+        appendSubPath(dCtx, orgPoly);
+      }
+      dCtx.clip();
+
+      // Base Continental Latitude Biome Gradient (Forest -> Boreal -> Polar)
+      const landGrad = dCtx.createLinearGradient(0, 0, 0, h);
+      landGrad.addColorStop(0.00, '#eef5fc');
+      landGrad.addColorStop(0.10, '#cfdbe6');
+      landGrad.addColorStop(0.18, '#38593c');
+      landGrad.addColorStop(0.32, '#436e38');
+      landGrad.addColorStop(0.50, '#22592c');
+      landGrad.addColorStop(0.68, '#466c3a');
+      landGrad.addColorStop(0.84, '#dfe8f2');
+      landGrad.addColorStop(1.00, '#f4f8fc');
+      dCtx.fillStyle = landGrad;
+      dCtx.fillRect(0, 0, w, h);
+
+      // Paint Realistic Desert Belts, Rain Forests & Alpine Snow Chains
+      const paintRegion = (lon, lat, rLon, rLat, innerCol, outerCol) => {
+        const [cx, cy] = toXY(lon, lat);
+        const rad = ((rLon / 360) * w + (rLat / 180) * h) * 0.5;
+        const g = dCtx.createRadialGradient(cx, cy, rad * 0.12, cx, cy, rad);
+        g.addColorStop(0, innerCol);
+        g.addColorStop(1, outerCol);
+        dCtx.fillStyle = g;
+        dCtx.beginPath();
+        dCtx.ellipse(cx, cy, (rLon / 360) * w, (rLat / 180) * h, 0, 0, Math.PI * 2);
+        dCtx.fill();
+      };
+      // Sahara, Arabian, Gobi, Australian & SW US deserts
+      paintRegion(12, 23, 28, 12, 'rgba(210, 178, 126, 0.96)', 'rgba(210, 178, 126, 0)');
+      paintRegion(46, 23, 14, 10, 'rgba(216, 184, 132, 0.95)', 'rgba(216, 184, 132, 0)');
+      paintRegion(88, 41, 22, 9,  'rgba(182, 152, 108, 0.85)', 'rgba(182, 152, 108, 0)');
+      paintRegion(133, -25, 16, 9, 'rgba(198, 132, 84, 0.92)', 'rgba(198, 132, 84, 0)');
+      paintRegion(-110, 34, 11, 8, 'rgba(184, 148, 102, 0.85)', 'rgba(184, 148, 102, 0)');
+      // Amazon, Congo & SE Asia dense rainforests
+      paintRegion(-60, -5, 18, 12, 'rgba(22, 74, 34, 0.90)', 'rgba(22, 74, 34, 0)');
+      paintRegion(21, -1, 14, 10,  'rgba(24, 78, 36, 0.88)', 'rgba(24, 78, 36, 0)');
+      paintRegion(78, 18, 8, 8,    'rgba(52, 104, 52, 0.85)', 'rgba(52, 104, 52, 0)');
+      // Himalayas/Tibetan Plateau, Andes & Rockies snowy ridges
+      paintRegion(86, 33, 15, 7,   'rgba(224, 230, 236, 0.86)', 'rgba(130, 122, 112, 0)');
+      paintRegion(-70, -20, 5, 22, 'rgba(218, 224, 230, 0.78)', 'rgba(130, 122, 112, 0)');
+      paintRegion(-114, 48, 7, 16, 'rgba(214, 222, 230, 0.72)', 'rgba(120, 116, 108, 0)');
+      dCtx.restore();
+
+      // 4. Seamless Spherical 3D fBM Grid (224x112 upsampled smoothly -> fast & zero grid artifacts!)
+      const gw = 224, gh = 112;
+      const landGrid = new Float32Array(gw * gh);
+      const cloudGrid = new Float32Array(gw * gh);
       const hash3 = (ix, iy, iz) => {
         let n = (ix * 374761393 + iy * 668265263 + iz * 1274126177) | 0;
         n = (n ^ (n >> 13)) * 1274126177;
         return ((n ^ (n >> 16)) >>> 0) / 4294967295;
       };
-
-      const noise3 = (x, y, z) => {
+      const val3 = (x, y, z) => {
         const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
         const fx = x - ix, fy = y - iy, fz = z - iz;
-        const ux = fx * fx * (3 - 2 * fx);
-        const uy = fy * fy * (3 - 2 * fy);
-        const uz = fz * fz * (3 - 2 * fz);
-
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
         const c000 = hash3(ix, iy, iz),       c100 = hash3(ix + 1, iy, iz);
         const c010 = hash3(ix, iy + 1, iz),   c110 = hash3(ix + 1, iy + 1, iz);
         const c001 = hash3(ix, iy, iz + 1),   c101 = hash3(ix + 1, iy, iz + 1);
         const c011 = hash3(ix, iy + 1, iz + 1), c111 = hash3(ix + 1, iy + 1, iz + 1);
-
         const x00 = c000 + (c100 - c000) * ux;
         const x10 = c010 + (c110 - c010) * ux;
         const x01 = c001 + (c101 - c001) * ux;
         const x11 = c011 + (c111 - c011) * ux;
         const y0 = x00 + (x10 - x00) * uy;
         const y1 = x01 + (x11 - x01) * uy;
-        return (y0 + (y1 - y0) * uz) * 2.0 - 1.0;
+        return y0 + (y1 - y0) * uz;
       };
-
-      const fbm = (x, y, z, octaves) => {
-        let val = 0, amp = 0.52, freq = 1.0;
-        for (let o = 0; o < octaves; o++) {
-          val += noise3(x * freq, y * freq, z * freq) * amp;
-          freq *= 2.06;
-          amp *= 0.49;
+      const fbm3 = (x, y, z, oct) => {
+        let s = 0, a = 0.52, f = 1.0;
+        for (let o = 0; o < oct; o++) {
+          s += val3(x * f, y * f, z * f) * a;
+          f *= 2.08;
+          a *= 0.48;
         }
-        return val;
+        return s;
       };
+      for (let gy = 0; gy < gh; gy++) {
+        const lat = (gy / gh - 0.5) * Math.PI;
+        const cl = Math.cos(lat), sl = Math.sin(lat);
+        const shear = Math.sin(lat * 3.0) * 0.42;
+        for (let gx = 0; gx < gw; gx++) {
+          const lon = (gx / gw) * Math.PI * 2;
+          const nx = cl * Math.cos(lon), ny = sl, nz = cl * Math.sin(lon);
+          landGrid[gy * gw + gx] = fbm3(nx * 5.2 + 3.1, ny * 5.2 - 1.4, nz * 5.2 + 2.2, 4);
 
-      for (let y = 0; y < h; y++) {
-        const lat = (y / h - 0.5) * Math.PI;
-        const cosL = Math.cos(lat);
-        const sinL = Math.sin(lat);
-
-        for (let x = 0; x < w; x++) {
-          const lon = (x / w) * Math.PI * 2;
-          const nx = cosL * Math.cos(lon);
-          const ny = sinL;
-          const nz = cosL * Math.sin(lon);
-
-          const warp = fbm(nx * 1.6 + 2.1, ny * 1.6, nz * 1.6 - 1.3, 2) * 0.42;
-          const e = fbm(nx * 2.1 + warp, ny * 2.1 + warp * 0.6, nz * 2.1 - warp, 5);
-          const idx = (y * w + x) * 4;
-
-          const polarIce = Math.abs(lat) + e * 0.14 > 1.25;
-          if (polarIce) {
-            dImg.data[idx] = 238; dImg.data[idx + 1] = 246; dImg.data[idx + 2] = 255; dImg.data[idx + 3] = 255;
-            sImg.data[idx] = 55;  sImg.data[idx + 1] = 55;  sImg.data[idx + 2] = 55;  sImg.data[idx + 3] = 255;
-          } else if (e < 0.02) {
-            const shelf = Math.max(0, Math.min(1, (e + 0.18) / 0.20));
-            dImg.data[idx]     = Math.floor(6 + shelf * 28);
-            dImg.data[idx + 1] = Math.floor(30 + shelf * 94);
-            dImg.data[idx + 2] = Math.floor(84 + shelf * 88);
-            dImg.data[idx + 3] = 255;
-            sImg.data[idx] = 255; sImg.data[idx + 1] = 255; sImg.data[idx + 2] = 255; sImg.data[idx + 3] = 255;
-          } else {
-            const arid = Math.max(0, 1.0 - Math.abs(Math.abs(lat) - 0.43) * 3.6);
-            const elev = Math.min(1, (e - 0.02) / 0.48);
-            let r = 32 + arid * 124 + elev * 78;
-            let g = 94 + arid * 40 + elev * 54;
-            let b = 46 + arid * 20 + elev * 46;
-            if (elev > 0.70) { r = 188; g = 186; b = 182; }
-            dImg.data[idx] = Math.min(255, r);
-            dImg.data[idx + 1] = Math.min(255, g);
-            dImg.data[idx + 2] = Math.min(255, b);
-            dImg.data[idx + 3] = 255;
-            sImg.data[idx] = 0; sImg.data[idx + 1] = 0; sImg.data[idx + 2] = 0; sImg.data[idx + 3] = 255;
-
-            if (e < 0.20 && Math.abs(lat) < 1.05) {
-              const cityCluster = noise3(nx * 14.0, ny * 14.0, nz * 14.0);
-              if (cityCluster > 0.25 && hash3(x, y, 17) > 0.72) {
-                nImg.data[idx] = 255; nImg.data[idx + 1] = 205; nImg.data[idx + 2] = 108; nImg.data[idx + 3] = 255;
-              }
-            }
-          }
-
-          const sw = noise3(nx * 2.5, ny * 2.5, nz * 2.5) * 0.65;
-          const cl = fbm(nx * 3.4 + sw, ny * 3.8, nz * 3.4 - sw, 4);
-          if (cl > 0.05 && Math.abs(lat) < 1.4) {
-            const alpha = Math.min(242, Math.floor((cl - 0.05) * 560));
-            cImg.data[idx] = 255; cImg.data[idx + 1] = 255; cImg.data[idx + 2] = 255; cImg.data[idx + 3] = alpha;
-          }
+          const swX = fbm3(nx * 2.6, ny * 2.6, nz * 2.6, 2) * 0.95;
+          const lonW = lon + shear + swX;
+          const cx = cl * Math.cos(lonW), cz = cl * Math.sin(lonW);
+          cloudGrid[gy * gw + gx] = fbm3(cx * 4.4 + 11.2, ny * 5.6 + swX * 0.5, cz * 4.4 - 7.3, 4);
         }
       }
 
+      const dImg = dCtx.getImageData(0, 0, w, h);
+      const mData = mCtx.getImageData(0, 0, w, h).data;
+      const sImg = sCtx.createImageData(w, h);
+      const cImg = cCtx.createImageData(w, h);
+      const gwM1 = gw, ghM1 = gh - 1;
+      const jitterW = w * 0.012, jitterH = h * 0.012;
+
+      for (let y = 0; y < h; y++) {
+        const vNorm = y / h;
+        const gy1 = vNorm * ghM1;
+        const iy0 = gy1 | 0;
+        const iy1 = iy0 < ghM1 ? iy0 + 1 : ghM1;
+        const fy = gy1 - iy0;
+        const row0 = iy0 * gw, row1 = iy1 * gw;
+
+        const gy2 = ((vNorm * 3.1 + 0.09) % 1.0) * ghM1;
+        const jy0 = gy2 | 0;
+        const jy1 = jy0 < ghM1 ? jy0 + 1 : ghM1;
+        const jfy = gy2 - jy0;
+        const jrow0 = jy0 * gw, jrow1 = jy1 * gw;
+
+        const cy2 = ((vNorm * 2.7 + 0.14) % 1.0) * ghM1;
+        const ky0 = cy2 | 0;
+        const ky1 = ky0 < ghM1 ? ky0 + 1 : ghM1;
+        const kfy = cy2 - ky0;
+        const krow0 = ky0 * gw, krow1 = ky1 * gw;
+
+        const lat = (vNorm - 0.5) * Math.PI;
+        const latEnv = 0.78 + 0.22 * Math.cos(lat * 4.2) + 0.12 * Math.sin(lat * 2.0);
+
+        for (let x = 0; x < w; x++) {
+          const uNorm = x / w;
+          const idx = (y * w + x) * 4;
+
+          const gx1 = uNorm * gwM1;
+          const ix0 = gx1 | 0;
+          const ix1 = (ix0 + 1) % gw;
+          const fx = gx1 - ix0;
+          const lA = landGrid[row0 + ix0], lB = landGrid[row0 + ix1];
+          const lC = landGrid[row1 + ix0], lD = landGrid[row1 + ix1];
+          const nf = (lA + (lB - lA) * fx) + ((lC + (lD - lC) * fx) - (lA + (lB - lA) * fx)) * fy;
+
+          const cA = cloudGrid[row0 + ix0], cB = cloudGrid[row0 + ix1];
+          const cC = cloudGrid[row1 + ix0], cD = cloudGrid[row1 + ix1];
+          const c1 = (cA + (cB - cA) * fx) + ((cC + (cD - cC) * fx) - (cA + (cB - cA) * fx)) * fy;
+
+          const gx2 = ((uNorm * 3.1 + 0.17) % 1.0) * gwM1;
+          const jx0 = gx2 | 0, jx1 = (jx0 + 1) % gw;
+          const jfx = gx2 - jx0;
+          const fA = landGrid[jrow0 + jx0], fB = landGrid[jrow0 + jx1];
+          const fC = landGrid[jrow1 + jx0], fD = landGrid[jrow1 + jx1];
+          const fine = (fA + (fB - fA) * jfx) + ((fC + (fD - fC) * jfx) - (fA + (fB - fA) * jfx)) * jfy;
+
+          const cx2 = ((uNorm * 2.7 + 0.31) % 1.0) * gwM1;
+          const kx0 = cx2 | 0, kx1 = (kx0 + 1) % gw;
+          const kfx = cx2 - kx0;
+          const ccA = cloudGrid[krow0 + kx0], ccB = cloudGrid[krow0 + kx1];
+          const ccC = cloudGrid[krow1 + kx0], ccD = cloudGrid[krow1 + kx1];
+          const c2 = (ccA + (ccB - ccA) * kfx) + ((ccC + (ccD - ccC) * kfx) - (ccA + (ccB - ccA) * kfx)) * kfy;
+
+          const jx = Math.max(0, Math.min(w - 1, (x + (nf - 0.5) * jitterW) | 0));
+          const jy = Math.max(0, Math.min(h - 1, (y + (fine - 0.5) * jitterH) | 0));
+          const isLand = mData[(jy * w + jx) * 4] > 128;
+
+          if (isLand) {
+            const mod = (nf - 0.5) * 42 + (fine - 0.5) * 20;
+            dImg.data[idx]     = Math.max(0, Math.min(255, dImg.data[idx] + mod));
+            dImg.data[idx + 1] = Math.max(0, Math.min(255, dImg.data[idx + 1] + mod));
+            dImg.data[idx + 2] = Math.max(0, Math.min(255, dImg.data[idx + 2] + mod));
+            sImg.data[idx] = 0;
+            sImg.data[idx + 1] = Math.min(255, Math.floor(72 + nf * 130 + fine * 52));
+            sImg.data[idx + 2] = 0;
+            sImg.data[idx + 3] = 255;
+          } else {
+            const oMod = (nf - 0.5) * 16;
+            dImg.data[idx]     = Math.max(0, Math.min(255, dImg.data[idx] + oMod));
+            dImg.data[idx + 1] = Math.max(0, Math.min(255, dImg.data[idx + 1] + oMod));
+            dImg.data[idx + 2] = Math.max(0, Math.min(255, dImg.data[idx + 2] + oMod * 1.25));
+            sImg.data[idx] = 255;
+            sImg.data[idx + 1] = 48;
+            sImg.data[idx + 2] = 0;
+            sImg.data[idx + 3] = 255;
+          }
+
+          const cov = (c1 * 0.66 + c2 * 0.34) * latEnv;
+          if (cov > 0.36) {
+            const alpha = Math.min(242, Math.floor((cov - 0.36) * 860));
+            cImg.data[idx] = 252; cImg.data[idx + 1] = 253; cImg.data[idx + 2] = 255;
+            cImg.data[idx + 3] = alpha;
+          }
+        }
+      }
       dCtx.putImageData(dImg, 0, 0);
       sCtx.putImageData(sImg, 0, 0);
-      nCtx.putImageData(nImg, 0, 0);
       cCtx.putImageData(cImg, 0, 0);
 
-      const dayTex = new THREE.CanvasTexture(dayC); dayTex.encoding = THREE.sRGBEncoding;
+      // 5. Realistic Coastal Metropolis City Lights (nightC)
+      nCtx.fillStyle = '#000000';
+      nCtx.fillRect(0, 0, w, h);
+      const cityHubs = [
+        [-74,40.7,4.2], [-87,41.8,3.2], [-118,34,3.0], [-99,19.4,2.8], [-46,-23.5,3.2], [-58,-34.6,2.8],
+        [0,51.5,3.8], [2.3,48.8,3.6], [12.5,41.9,3.2], [37.6,55.7,3.4], [31.2,30.0,3.6], [6.5,45.5,3.4],
+        [72.8,19.1,4.0], [77.2,28.6,4.2], [80.2,13.1,3.2], [88.3,22.5,3.5], [77.6,12.9,3.2],
+        [103.8,1.3,3.2], [100.5,13.7,2.8], [106.8,-6.2,3.4], [114.1,22.3,4.2], [121.4,31.2,4.4],
+        [116.4,39.9,4.0], [127.0,37.5,3.6], [139.7,35.7,4.6], [135.5,34.7,3.4], [151.2,-33.8,2.6]
+      ];
+      for (const [clon, clat, mag] of cityHubs) {
+        const [cx, cy] = toXY(clon, clat);
+        const rad = mag * (w * 0.0065);
+        const g = nCtx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.addColorStop(0, 'rgba(255, 222, 130, 0.96)');
+        g.addColorStop(0.42, 'rgba(255, 178, 72, 0.65)');
+        g.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        nCtx.fillStyle = g;
+        nCtx.beginPath();
+        nCtx.arc(cx, cy, rad, 0, Math.PI * 2);
+        nCtx.fill();
+        for (let k = 0; k < 10; k++) {
+          const ang = k * 2.399 + clon;
+          const dist = (0.35 + (k % 4) * 0.35) * rad;
+          const sx = cx + Math.cos(ang) * dist;
+          const sy = cy + Math.sin(ang) * dist * 0.7;
+          nCtx.fillStyle = 'rgba(255, 210, 118, 0.78)';
+          nCtx.fillRect(sx, sy, 2, 2);
+        }
+      }
+
+      const maxAniso = this.renderer && this.renderer.capabilities ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy()) : 1;
+      const dayTex = new THREE.CanvasTexture(dayC);
+      dayTex.encoding = THREE.sRGBEncoding;
+      dayTex.anisotropy = maxAniso;
+
       const specTex = new THREE.CanvasTexture(specC);
-      const nightTex = new THREE.CanvasTexture(nightC); nightTex.encoding = THREE.sRGBEncoding;
-      const cloudTex = new THREE.CanvasTexture(cloudC); cloudTex.encoding = THREE.sRGBEncoding;
+      specTex.anisotropy = maxAniso;
+
+      const nightTex = new THREE.CanvasTexture(nightC);
+      nightTex.encoding = THREE.sRGBEncoding;
+
+      const cloudTex = new THREE.CanvasTexture(cloudC);
+      cloudTex.encoding = THREE.sRGBEncoding;
+      cloudTex.wrapS = THREE.RepeatWrapping;
+
       return { dayTex, specTex, nightTex, cloudTex };
     }
 
@@ -2116,9 +2565,10 @@
       const uEnd = 0.996;
       const tunnelSamples = 200;
 
-      // Expansive Ocean Surface Wave Sheet overhead
-      const pPortal = new THREE.Vector3(), tP = new THREE.Vector3(), lP = new THREE.Vector3(), uP = new THREE.Vector3();
+      // Expansive Ocean Surface Wave Sheet spanning entry dive & aquarium canopy
+      const pPortal = new THREE.Vector3(), pMid = new THREE.Vector3(), tP = new THREE.Vector3(), lP = new THREE.Vector3(), uP = new THREE.Vector3();
       this.getCurveBasis(uStart, pPortal, tP, lP, uP);
+      this.getCurveBasis((uStart + uEnd) * 0.5, pMid, tP, lP, uP);
 
       this.oceanSurfaceMat = new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 } },
@@ -2140,20 +2590,20 @@
             float wave1 = sin(vWorldPos.x * 0.08 + uTime * 1.4) * cos(vWorldPos.z * 0.07 - uTime * 1.1);
             float wave2 = sin((vWorldPos.x + vWorldPos.z) * 0.12 - uTime * 1.8) * 0.5;
             float shimmer = smoothstep(0.35, 0.95, 0.5 + (wave1 + wave2) * 0.45);
-            vec3 deepCol = vec3(0.03, 0.24, 0.44);
-            vec3 sunCol  = vec3(0.50, 0.88, 1.00);
-            vec3 col = mix(deepCol, sunCol, shimmer * 0.65);
-            float distFade = 1.0 - smoothstep(220.0, 560.0, length(vUv - 0.5) * 1120.0);
-            gl_FragColor = vec4(col, 0.64 * distFade);
+            vec3 deepCol = vec3(0.02, 0.17, 0.34);
+            vec3 sunCol  = vec3(0.32, 0.78, 0.96);
+            vec3 col = mix(deepCol, sunCol, shimmer * 0.62);
+            float distFade = 1.0 - smoothstep(0.28, 0.50, length(vUv - 0.5));
+            gl_FragColor = vec4(col, 0.72 * distFade);
           }
         `,
         transparent: true,
         side: THREE.DoubleSide,
         depthWrite: false
       });
-      this.oceanSurfaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(1140, 1140), this.oceanSurfaceMat);
+      this.oceanSurfaceMesh = new THREE.Mesh(new THREE.CircleGeometry(1150, 56), this.oceanSurfaceMat);
       this.oceanSurfaceMesh.rotation.x = -Math.PI / 2;
-      this.oceanSurfaceMesh.position.set(pPortal.x + 120, -34, pPortal.z - 360);
+      this.oceanSurfaceMesh.position.set(pMid.x - 40, pPortal.y + 34, pMid.z - 40);
       this.aquariumGroup.add(this.oceanSurfaceMesh);
 
       // Grand Panoramic Crystal Glass Arch Vault: 44m wide (halfW = 22.0) x 26m tall (crownH = 26.0)
@@ -2369,7 +2819,7 @@
       this.aquariumGroup.add(endFrameRing);
 
       // Ocean Terrain, Reefs, Volumetric 3D Sunbeams, Patterned Fish, Manta Rays, Turtles & Jellyfish
-      this.createSculptedSeabed(uStart, uEnd);
+      this.createSculptedSeabed(Math.max(0.01, uStart - 0.025), uEnd);
       this.createRealisticReefAndKelp(uStart, uEnd);
       this.createVolumetricWaterRays(uStart, uEnd);
       this.createDetailedMarineLife(uStart, uEnd);
@@ -2447,25 +2897,31 @@
         }
       }
 
+      // Procedural Wave-Interference Water Caustics on Deep Ocean Sand (zero flat ring outlines!)
+      const cw = 256, ch = 256;
       const sandC = document.createElement('canvas');
-      sandC.width = 512; sandC.height = 512;
+      sandC.width = cw; sandC.height = ch;
       const ctx = sandC.getContext('2d');
-      ctx.fillStyle = '#0e4266';
-      ctx.fillRect(0, 0, 512, 512);
-      for (let r = 0; r < 64; r++) {
-        ctx.fillStyle = r % 2 === 0 ? 'rgba(20, 82, 120, 0.35)' : 'rgba(10, 48, 78, 0.35)';
-        ctx.fillRect(0, r * 8, 512, 4);
+      const sImg = ctx.createImageData(cw, ch);
+      const tau = Math.PI * 2;
+      for (let py = 0; py < ch; py++) {
+        const v = (py / ch) * tau;
+        for (let px = 0; px < cw; px++) {
+          const u = (px / cw) * tau;
+          const w1 = Math.sin(u * 2.0 + Math.cos(v * 2.0)) + Math.cos(v * 3.0 + Math.sin(u * 2.0));
+          const w2 = Math.sin(u * 3.0 - v * 2.0) + Math.cos(v * 4.0 + u * 2.0);
+          const ridge1 = Math.pow(Math.max(0, 1.0 - Math.abs(w1) * 0.92), 4.0);
+          const ridge2 = Math.pow(Math.max(0, 1.0 - Math.abs(w2) * 0.95), 4.5);
+          const caustic = Math.min(1.0, ridge1 * 0.75 + ridge2 * 0.55);
+          const ripple = 0.5 + 0.5 * Math.sin(v * 6.0 + Math.sin(u * 2.0) * 1.4);
+          const idx = (py * cw + px) * 4;
+          sImg.data[idx]     = Math.min(255, Math.floor(10 + ripple * 12 + caustic * 78));
+          sImg.data[idx + 1] = Math.min(255, Math.floor(42 + ripple * 18 + caustic * 158));
+          sImg.data[idx + 2] = Math.min(255, Math.floor(74 + ripple * 24 + caustic * 172));
+          sImg.data[idx + 3] = 255;
+        }
       }
-      ctx.strokeStyle = 'rgba(103, 232, 249, 0.36)';
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 46; i++) {
-        const cx = (i * 97) % 512;
-        const cy = (i * 151) % 512;
-        const rad = 26 + (i % 5) * 14;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, rad, rad * 0.65, i * 0.5, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      ctx.putImageData(sImg, 0, 0);
       this.seabedCausticTex = new THREE.CanvasTexture(sandC);
       this.seabedCausticTex.wrapS = THREE.RepeatWrapping;
       this.seabedCausticTex.wrapT = THREE.RepeatWrapping;
@@ -2489,16 +2945,16 @@
 
     createRealisticReefAndKelp(uStart, uEnd) {
       const rockMat = new THREE.MeshStandardMaterial({
-        color: 0x173752,
-        roughness: 0.88,
-        metalness: 0.06
+        color: 0x0c1e33,
+        roughness: 0.90,
+        metalness: 0.08
       });
-      const coralPal = [0xf43f5e, 0xfb923c, 0x2dd4bf, 0xc084fc, 0xfbbf24, 0x38bdf8];
+      const coralPal = [0xf43f5e, 0xfb923c, 0x14b8a6, 0xa855f7, 0xf59e0b, 0x0ea5e9];
       const coralMats = coralPal.map(c => new THREE.MeshStandardMaterial({
         color: c,
-        roughness: 0.56,
+        roughness: 0.58,
         emissive: c,
-        emissiveIntensity: 0.24
+        emissiveIntensity: 0.36
       }));
 
       const rockGeom = new THREE.IcosahedronGeometry(4.2, 1);
@@ -2993,14 +3449,21 @@
       const count = this.isMobile ? 1200 : 2500;
       const pos = new Float32Array(count * 3);
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
+      let minPy = Infinity;
+      let maxPy = -Infinity;
       for (let i = 0; i < count; i++) {
         const frac = uStart + Math.random() * (uEnd - uStart);
         this.getCurveBasis(frac, p, t, l, u);
         const i3 = i * 3;
+        const py = p.y - 8 + Math.random() * 58;
+        if (py < minPy) minPy = py;
+        if (py > maxPy) maxPy = py;
         pos[i3]     = p.x + (Math.random() - 0.5) * 115;
-        pos[i3 + 1] = p.y - 8 + Math.random() * 58;
+        pos[i3 + 1] = py;
         pos[i3 + 2] = p.z + (Math.random() - 0.5) * 115;
       }
+      this.marineParticleMinY = minPy;
+      this.marineParticleMaxY = maxPy;
 
       const geom = new THREE.BufferGeometry();
       geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -3105,16 +3568,54 @@
       const u = this.trainProgress;
       const inDescent = u >= this.landmarks.descentStart && u < this.landmarks.aquariumPortal - 0.015;
       const inAquarium = u >= this.landmarks.aquariumPortal - 0.015;
-      const nearEarth = u >= this.landmarks.starfieldStart - 0.08;
+      const nearEarth = u >= this.landmarks.starfieldStart - 0.14;
 
-      this.milkyWayGroup.visible = u < this.landmarks.aquariumPortal + 0.03;
-      this.earthGroup.visible = nearEarth && u < this.landmarks.aquariumPortal + 0.04;
-      this.aquariumGroup.visible = u >= this.landmarks.descentStart + 0.025;
+      this.milkyWayGroup.visible = u < this.landmarks.aquariumPortal + 0.02;
+      this.earthGroup.visible = nearEarth && u < this.landmarks.aquariumPortal + 0.005;
+      this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.03 && u < this.landmarks.aquariumPortal + 0.04;
+      this.aquariumGroup.visible = u >= this.landmarks.descentStart + 0.085;
+
+      // Fade Earth cleanly behind billowing cloud veil right as train pierces clouds into ocean sky dome
+      let earthAlpha = 1.0;
+      if (u > this.landmarks.descentStart + 0.032) {
+        const fadeEnd = this.landmarks.aquariumPortal - 0.012;
+        const fadeStart = this.landmarks.descentStart + 0.032;
+        earthAlpha = Math.max(0.0, 1.0 - (u - fadeStart) / Math.max(0.001, fadeEnd - fadeStart));
+      }
+      if (this.earthMat) {
+        this.earthMat.uniforms.uGlobalOpacity.value = earthAlpha;
+        const needFade = earthAlpha < 0.995;
+        if (this.earthMat.transparent !== needFade) {
+          this.earthMat.transparent = needFade;
+          this.earthMat.depthWrite = !needFade;
+          this.earthMat.needsUpdate = true;
+        }
+      }
+      if (this.cloudMat && this.cloudMat.uniforms) this.cloudMat.uniforms.uGlobalOpacity.value = earthAlpha;
+      if (this.atmoMat) this.atmoMat.uniforms.uGlobalOpacity.value = earthAlpha;
+      if (this.moonMesh && this.moonMesh.material) this.moonMesh.material.opacity = earthAlpha;
+
+      // Animate cloud-descent Mist / Cloud Deck density smoothly through atmospheric entry
+      if (this.cloudDescentGroup.visible && this.cloudDeckMeshes.length > 0) {
+        const entryMid = (this.landmarks.descentStart + this.landmarks.aquariumPortal) * 0.5;
+        for (let i = 0; i < this.cloudDeckMeshes.length; i++) {
+          const sp = this.cloudDeckMeshes[i];
+          const d = sp.userData.baseFrac - u;
+          const prox = Math.exp(-d * d * 750.0);
+          const envWeight = u >= this.landmarks.descentStart - 0.025 && u <= this.landmarks.aquariumPortal + 0.025 ? 1.0 : 0.0;
+          sp.material.opacity = sp.userData.baseOpacity * (0.28 + 0.72 * prox) * envWeight * (1.0 - Math.max(0, (u - (this.landmarks.aquariumPortal - 0.01)) / 0.025));
+        }
+        // Subtle gentle drift near cloud deck
+        if (this.earthMat && u >= entryMid - 0.1) {
+          this.earthMat.uniforms.uCloudShift.value = (this.earthMat.uniforms.uCloudShift.value || 0);
+        }
+      }
 
       if (this.galaxyMaterial && this.deepStarMaterial && this.clusterMaterial) {
         let spaceAlpha = 1.0;
-        if (u > this.landmarks.aquariumPortal - 0.03) {
-          spaceAlpha = Math.max(0, 1.0 - (u - (this.landmarks.aquariumPortal - 0.03)) / 0.045);
+        if (u > this.landmarks.descentStart + 0.015) {
+          const fadeSpan = (this.landmarks.aquariumPortal - 0.008) - (this.landmarks.descentStart + 0.015);
+          spaceAlpha = Math.max(0, 1.0 - (u - (this.landmarks.descentStart + 0.015)) / Math.max(0.001, fadeSpan));
         }
         this.galaxyMaterial.uniforms.uFade.value = spaceAlpha;
         this.deepStarMaterial.uniforms.uOpacity.value = spaceAlpha;
@@ -3124,26 +3625,37 @@
         for (let dsp of this.dustSprites) dsp.material.opacity = 0.65 * spaceAlpha;
       }
 
-      const blendRate = delta > 0 ? Math.min(1, delta * 2.2) : 1;
+      const blendRate = delta > 0 ? Math.min(1, delta * 2.4) : 1;
       if (inAquarium) {
         this.scene.background.lerp(this._fogOceanColor, blendRate);
         this.scene.fog.color.lerp(this._fogOceanColor, blendRate);
-        this.scene.fog.density += (0.0044 - this.scene.fog.density) * blendRate;
+        this.scene.fog.density += (0.0026 - this.scene.fog.density) * blendRate;
         this.ambientLight.color.lerp(this._ambOceanColor, blendRate);
-        this.ambientLight.intensity += (1.45 - this.ambientLight.intensity) * blendRate;
+        this.ambientLight.intensity += (0.85 - this.ambientLight.intensity) * blendRate;
+        if (this.hemiLight) this.hemiLight.intensity += (0.55 - this.hemiLight.intensity) * blendRate;
+        if (this.sunLight) this.sunLight.intensity += (1.35 - this.sunLight.intensity) * blendRate;
       } else if (inDescent) {
-        // Gradual stratospheric blue transition as train enters Earth's cloud deck toward ocean!
-        this.scene.background.lerp(this._fogAtmoColor, blendRate * 0.8);
-        this.scene.fog.color.lerp(this._fogAtmoColor, blendRate * 0.8);
-        this.scene.fog.density += (0.0014 - this.scene.fog.density) * blendRate;
-        this.ambientLight.color.lerp(this._ambSpaceColor, blendRate);
-        this.ambientLight.intensity += (1.20 - this.ambientLight.intensity) * blendRate;
+        // Continuous sky brightening: Space -> Stratosphere Cobalt -> Sunlit Ocean Horizon Sky -> Subsea Blue
+        const tDesc = Math.max(0, Math.min(1, (u - this.landmarks.descentStart) / Math.max(0.001, (this.landmarks.aquariumPortal - 0.015) - this.landmarks.descentStart)));
+        const targetSky = tDesc < 0.55
+          ? this._fogStratColor.clone().lerp(this._fogSkyColor, tDesc / 0.55)
+          : this._fogSkyColor.clone().lerp(this._fogOceanColor, (tDesc - 0.55) / 0.45);
+        this.scene.background.lerp(targetSky, blendRate * 1.1);
+        this.scene.fog.color.lerp(targetSky, blendRate * 1.1);
+        const targetFogDensity = tDesc < 0.55 ? 0.00095 : 0.0020;
+        this.scene.fog.density += (targetFogDensity - this.scene.fog.density) * blendRate;
+        this.ambientLight.color.lerp(this._ambSkyColor, blendRate * 0.7);
+        this.ambientLight.intensity += (1.28 - this.ambientLight.intensity) * blendRate;
+        if (this.hemiLight) this.hemiLight.intensity += (0.95 - this.hemiLight.intensity) * blendRate;
+        if (this.sunLight) this.sunLight.intensity += (2.30 - this.sunLight.intensity) * blendRate;
       } else {
         this.scene.background.lerp(this._fogSpaceColor, blendRate);
         this.scene.fog.color.lerp(this._fogSpaceColor, blendRate);
         this.scene.fog.density += (0.00014 - this.scene.fog.density) * blendRate;
         this.ambientLight.color.lerp(this._ambSpaceColor, blendRate);
         this.ambientLight.intensity += (1.15 - this.ambientLight.intensity) * blendRate;
+        if (this.hemiLight) this.hemiLight.intensity += (0.95 - this.hemiLight.intensity) * blendRate;
+        if (this.sunLight) this.sunLight.intensity += (2.45 - this.sunLight.intensity) * blendRate;
       }
     }
 
@@ -3221,9 +3733,11 @@
 
       if (this.marineParticles) {
         const attr = this.marineParticles.geometry.attributes.position;
+        const minY = this.marineParticleMinY !== undefined ? this.marineParticleMinY : -560;
+        const maxY = this.marineParticleMaxY !== undefined ? this.marineParticleMaxY : -495;
         for (let i = 0; i < attr.count; i++) {
           let py = attr.getY(i) + delta * 1.4;
-          if (py > -38) py = -108;
+          if (py > maxY) py = minY;
           attr.setY(i, py);
         }
         attr.needsUpdate = true;
@@ -3311,24 +3825,30 @@
           lookUp = 2.2;
         } else {
           const wStar = smoothstep(this.landmarks.starfieldStart - 0.04, this.landmarks.starfieldStart + 0.05, prog);
-          const wEarth = smoothstep(this.landmarks.earthStart - 0.04, this.landmarks.earthStart + 0.05, prog);
+          const wEarth = smoothstep(this.landmarks.earthStart - 0.04, this.landmarks.earthStart + 0.06, prog);
+          const wDesc = smoothstep(this.landmarks.descentStart - 0.02, this.landmarks.descentStart + 0.04, prog);
           const sweep = Math.sin(elapsed * 0.22) * 3.8 * (1.0 - wDive);
 
+          // During Earth Orbit, swing hero camera gracefully onto outer-sky side (+leftOff, +upOff)
+          // looking across the locomotive & coaches straight down onto the colossal 1040m curving Earth!
+          const archClimb = Math.sin(wEarth * Math.PI) * (1.0 - wDive) * 8.5;
+
           leftOff = THREE.MathUtils.lerp(-16.0 + sweep, -17.0, wStar);
-          leftOff = THREE.MathUtils.lerp(leftOff, -19.5, wEarth);
-          leftOff = THREE.MathUtils.lerp(leftOff, -9.8, wDive); // Spacious panoramic sweep inside 22m glass dome!
+          leftOff = THREE.MathUtils.lerp(leftOff, 19.5, wEarth * (1.0 - wDive * 0.6));
+          leftOff = THREE.MathUtils.lerp(leftOff, -9.8, wDive); // Smooth dive back inside 22m glass dome!
 
           upOff = THREE.MathUtils.lerp(6.0, 5.2, wStar);
-          upOff = THREE.MathUtils.lerp(upOff, 8.8, wEarth);
+          upOff = THREE.MathUtils.lerp(upOff, 10.2, wEarth) + archClimb;
           upOff = THREE.MathUtils.lerp(upOff, 7.6, wDive);
 
           fwdOff = THREE.MathUtils.lerp(-12.5, -11.5, wStar);
-          fwdOff = THREE.MathUtils.lerp(fwdOff, -16.0, wEarth);
+          fwdOff = THREE.MathUtils.lerp(fwdOff, -15.5, wEarth);
+          fwdOff = THREE.MathUtils.lerp(fwdOff, THREE.MathUtils.lerp(-15.5, -18.5, wDesc), wDesc);
           fwdOff = THREE.MathUtils.lerp(fwdOff, -16.5, wDive);
 
-          lookFwd = 16.0;
-          lookUp = 2.2;
-          earthWeight = wEarth * (1.0 - wDive) * 0.30;
+          lookFwd = THREE.MathUtils.lerp(16.0, 8.0, wEarth * (1.0 - wDive));
+          lookUp = THREE.MathUtils.lerp(2.2, 0.8, wEarth * (1.0 - wDive));
+          earthWeight = wEarth * (1.0 - wDive) * 0.025;
         }
       }
 
@@ -3631,8 +4151,11 @@
       if (this.clusterMaterial) this.clusterMaterial.uniforms.uTime.value = elapsed;
 
       if (this.earthGroup.visible) {
-        if (this.earthMesh) this.earthMesh.rotation.y += delta * 0.04;
-        if (this.cloudMesh) this.cloudMesh.rotation.y += delta * 0.055;
+        if (this.earthMesh) this.earthMesh.rotation.y += delta * 0.008;
+        if (this.cloudMesh) this.cloudMesh.rotation.y += delta * 0.014;
+        if (this.earthMat && this.cloudMesh && this.earthMesh) {
+          this.earthMat.uniforms.uCloudShift.value = (this.cloudMesh.rotation.y - this.earthMesh.rotation.y) / (Math.PI * 2);
+        }
       }
 
       if (this.isEngaged) {
@@ -3682,17 +4205,28 @@
               window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'starfield' } }));
             }
           } else if (u < this.landmarks.aquariumPortal) {
-            targetSpeed = 24.0;
-            if (this.journeyState !== 'earth') {
+            const inAtmoDescent = u >= this.landmarks.descentStart;
+            targetSpeed = inAtmoDescent ? 21.0 : 25.5;
+            if (!inAtmoDescent && this.journeyState !== 'earth') {
               this.journeyState = 'earth';
               this.updateHUD(
-                '✦ Approaching Planet Earth',
-                'Sector 03 · Sol Orbit · Entering Atmosphere',
+                '✦ Orbiting Planet Earth',
+                'Sector 03 · High Orbital Viaduct · Approaching Entry Corridor',
                 'earth',
                 true,
                 false
               );
-              window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'earth_approach' } }));
+              window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'earth_orbit' } }));
+            } else if (inAtmoDescent && this.journeyState !== 'earth_entry') {
+              this.journeyState = 'earth_entry';
+              this.updateHUD(
+                '✦ Entering Earth’s Atmosphere',
+                'Sector 03 · Cloud Deck Descent · Ocean Horizon Ahead',
+                'earth',
+                true,
+                false
+              );
+              window.dispatchEvent(new CustomEvent('train:scene_transition', { detail: { scene: 'earth_entry' } }));
             }
           } else if (u < this.landmarks.aquariumEnd) {
             targetSpeed = 17.5;
