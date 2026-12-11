@@ -1812,7 +1812,11 @@ a:focus-visible, button:focus-visible {
 .relic-chip[hidden],
 .explore-prompt-toast[hidden],
 .explore-feedback-pill[hidden],
+.constellation-quote-pill[hidden],
 .explorer-journal-drawer[hidden],
+.universe-modal[hidden],
+.photo-puzzle-grid[hidden],
+.photo-reveal-stage[hidden],
 .btn-station-interact[hidden],
 .library-mural-card[hidden],
 .symbol-puzzle-panel[hidden] {
@@ -2014,6 +2018,24 @@ a:focus-visible, button:focus-visible {
   text-align: center;
   max-width: min(92vw, 480px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.constellation-quote-pill {
+  padding: 0.55rem 1.25rem;
+  background: rgba(6, 14, 34, 0.84);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(253, 230, 138, 0.45);
+  border-radius: 14px;
+  color: #fef3c7;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: center;
+  max-width: min(92vw, 520px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
   pointer-events: none;
 }
 
@@ -2395,6 +2417,366 @@ a:focus-visible, button:focus-visible {
 
   .symbol-puzzle-panel {
     bottom: 134px;
+  }
+}
+
+/* ==========================================================================
+   THE TREASURE OF HER LITTLE UNIVERSE — CIPHER, PARCHMENT & PHOTO PUZZLE
+   ========================================================================== */
+.universe-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(3, 10, 22, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+  animation: fadeSlideIn 0.35s ease;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.universe-modal-card {
+  width: min(92vw, 470px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.25rem 1.4rem 1.4rem;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(10, 24, 46, 0.96), rgba(7, 15, 30, 0.98));
+  border: 1px solid rgba(226, 184, 102, 0.44);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 0 28px rgba(103, 232, 249, 0.08);
+  color: #f8fafc;
+}
+
+.cipher-title {
+  margin: 0.2rem 0 0.35rem;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: #fde68a;
+  letter-spacing: 0.04em;
+}
+
+.cipher-sub {
+  margin: 0 0 0.95rem;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: rgba(203, 213, 225, 0.9);
+}
+
+.cipher-tumblers {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.65rem;
+  margin-bottom: 0.85rem;
+}
+
+.cipher-tumbler-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.72rem 0.35rem;
+  border-radius: 14px;
+  background: rgba(15, 33, 60, 0.88);
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  color: #f8fafc;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.cipher-tumbler-btn.aligned {
+  border-color: #fbbf24;
+  background: rgba(38, 42, 24, 0.85);
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+}
+
+.cipher-tumbler-btn:hover {
+  transform: translateY(-2px);
+}
+
+.tumbler-slot {
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93c5fd;
+}
+
+.tumbler-glyph {
+  font-size: 1.65rem;
+  line-height: 1.1;
+}
+
+.tumbler-word {
+  font-size: 0.68rem;
+  color: #fde68a;
+}
+
+.cipher-clues {
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(6, 15, 32, 0.72);
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: rgba(254, 243, 199, 0.9);
+  text-align: center;
+}
+
+/* Antique Underwater Parchment Folio Letter Presentation */
+.letter-parchment-backdrop {
+  background: radial-gradient(circle at 50% 35%, rgba(16, 44, 68, 0.82), rgba(3, 8, 18, 0.92));
+}
+
+.parchment-folio {
+  position: relative;
+  width: min(94vw, 680px);
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 2.2rem 2.2rem 1.6rem;
+  border-radius: 18px;
+  background:
+    radial-gradient(circle at 18% 12%, rgba(255, 248, 225, 0.94), transparent 55%),
+    linear-gradient(170deg, #f6ead0 0%, #ead6b0 52%, #dfc494 100%);
+  color: #2b1d10;
+  border: 2px solid #b68a3e;
+  box-shadow:
+    0 30px 80px rgba(0, 0, 0, 0.85),
+    inset 0 0 0 8px rgba(182, 138, 62, 0.14),
+    inset 0 0 42px rgba(120, 74, 26, 0.22);
+  animation: parchmentOpen 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes parchmentOpen {
+  from { opacity: 0; transform: scale(0.92) translateY(16px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.parchment-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(112, 74, 28, 0.38);
+  background: rgba(112, 74, 28, 0.12);
+  color: #3f2814;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.parchment-wax-seal {
+  align-self: center;
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 32%, #d99b38 0%, #8e5917 85%);
+  box-shadow: 0 4px 12px rgba(68, 40, 12, 0.45);
+  font-size: 1.25rem;
+  margin-bottom: 0.65rem;
+}
+
+.parchment-header {
+  text-align: center;
+}
+
+.parchment-era {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #7c5824;
+  margin-bottom: 0.25rem;
+}
+
+.parchment-salutation {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 700;
+  color: #25170b;
+}
+
+.parchment-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0.8rem 0 0.9rem;
+  color: #9e712a;
+}
+
+.parchment-divider::before,
+.parchment-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(142, 98, 36, 0.55), transparent);
+}
+
+.parchment-body {
+  overflow-y: auto;
+  padding-right: 0.5rem;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(0.95rem, 1.5vw, 1.04rem);
+  line-height: 1.78;
+  color: #2f2012;
+}
+
+.parchment-body p {
+  margin: 0 0 0.95rem;
+}
+
+.parchment-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.parchment-body::-webkit-scrollbar-thumb {
+  background: rgba(142, 98, 36, 0.42);
+  border-radius: 999px;
+}
+
+.parchment-signature {
+  margin-top: 0.65rem;
+  text-align: right;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: #1f3d68;
+}
+
+.parchment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid rgba(142, 98, 36, 0.25);
+}
+
+.parchment-btn {
+  padding: 0.52rem 1.05rem;
+  border-radius: 999px;
+  border: 1px solid rgba(122, 82, 28, 0.48);
+  background: rgba(255, 250, 238, 0.72);
+  color: #362210;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.parchment-btn.primary {
+  background: linear-gradient(135deg, #0d3a58 0%, #1a587a 100%);
+  border-color: #b68a3e;
+  color: #fef3c7;
+}
+
+/* Portrait 3:4 Photo Puzzle & Cinematic Golden Reveal Frame */
+.photo-puzzle-card {
+  width: min(92vw, 430px);
+}
+
+.photo-puzzle-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  width: min(74vw, 315px);
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 0.4rem;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(6, 15, 30, 0.92);
+  border: 1px solid rgba(226, 184, 102, 0.42);
+}
+
+.photo-tile-btn {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0b1628;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.photo-tile-btn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-tile-btn.selected {
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  transform: scale(0.96);
+  z-index: 2;
+}
+
+.photo-tile-btn.matched {
+  border-color: rgba(251, 191, 36, 0.55);
+}
+
+.photo-reveal-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  animation: parchmentOpen 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.photo-golden-frame {
+  padding: 8px;
+  border-radius: 14px;
+  background: linear-gradient(145deg, #d9aa52 0%, #8c6222 50%, #e5be73 100%);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 28px rgba(251, 191, 36, 0.25);
+  max-width: min(76vw, 310px);
+}
+
+.photo-golden-frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+}
+
+.photo-reveal-caption {
+  max-height: 150px;
+  overflow-y: auto;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: rgba(241, 245, 249, 0.92);
+  white-space: pre-line;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  background: rgba(6, 16, 32, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+
+@media (max-width: 600px) {
+  .parchment-folio {
+    padding: 1.45rem 1.2rem 1.15rem;
+  }
+
+  .cipher-tumblers {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 

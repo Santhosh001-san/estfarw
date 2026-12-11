@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=14.0">
+  <link rel="stylesheet" href="shared.css?v=15.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -85,12 +85,15 @@
       <div class="explore-objective" id="exploreObjective">Turn the two mechanical wheels to unseal the Ancient Gate</div>
       <div class="explore-relic-strip" id="exploreRelicStrip" hidden>
         <span class="relic-chip" id="chipSeal" hidden>✦ Guardian Crest</span>
-        <span class="relic-chip" id="chipKey" hidden>🗝 Brass Key</span>
         <span class="relic-chip" id="chipClue" hidden>📜 Alignment: ☽ · ☀ · 〰</span>
+        <span class="relic-chip" id="chipLetter" hidden>💌 Unsent Letter</span>
+        <span class="relic-chip" id="chipPhoto" hidden>🖼 Memory Keepsake</span>
       </div>
-      <!-- Subtle Action Feedback Banner inside top-bar flow (zero overlap!) -->
-      <div class="explore-feedback-pill" id="exploreFeedbackPill" hidden></div>
-    </div>
+    <!-- Subtle Action Feedback Banner inside top-bar flow (zero overlap!) -->
+    <div class="explore-feedback-pill" id="exploreFeedbackPill" hidden></div>
+    <!-- Constellation Celestial Tribute Quote (Appears during Bell Constellation & Finale) -->
+    <div class="constellation-quote-pill" id="constellationQuotePill" hidden></div>
+  </div>
 
     <!-- Top-Right Compact Journal & Ocean Audio Controls -->
     <div class="explore-util-bar">
@@ -106,6 +109,60 @@
       </div>
       <ul class="journal-list" id="journalList"></ul>
     </aside>
+
+    <!-- Main Treasure Box: Underwater Rune Lock Puzzle -->
+    <div class="universe-modal" id="chestCipherModal" hidden role="dialog" aria-modal="true" aria-labelledby="cipherModalTitle">
+      <div class="universe-modal-card cipher-card">
+        <div class="mural-header">
+          <span class="mural-tag">Treasure of Her Little Universe</span>
+          <button type="button" class="mural-close-btn" id="btnCloseCipher" aria-label="Close Treasure Lock">✕</button>
+        </div>
+        <h3 class="cipher-title" id="cipherModalTitle">Seal of the Sunken Keepsake</h3>
+        <p class="cipher-sub">Align each ancient constellation tumbler to match the four quiet truths engraved around the coffer.</p>
+        <div class="cipher-tumblers" id="cipherTumblers"></div>
+        <div class="cipher-clues" id="cipherClues">
+          <span>✦ Quiet moments glow softly · Stars need no sky · Kindness brightens worlds · Memory stays</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Treasure Box: Upgraded Antique Parchment Letter Reveal -->
+    <div class="universe-modal letter-parchment-backdrop" id="letterRevealOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="parchmentSalutation">
+      <div class="parchment-folio">
+        <button type="button" class="parchment-close-btn" id="btnCloseParchment" aria-label="Close Letter">✕</button>
+        <div class="parchment-wax-seal" aria-hidden="true">🌙</div>
+        <div class="parchment-header">
+          <span class="parchment-era">Kept Beneath the Quiet Tides</span>
+          <h2 class="parchment-salutation" id="parchmentSalutation"></h2>
+        </div>
+        <div class="parchment-divider" aria-hidden="true"><span>✦</span></div>
+        <div class="parchment-body" id="parchmentBody"></div>
+        <div class="parchment-signature" id="parchmentSignature"></div>
+        <div class="parchment-actions">
+          <button type="button" class="parchment-btn" id="btnSaveParchment">📜 Save Keepsake Letter</button>
+          <button type="button" class="parchment-btn primary" id="btnReturnToSanctuary">Continue Exploring</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Small Treasure Box: Underwater Memory Photo Tile Puzzle & Reveal -->
+    <div class="universe-modal" id="photoPuzzleOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="photoPuzzleTitle">
+      <div class="universe-modal-card photo-puzzle-card">
+        <div class="mural-header">
+          <span class="mural-tag">Memory Keepsake Casket</span>
+          <button type="button" class="mural-close-btn" id="btnClosePhotoPuzzle" aria-label="Close Memory Puzzle">✕</button>
+        </div>
+        <h3 class="cipher-title" id="photoPuzzleTitle">Restore the Sunken Photograph</h3>
+        <p class="cipher-sub" id="photoPuzzleSub">Select two portrait shards to swap them into place and restore the hidden memory.</p>
+        <div class="photo-puzzle-grid" id="photoPuzzleGrid"></div>
+        <div class="photo-reveal-stage" id="photoRevealStage" hidden>
+          <div class="photo-golden-frame">
+            <img id="revealedOriginalPhoto" alt="Original photograph preserved inside the sunken casket">
+          </div>
+          <div class="photo-reveal-caption" id="photoRevealCaption"></div>
+        </div>
+      </div>
+    </div>
 
     <!-- Compact Proximity Prompt -->
     <div class="explore-prompt-toast" id="explorePromptToast" hidden>
@@ -175,9 +232,11 @@
     </div>
   </div>
 
-  <!-- Three.js, Station 1 Engine & Photorealistic Milky Way World Engine -->
+  <!-- Three.js, Shared Config (Original Letter + Photo) & Station 1 + Milky Way Engines -->
   <script src="assets/three.min.js?v=128"></script>
-  <script src="station1.js?v=2.1"></script>
+  <script src="shared.js?v=6.0"></script>
+  <script src="station1_puzzles.js?v=1.0"></script>
+  <script src="station1.js?v=3.0"></script>
   <script src="milkyway.js?v=14.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {

@@ -1,16 +1,17 @@
 /**
- * STATION 1 — THE LOST UNDERWATER CITY (Premium Architectural & Exploration World)
- * Anchored seamlessly into the Aquarium Track at engine.stationHooks.stationOneU.
+ * STATION 1 — THE LOST UNDERWATER CITY (Dedicated to Estelle)
+ * Unified, Realistic Underwater Exploration Sanctuary anchored at stationHooks.stationOneU.
  *
- * Connected Continuous City Layout (No Secret Chamber):
- *  - Glass-and-Bronze Station Quay & Grand Staircase -> Stone Entry Causeway
- *  - Location 1: The Ancient Gate (two mechanical capstan wheels + bevel gears + chain lift)
- *  - Location 2: The Guardian Statue (sculpted Atlantean colossus, handprint altar, eyes & memory sequence)
- *  - Location 3: The Lost Library (arched colonnade vault, bookshelves, codices, 3 stone tablets -> murals + clue)
- *  - Location 4: The Coral Garden (volcanic terraces, multi-species coral, tapered seagrass, schooling fish -> grotto passage)
- *  - Location 5: Forgotten Treasure (arched ruin treasury, scattered gold coins, hidden key pickup, hinged mahogany chest)
- *  - Location 6: The Sunken Bell Tower (walkable stone stairs to upper belfry balcony, engraved bronze bell, deep toll & city lights)
- *  - Final Central Activity: Ancient Symbol Puzzle (central forum 3-dial stone mechanism -> grand city illumination finale)
+ * Connected World & Progression (No Secret Chamber):
+ *  - Female Explorer Character ("Estelle") with natural proportions, flowing ponytail, contact shadow,
+ *    idle/walk/run/turn/interaction animations & wall-safe third-person camera.
+ *  - Location 1: The Gate of Her Name (E-S-T-E-L-L-E frieze, 3 touch rune seals + 2 mechanical wheels)
+ *  - Location 2: The Guardian of Her Qualities (6 quality prisms -> progressive illumination & memory vision)
+ *  - Location 3: The Library of Little Things (5 authentic memory tablets from shared.js + visual murals -> clue)
+ *  - Location 4: The Garden That Responds To Her (4 unique coral blooms -> reactive fish + kelp passage east)
+ *  - Location 5: The Treasure of Her Little Universe (2 chests: Main Letter Box + Small Photo Puzzle Box)
+ *  - Location 6: The Bell of a Thousand Stars (walkable stairs, bronze bell + clapper, ESTELLE sky constellation)
+ *  - Final Activity: The World Made of Estelle (central 3-dial mechanism -> 6-symbol orbit & city illumination)
  */
 (function () {
   'use strict';
@@ -21,8 +22,7 @@
     { key: 'wave',    glyph: '〰', name: 'Tidal Wave' },
     { key: 'trident', glyph: '🔱', name: 'Trident Crest' }
   ];
-  // Clue discovered across The Lost Library & Guardian Vision: [Moon (0), Solar Eye (1), Tidal Wave (2)]
-  const PUZZLE_TARGET = [0, 1, 2];
+  const PUZZLE_TARGET = [0, 1, 2]; // Crescent Moon -> Solar Eye -> Tidal Wave
 
   class LostCityStation {
     constructor(engine) {
@@ -34,10 +34,8 @@
       this.disposed = false;
       this.active = false;
 
-      // Anchor city frame strictly to Aquarium curve basis at stationOneU
       const anchorU = (engine.stationHooks && typeof engine.stationHooks.stationOneU === 'number')
-        ? engine.stationHooks.stationOneU
-        : 0.878;
+        ? engine.stationHooks.stationOneU : 0.878;
       this.anchorU = anchorU;
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
       engine.getCurveBasis(anchorU, p, t, l, u);
@@ -56,15 +54,14 @@
       this.colliders = [];
       this.camBlockers = [];
 
-      // Player & Third-Person Camera State
+      // Female Explorer State & Third-Person Camera
       this.playerGroup = null;
       this.playerParts = {};
-      this.contactShadow = null;
       this.playerPos = new THREE.Vector3(3.4, 0.72, -12.6);
       this.playerYaw = Math.PI * 0.5;
       this.camYaw = 0.0;
       this.camPitch = 0.22;
-      this.camDist = 6.8;
+      this.camDist = 6.6;
       this.camCurrentWorld = new THREE.Vector3();
       this.camLookWorld = new THREE.Vector3();
       this.playerRadius = 0.54;
@@ -72,7 +69,6 @@
       this.walkCycle = 0;
       this.interactAnim = { type: null, timer: 0, duration: 0.9 };
 
-      // Inputs
       this.keys = {};
       this.joyVec = { x: 0, y: 0 };
       this.isDraggingLook = false;
@@ -80,11 +76,9 @@
       this.joyPointerId = null;
       this.lastLook = { x: 0, y: 0 };
 
-      // Ambient Ocean Audio State (starts smoothly once on entry, never restarts between zones)
       this.audioMuted = false;
       this.ambienceNodes = null;
 
-      // Connected Exploration Progress across all 7 milestones (6 locations + Final Puzzle)
       this.progress = {
         gate: false,
         guardian: false,
@@ -95,8 +89,11 @@
         puzzle: false
       };
 
-      // Location 1: Ancient Gate State
+      // Location 1: The Gate of Her Name
       this.gateState = {
+        sealsTouched: [false, false, false],
+        sealNodes: [],
+        nameBannerMat: null,
         wheels: [false, false],
         wheelMeshes: [],
         wheelAngles: [0, 0],
@@ -108,72 +105,91 @@
         collider: null
       };
 
-      // Location 2: Guardian Statue State
+      // Location 2: The Guardian of Her Qualities (6 Quality Seals)
       this.guardianState = {
-        activated: false,
-        seqTimer: 0,
-        playingSeq: false,
+        qualitiesFound: [false, false, false, false, false, false],
+        qualityNodes: [],
         eyes: [],
         eyeLight: null,
-        palmMat: null,
-        holoGroup: null
+        chestSigilMat: null,
+        crownMat: null,
+        holoGroup: null,
+        seqTimer: 0,
+        playingSeq: false,
+        awakened: false
       };
 
-      // Location 3: Lost Library State
+      // Location 3: The Library of Little Things (5 Memory Tablets)
       this.libraryState = {
-        tabletsRead: [false, false, false],
+        tabletsRead: [false, false, false, false, false],
         tabletMeshes: [],
         clueUnlocked: false
       };
 
-      // Location 4: Coral Garden & Hidden Passage State
+      // Location 4: The Garden That Responds To Her (4 Corals -> Bloom + Passage)
       this.coralState = {
-        coralsActivated: [false, false, false],
+        coralsActivated: [false, false, false, false],
         coralGroups: [],
         kelpCurtain: [],
         passageCollider: null,
         passageOpenT: 0,
         passageOpened: false,
+        gardenBloomT: 0,
+        gardenLight: null,
         fishAttractTarget: null,
         fishAttractTimer: 0
       };
 
-      // Location 5: Forgotten Treasure State
+      // Location 5: The Treasure of Her Little Universe (Main Letter Box + Small Photo Box)
       this.treasureState = {
-        hasKey: false,
-        unlocked: false,
-        chestOpenT: 0,
-        keyMesh: null,
-        padlockMesh: null,
-        lidPivot: null,
-        artefactGroup: null,
-        chestLight: null
+        mainChestLid: null,
+        mainScrollMesh: null,
+        mainPadlock: null,
+        mainLight: null,
+        mainOpenT: 0,
+        smallChestLid: null,
+        smallCasketCore: null,
+        smallPadlock: null,
+        smallLight: null,
+        smallOpenT: 0
       };
+      this.puzzles = (typeof window.StationTreasurePuzzles !== 'undefined')
+        ? new window.StationTreasurePuzzles(this) : null;
 
-      // Location 6: Sunken Bell Tower State
+      // Location 6: The Bell of a Thousand Stars & ESTELLE Constellation
       this.bellState = {
         rung: false,
         bellPivot: null,
+        clapperPivot: null,
         capstanMesh: null,
         swingTimer: 0,
         amplitude: 0,
+        cinematicTimer: 0,
         pulseRing: null,
         pulseTimer: 0,
         fishScatterTimer: 0,
-        towerLanterns: []
+        towerLanterns: [],
+        constellationGroup: null,
+        constellationMat: null,
+        constellationLineMat: null,
+        constellationAlpha: 0
       };
 
-      // Final Activity: Central Ancient Symbol Puzzle
+      // Final Activity: The World Made of Estelle (Central Plaza 3-Dial Mechanism)
       this.puzzleState = {
         dialIndices: [3, 0, 1],
         dialCurrentAngles: [0, 0, 0],
         dialMeshes: [],
         spireGroup: null,
         spireOrb: null,
+        orbitSymbolsGroup: null,
         panelOpen: false,
         solved: false,
         cityIllumT: 0
       };
+
+      // Environmental Pathway Inscriptions (gentle indirect romantic reflections)
+      this.storyPlaques = [];
 
       this.cityFish = [];
       this.cityJellies = [];
@@ -184,8 +200,8 @@
       this.marineDust = null;
       this.nearbyAction = null;
       this.feedbackTimer = 0;
+      this.quoteTimer = 0;
 
-      // Scratch vectors
       this._vLocal = new THREE.Vector3();
       this._vCamTarget = new THREE.Vector3();
       this._vLookTarget = new THREE.Vector3();
@@ -212,42 +228,31 @@
     }
 
     // ------------------------------------------------------------------------
-    // 1. PROCEDURAL PBR TEXTURES (Limestone, Carved Granite, Plaza, Wood, Dials)
+    // 1. PROCEDURAL PBR & CARVED RELIEF TEXTURES
     // ------------------------------------------------------------------------
     createProceduralTextures() {
       const sz = 512;
 
-      // A. Weathered Submerged Limestone Ashlar + Chiseled BumpMap
-      const colC = document.createElement('canvas');
-      const bmpC = document.createElement('canvas');
-      colC.width = bmpC.width = sz;
-      colC.height = bmpC.height = sz;
-      const cCtx = colC.getContext('2d');
-      const bCtx = bmpC.getContext('2d');
-
-      cCtx.fillStyle = '#334656';
-      cCtx.fillRect(0, 0, sz, sz);
-      bCtx.fillStyle = '#808080';
-      bCtx.fillRect(0, 0, sz, sz);
-
+      // Limestone Ashlar + Bump
+      const colC = document.createElement('canvas'), bmpC = document.createElement('canvas');
+      colC.width = bmpC.width = sz; colC.height = bmpC.height = sz;
+      const cCtx = colC.getContext('2d'), bCtx = bmpC.getContext('2d');
+      cCtx.fillStyle = '#334656'; cCtx.fillRect(0, 0, sz, sz);
+      bCtx.fillStyle = '#808080'; bCtx.fillRect(0, 0, sz, sz);
       const rows = 8, rowH = sz / rows;
       for (let r = 0; r < rows; r++) {
         const y = r * rowH, off = (r % 2) * 64;
         for (let col = 0; col < 5; col++) {
-          const x = col * 128 + off - 64;
-          const s = ((r * 19 + col * 37) % 22) - 11;
-          cCtx.fillStyle = `rgb(${50 + s}, ${68 + s}, ${82 + s})`;
-          cCtx.fillRect(x + 2, y + 2, 124, rowH - 4);
-          const bv = 152 + s * 2;
-          bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
-          bCtx.fillRect(x + 3, y + 3, 122, rowH - 6);
+          const x = col * 128 + off - 64, s = ((r * 19 + col * 37) % 22) - 11;
+          cCtx.fillStyle = `rgb(${50 + s},${68 + s},${82 + s})`; cCtx.fillRect(x + 2, y + 2, 124, rowH - 4);
+          const bv = 152 + s * 2; bCtx.fillStyle = `rgb(${bv},${bv},${bv})`; bCtx.fillRect(x + 3, y + 3, 122, rowH - 6);
         }
         cCtx.fillStyle = '#19232c'; cCtx.fillRect(0, y, sz, 3);
         bCtx.fillStyle = '#222222'; bCtx.fillRect(0, y, sz, 4);
       }
       for (let i = 0; i < 1100; i++) {
         const px = (i * 197) % sz, py = (i * 313) % sz, rad = 1 + (i % 5);
-        cCtx.fillStyle = i % 6 === 0 ? 'rgba(22, 68, 62, 0.28)' : 'rgba(18, 28, 36, 0.22)';
+        cCtx.fillStyle = i % 6 === 0 ? 'rgba(22,68,62,0.28)' : 'rgba(18,28,36,0.22)';
         cCtx.beginPath(); cCtx.arc(px, py, rad * 1.4, 0, Math.PI * 2); cCtx.fill();
         bCtx.fillStyle = i % 2 === 0 ? 'rgba(38,38,38,0.25)' : 'rgba(210,210,210,0.14)';
         bCtx.fillRect(px, py, rad, rad);
@@ -257,55 +262,41 @@
       const stoneBump = this.trackTex(new THREE.CanvasTexture(bmpC));
       stoneBump.wrapS = stoneBump.wrapT = THREE.RepeatWrapping; stoneBump.repeat.set(2, 2);
 
-      // B. Sculpted Basalt/Marble Texture for Guardian Colossus & Plinths (vertical erosion, NO brick stripes)
-      const gC = document.createElement('canvas');
-      gC.width = gC.height = 256;
-      const gCtx = gC.getContext('2d');
-      gCtx.fillStyle = '#364b5c';
-      gCtx.fillRect(0, 0, 256, 256);
+      // Sculpted Basalt/Granite (vertical weathering for statues)
+      const gC = document.createElement('canvas'); gC.width = gC.height = 256;
+      const gCtx = gC.getContext('2d'); gCtx.fillStyle = '#364b5c'; gCtx.fillRect(0, 0, 256, 256);
       for (let x = 0; x < 256; x += 4) {
         const v = ((x * 29) % 18) - 9;
-        gCtx.fillStyle = `rgb(${50 + v}, ${70 + v}, ${86 + v})`;
-        gCtx.fillRect(x, 0, 4, 256);
+        gCtx.fillStyle = `rgb(${50 + v},${70 + v},${86 + v})`; gCtx.fillRect(x, 0, 4, 256);
       }
-      for (let i = 0; i < 900; i++) {
-        const px = (i * 149) % 256, py = (i * 223) % 256;
-        gCtx.fillStyle = i % 5 === 0 ? 'rgba(26, 74, 68, 0.22)' : 'rgba(16, 26, 34, 0.18)';
-        gCtx.beginPath(); gCtx.arc(px, py, 2 + (i % 4), 0, Math.PI * 2); gCtx.fill();
+      for (let i = 0; i < 850; i++) {
+        gCtx.fillStyle = i % 5 === 0 ? 'rgba(26,74,68,0.22)' : 'rgba(16,26,34,0.18)';
+        gCtx.beginPath(); gCtx.arc((i * 149) % 256, (i * 223) % 256, 2 + (i % 4), 0, Math.PI * 2); gCtx.fill();
       }
       const sculptMap = this.trackTex(new THREE.CanvasTexture(gC));
-      sculptMap.wrapS = sculptMap.wrapT = THREE.RepeatWrapping;
-      sculptMap.encoding = THREE.sRGBEncoding;
+      sculptMap.wrapS = sculptMap.wrapT = THREE.RepeatWrapping; sculptMap.encoding = THREE.sRGBEncoding;
 
-      // C. Opus Sectile Wet Slate Plaza Pavement
-      const pC = document.createElement('canvas');
-      pC.width = pC.height = sz;
-      const pCtx = pC.getContext('2d');
-      pCtx.fillStyle = '#1a2d3d';
-      pCtx.fillRect(0, 0, sz, sz);
+      // Plaza Wet Limestone Mosaic
+      const pC = document.createElement('canvas'); pC.width = pC.height = sz;
+      const pCtx = pC.getContext('2d'); pCtx.fillStyle = '#1a2d3d'; pCtx.fillRect(0, 0, sz, sz);
       for (let ty = 0; ty < 8; ty++) {
         for (let tx = 0; tx < 8; tx++) {
           const jit = ((tx * 31 + ty * 53) % 16) - 8;
-          pCtx.fillStyle = `rgb(${24 + jit}, ${43 + jit}, ${59 + jit})`;
-          pCtx.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
+          pCtx.fillStyle = `rgb(${24 + jit},${43 + jit},${59 + jit})`; pCtx.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
         }
       }
       for (let i = 0; i < 1500; i++) {
-        pCtx.fillStyle = i % 5 === 0 ? 'rgba(24, 66, 72, 0.20)' : 'rgba(72, 102, 122, 0.10)';
+        pCtx.fillStyle = i % 5 === 0 ? 'rgba(24,66,72,0.20)' : 'rgba(72,102,122,0.10)';
         pCtx.fillRect((i * 151) % sz, (i * 271) % sz, 2 + (i % 4), 2 + (i % 3));
       }
-      pCtx.strokeStyle = 'rgba(162, 128, 68, 0.16)';
-      pCtx.lineWidth = 2;
+      pCtx.strokeStyle = 'rgba(162,128,68,0.16)'; pCtx.lineWidth = 2;
       pCtx.beginPath(); pCtx.arc(256, 256, 180, 0, Math.PI * 2); pCtx.stroke();
       const plazaMap = this.trackTex(new THREE.CanvasTexture(pC));
       plazaMap.wrapS = plazaMap.wrapT = THREE.RepeatWrapping; plazaMap.repeat.set(6, 6); plazaMap.encoding = THREE.sRGBEncoding;
 
-      // D. Meandering Brain Coral & Sand Bump
-      const brC = document.createElement('canvas');
-      brC.width = brC.height = 256;
-      const brCtx = brC.getContext('2d');
-      brCtx.fillStyle = '#707070';
-      brCtx.fillRect(0, 0, 256, 256);
+      // Meandering Coral Bump
+      const brC = document.createElement('canvas'); brC.width = brC.height = 256;
+      const brCtx = brC.getContext('2d'); brCtx.fillStyle = '#707070'; brCtx.fillRect(0, 0, 256, 256);
       brCtx.strokeStyle = '#c8c8c8'; brCtx.lineWidth = 4; brCtx.lineCap = 'round';
       for (let r = 0; r < 14; r++) {
         brCtx.beginPath();
@@ -318,11 +309,9 @@
       const coralBump = this.trackTex(new THREE.CanvasTexture(brC));
       coralBump.wrapS = coralBump.wrapT = THREE.RepeatWrapping;
 
-      // E. Dark Aged Mahogany Timber Grain
-      const wC = document.createElement('canvas');
-      wC.width = wC.height = 256;
-      const wCtx = wC.getContext('2d');
-      wCtx.fillStyle = '#3b2416'; wCtx.fillRect(0, 0, 256, 256);
+      // Aged Mahogany Chest Timber
+      const wC = document.createElement('canvas'); wC.width = wC.height = 256;
+      const wCtx = wC.getContext('2d'); wCtx.fillStyle = '#3b2416'; wCtx.fillRect(0, 0, 256, 256);
       for (let y = 0; y < 256; y += 2) {
         wCtx.fillStyle = y % 32 < 2 ? '#1a0e07' : (y % 6 === 0 ? 'rgba(20,10,4,0.42)' : 'rgba(92,58,34,0.24)');
         wCtx.fillRect(0, y, 256, 2);
@@ -330,11 +319,21 @@
       const woodMap = this.trackTex(new THREE.CanvasTexture(wC));
       woodMap.encoding = THREE.sRGBEncoding;
 
-      // F. Engraved Stone Symbol Dial Map (4 Quadrants: Moon, Solar Eye, Tidal Wave, Trident)
-      const dC = document.createElement('canvas');
-      dC.width = 512; dC.height = 128;
-      const dCtx = dC.getContext('2d');
-      dCtx.fillStyle = '#364758'; dCtx.fillRect(0, 0, 512, 128);
+      // Engraved Gate Lintel Crest Texture ("E · S · T · E · L · L · E")
+      const nC = document.createElement('canvas'); nC.width = 1024; nC.height = 192;
+      const nCtx = nC.getContext('2d');
+      nCtx.fillStyle = '#253545'; nCtx.fillRect(0, 0, 1024, 192);
+      nCtx.strokeStyle = '#b48a3e'; nCtx.lineWidth = 4; nCtx.strokeRect(14, 14, 996, 164);
+      nCtx.fillStyle = '#f3d07a';
+      nCtx.font = '600 74px Georgia, serif';
+      nCtx.textAlign = 'center'; nCtx.textBaseline = 'middle';
+      nCtx.fillText('E  ·  S  ·  T  ·  E  ·  L  ·  L  ·  E', 512, 98);
+      const namePlaqueMap = this.trackTex(new THREE.CanvasTexture(nC));
+      namePlaqueMap.encoding = THREE.sRGBEncoding;
+
+      // 4-Quadrant Symbol Dial Texture
+      const dC = document.createElement('canvas'); dC.width = 512; dC.height = 128;
+      const dCtx = dC.getContext('2d'); dCtx.fillStyle = '#364758'; dCtx.fillRect(0, 0, 512, 128);
       for (let q = 0; q < 4; q++) {
         const cx = q * 128 + 64;
         dCtx.strokeStyle = '#1e2833'; dCtx.lineWidth = 4; dCtx.strokeRect(q * 128 + 4, 8, 120, 112);
@@ -346,18 +345,12 @@
           dCtx.beginPath(); dCtx.arc(cx, 64, 16, 0, Math.PI * 2); dCtx.stroke();
           for (let a = 0; a < 8; a++) {
             const ang = (a / 8) * Math.PI * 2;
-            dCtx.beginPath();
-            dCtx.moveTo(cx + Math.cos(ang) * 20, 64 + Math.sin(ang) * 20);
-            dCtx.lineTo(cx + Math.cos(ang) * 30, 64 + Math.sin(ang) * 30);
-            dCtx.stroke();
+            dCtx.beginPath(); dCtx.moveTo(cx + Math.cos(ang) * 20, 64 + Math.sin(ang) * 20); dCtx.lineTo(cx + Math.cos(ang) * 30, 64 + Math.sin(ang) * 30); dCtx.stroke();
           }
         } else if (q === 2) {
           for (const oy of [-12, 4, 20]) {
             dCtx.beginPath();
-            for (let sx = -26; sx <= 26; sx += 4) {
-              const wy = 64 + oy + Math.sin(sx * 0.22) * 6;
-              if (sx === -26) dCtx.moveTo(cx + sx, wy); else dCtx.lineTo(cx + sx, wy);
-            }
+            for (let sx = -26; sx <= 26; sx += 4) { const wy = 64 + oy + Math.sin(sx * 0.22) * 6; if (sx === -26) dCtx.moveTo(cx + sx, wy); else dCtx.lineTo(cx + sx, wy); }
             dCtx.stroke();
           }
         } else {
@@ -368,16 +361,15 @@
       const dialMap = this.trackTex(new THREE.CanvasTexture(dC));
       dialMap.encoding = THREE.sRGBEncoding;
 
-      return { stoneMap, stoneBump, sculptMap, plazaMap, coralBump, woodMap, dialMap };
+      return { stoneMap, stoneBump, sculptMap, plazaMap, coralBump, woodMap, namePlaqueMap, dialMap };
     }
 
     // ------------------------------------------------------------------------
-    // 2. MASTER CONNECTED CITY BUILDER
+    // 2. MASTER CONNECTED SANCTUARY BUILDER
     // ------------------------------------------------------------------------
     buildCityWorld() {
       const tex = this.createProceduralTextures();
 
-      // Low envMapIntensity (0.28) keeps deep ocean stone grounded rather than washed out!
       const mats = {
         stone: this.trackMat(new THREE.MeshStandardMaterial({
           map: tex.stoneMap, bumpMap: tex.stoneBump, bumpScale: 0.22, roughness: 0.88, metalness: 0.06, envMapIntensity: 0.28
@@ -419,99 +411,106 @@
           color: 0x125444, emissive: 0x04261f, emissiveIntensity: 0.12, roughness: 0.68, side: THREE.DoubleSide, envMapIntensity: 0.20
         })),
         coralBump: tex.coralBump,
+        namePlaqueMap: tex.namePlaqueMap,
         dialMap: tex.dialMap
       };
       this.mats = mats;
 
-      // Single restrained directional overhead ocean key (reuses milkyway.js scene lights -> NO double overexposure!)
       const rimKey = new THREE.DirectionalLight(0x7fd4ed, 0.34);
       rimKey.position.set(24, 68, -22);
       this.cityGroup.add(rimKey);
 
-      this.buildTerrainPathsAndRuins(mats);
+      this.buildTerrainPathsAndStoryPlaques(mats);
       this.buildRailwayStationArchitecture(mats);
-      this.buildAncientGate(mats);            // Location 1
-      this.buildGuardianStatue(mats);         // Location 2
-      this.buildLostLibrary(mats);            // Location 3
-      this.buildCoralGarden(mats);            // Location 4
-      this.buildForgottenTreasure(mats);      // Location 5
-      this.buildBellTower(mats);              // Location 6
-      this.buildSymbolPuzzle(mats);           // Final Activity
-      this.buildExplorerCharacter(mats);
+      this.buildAncientGate(mats);          // Location 1: The Gate of Her Name
+      this.buildGuardianStatue(mats);       // Location 2: The Guardian of Her Qualities
+      this.buildLostLibrary(mats);          // Location 3: The Library of Little Things
+      this.buildCoralGarden(mats);          // Location 4: The Garden That Responds To Her
+      this.buildForgottenTreasure(mats);    // Location 5: The Treasure of Her Little Universe
+      this.buildBellTower(mats);            // Location 6: The Bell of a Thousand Stars
+      this.buildSymbolPuzzle(mats);         // Final Activity: The World Made of Estelle
+      this.buildFemaleExplorerCharacter(mats);
       this.buildAmbientOceanLife(mats);
     }
 
     // ------------------------------------------------------------------------
-    // 3. CONNECTED PATHWAYS, BRIDGES, VOLUMETRIC LIGHT RAYS & DISTANT RUINS
+    // 3. CONNECTED PATHWAYS, BRIDGES, PATH INSCRIPTIONS & DISTANT RUINS
     // ------------------------------------------------------------------------
-    buildTerrainPathsAndRuins(mats) {
-      // Main Sunken City Limestone Forum (x: 21..115, z: -42..+42, y = -1.20)
+    buildTerrainPathsAndStoryPlaques(mats) {
       const plaza = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(95.0, 1.4, 84.0)), mats.plaza);
       plaza.position.set(68.0, -1.90, 0);
       this.cityGroup.add(plaza);
 
-      // Connected Seabed Silt Shelf outside Plaza (kept strictly east of tunnel x >= 20)
       const shelf = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(146, 168, 20, 20)), mats.sand);
-      shelf.rotation.x = -Math.PI * 0.5;
-      shelf.position.set(93, -2.05, 0);
+      shelf.rotation.x = -Math.PI * 0.5; shelf.position.set(93, -2.05, 0);
       const posAttr = shelf.geometry.attributes.position;
       for (let i = 0; i < posAttr.count; i++) {
-        const lx = posAttr.getX(i), lz = posAttr.getY(i);
-        const wx = lx + 93;
-        const inside = wx >= 21 && wx <= 115 && Math.abs(lz) <= 42;
-        if (!inside) posAttr.setZ(i, Math.sin(wx * 0.10) * 1.15 + Math.cos(lz * 0.10) * 0.95);
+        const lx = posAttr.getX(i), lz = posAttr.getY(i), wx = lx + 93;
+        if (!(wx >= 21 && wx <= 115 && Math.abs(lz) <= 42)) {
+          posAttr.setZ(i, Math.sin(wx * 0.10) * 1.15 + Math.cos(lz * 0.10) * 0.95);
+        }
       }
       shelf.geometry.computeVertexNormals();
       this.cityGroup.add(shelf);
 
-      // Raised Stone Causeway Curb Edging connecting Gate -> Forum -> Guardian / Library / Coral / Bell Tower
-      const walkwaySegments = [
-        [36.5, -6.3, 18.0, 4.4, -0.58],  // Diagonal causeway from Gate (28,-12.6) -> Forum (46, 0)
-        [64.0, -14.0, 4.6, 18.0, 0.0],   // North promenade toward Guardian & Library
-        [64.0,  14.0, 4.6, 18.0, 0.0],   // South promenade toward Coral & Treasure
-        [83.5,   0.0, 29.0, 5.2, 0.0]    // East Grand Avenue toward Bell Tower
+      // Connected Bronze-Curbed Stone Causeways
+      const walkways = [
+        [36.5, -6.3, 18.0, 4.4, -0.58],
+        [64.0, -14.0, 4.6, 18.0, 0.0],
+        [64.0,  14.0, 4.6, 18.0, 0.0],
+        [83.5,   0.0, 29.0, 5.2, 0.0]
       ];
-      for (const [wx, wz, wl, ww, rotY] of walkwaySegments) {
+      for (const [wx, wz, wl, ww, rotY] of walkways) {
         const curb = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(wl, 0.14, ww)), mats.stone);
-        curb.position.set(wx, -1.16, wz);
-        curb.rotation.y = rotY;
+        curb.position.set(wx, -1.16, wz); curb.rotation.y = rotY;
         this.cityGroup.add(curb);
       }
 
-      // Stepped Stone Bridge spanning sunken channel into Coral Garden (x=47, z=+14)
+      // Stepped Stone Bridge to Coral Garden
       const bridgeDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(5.2, 0.36, 9.0)), mats.stone);
       bridgeDeck.position.set(47.0, -0.96, 13.5);
-      const brRailL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark);
-      brRailL.position.set(44.6, -0.45, 13.5);
-      const brRailR = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark);
-      brRailR.position.set(49.4, -0.45, 13.5);
-      this.cityGroup.add(bridgeDeck, brRailL, brRailR);
+      const brL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark); brL.position.set(44.6, -0.45, 13.5);
+      const brR = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark); brR.position.set(49.4, -0.45, 13.5);
+      this.cityGroup.add(bridgeDeck, brL, brR);
 
-      // City Boundaries Colliders
-      this.addBoxCollider(-4.0, 2.2, -32.0, 6.0);    // Train / rail curb
-      this.addBoxCollider(1.5, 22.0, -31.5, -28.0);  // Platform North
-      this.addBoxCollider(1.5, 22.0, 2.2, 6.0);      // Platform South
-      this.addBoxCollider(20.0, 115.0, -42.5, -40.2); // North rim
-      this.addBoxCollider(20.0, 115.0, 40.2, 42.5);   // South rim
-      this.addBoxCollider(112.5, 116.5, -42.0, 42.0); // East rim behind Bell Tower
-      this.addBoxCollider(20.0, 22.6, -42.0, -21.0);  // West-North cliff
-      this.addBoxCollider(20.0, 22.6, -3.5, 42.0);    // West-South cliff
+      // Quiet Pathway Stone Inscription Pillars (optional gentle discoveries along walkways)
+      const plaqueSpecs = [
+        { x: 40.5, z: -2.5, title: 'Causeway Inscription', msg: 'Some people make even the quietest moments feel special.' },
+        { x: 64.0, z: -13.5, title: 'Northern Promontory', msg: 'Not every star needs the sky to shine.' },
+        { x: 77.5, z: 3.6, title: 'Avenue Marker', msg: 'Some moments become beautiful simply because of who is part of them.' }
+      ];
+      const plG = this.trackGeom(new THREE.CylinderGeometry(0.28, 0.36, 1.35, 8));
+      const capG = this.trackGeom(new THREE.BoxGeometry(0.65, 0.12, 0.55));
+      for (const pl of plaqueSpecs) {
+        const st = new THREE.Mesh(plG, mats.sculptStone); st.position.set(pl.x, -0.52, pl.z);
+        const top = new THREE.Mesh(capG, mats.bronze); top.position.set(pl.x, 0.20, pl.z); top.rotation.x = 0.25;
+        this.cityGroup.add(st, top);
+        this.addCircleCollider(pl.x, pl.z, 0.65);
+        this.storyPlaques.push(pl);
+      }
 
-      // Weathered Colonnade Pillars (InstancedMesh)
+      // Boundaries
+      this.addBoxCollider(-4.0, 2.2, -32.0, 6.0);
+      this.addBoxCollider(1.5, 22.0, -31.5, -28.0);
+      this.addBoxCollider(1.5, 22.0, 2.2, 6.0);
+      this.addBoxCollider(20.0, 115.0, -42.5, -40.2);
+      this.addBoxCollider(20.0, 115.0, 40.2, 42.5);
+      this.addBoxCollider(112.5, 116.5, -42.0, 42.0);
+      this.addBoxCollider(20.0, 22.6, -42.0, -21.0);
+      this.addBoxCollider(20.0, 22.6, -3.5, 42.0);
+
+      // Colonnade Ruins (InstancedMesh)
       const colCoords = [
         [33, -34], [33, -23], [33, -2], [33, 10], [33, 22], [33, 34],
-        [44, -37], [62, -37], [73, -37],
-        [44, 37],  [64, 37],  [75, 37],
-        [97, -14], [97, 14]
+        [44, -37], [62, -37], [73, -37], [44, 37], [64, 37], [75, 37], [97, -14], [97, 14]
       ];
       const shaftG = this.trackGeom(new THREE.CylinderGeometry(0.82, 1.02, 9.6, 14));
       const plinthG = this.trackGeom(new THREE.BoxGeometry(2.5, 0.9, 2.5));
-      const capG = this.trackGeom(new THREE.CylinderGeometry(1.35, 0.88, 0.85, 14));
+      const cCapG = this.trackGeom(new THREE.CylinderGeometry(1.35, 0.88, 0.85, 14));
       const shaftInst = new THREE.InstancedMesh(shaftG, mats.stone, colCoords.length);
       const plInst = new THREE.InstancedMesh(plinthG, mats.stoneDark, colCoords.length);
-      const capInst = new THREE.InstancedMesh(capG, mats.stoneDark, colCoords.length);
+      const capInst = new THREE.InstancedMesh(cCapG, mats.stoneDark, colCoords.length);
       const d = new THREE.Object3D();
-
       for (let i = 0; i < colCoords.length; i++) {
         const [cx, cz] = colCoords[i];
         const broken = (i % 5 === 2) ? 0.58 : (i % 7 === 4 ? 0.76 : 1.0);
@@ -523,23 +522,16 @@
       shaftInst.instanceMatrix.needsUpdate = plInst.instanceMatrix.needsUpdate = capInst.instanceMatrix.needsUpdate = true;
       this.cityGroup.add(plInst, shaftInst, capInst);
 
-      // Distant Sunken Viaduct Ruins & Aqueduct Silhouettes receding into deep fog
-      const distPierG = this.trackGeom(new THREE.BoxGeometry(3.8, 28, 3.8));
-      const distArchG = this.trackGeom(new THREE.BoxGeometry(3.5, 3.4, 24));
+      // Distant Viaduct Silhouettes
+      const distPierG = this.trackGeom(new THREE.BoxGeometry(3.8, 28, 3.8)), distArchG = this.trackGeom(new THREE.BoxGeometry(3.5, 3.4, 24));
       for (let i = 0; i < 8; i++) {
-        const dx = 126 + (i % 3) * 18;
-        const dz = -76 + i * 22;
-        const pier = new THREE.Mesh(distPierG, mats.stoneDark);
-        pier.position.set(dx, 10, dz);
+        const dx = 126 + (i % 3) * 18, dz = -76 + i * 22;
+        const pier = new THREE.Mesh(distPierG, mats.stoneDark); pier.position.set(dx, 10, dz);
         this.cityGroup.add(pier);
-        if (i < 7 && i % 2 === 0) {
-          const arch = new THREE.Mesh(distArchG, mats.stoneDark);
-          arch.position.set(dx, 22.0, dz + 11);
-          this.cityGroup.add(arch);
-        }
+        if (i < 7 && i % 2 === 0) { const arch = new THREE.Mesh(distArchG, mats.stoneDark); arch.position.set(dx, 22.0, dz + 11); this.cityGroup.add(arch); }
       }
 
-      // Volumetric Underwater Light Shafts filtering gently down from ocean surface
+      // Soft Underwater Sun Rays
       const rayMat = this.trackMat(new THREE.ShaderMaterial({
         uniforms: { uTime: { value: 0 }, uColor: { value: new THREE.Color(0x6ec6e6) } },
         vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -557,14 +549,11 @@
       this.rayMat = rayMat;
       const rayG = this.trackGeom(new THREE.PlaneGeometry(14, 52));
       for (const [rx, rz, ryRot] of [[46, -8, 0.35], [64, 6, -0.45], [84, -10, 0.2], [48, 28, 0.65], [104, 2, -0.2]]) {
-        const ray = new THREE.Mesh(rayG, rayMat);
-        ray.position.set(rx, 21, rz);
-        ray.rotation.set(0.18, ryRot, 0.22);
-        this.cityGroup.add(ray);
-        this.sunRays.push(ray);
+        const ray = new THREE.Mesh(rayG, rayMat); ray.position.set(rx, 21, rz); ray.rotation.set(0.18, ryRot, 0.22);
+        this.cityGroup.add(ray); this.sunRays.push(ray);
       }
 
-      // Grand Avenue Brazier Pillars (ignite warmly on Bell Toll or City Awakening)
+      // Avenue Braziers
       const brBaseG = this.trackGeom(new THREE.CylinderGeometry(0.32, 0.48, 2.5, 10));
       const brBowlG = this.trackGeom(new THREE.CylinderGeometry(0.55, 0.25, 0.38, 12));
       const brOrbG = this.trackGeom(new THREE.SphereGeometry(0.28, 10, 8));
@@ -574,31 +563,23 @@
           const bowl = new THREE.Mesh(brBowlG, mats.bronze); bowl.position.set(bx, 1.42, bz);
           const flameMat = this.trackMat(mats.cyanDim.clone());
           const orb = new THREE.Mesh(brOrbG, flameMat); orb.position.set(bx, 1.72, bz);
-          this.cityGroup.add(st, bowl, orb);
-          this.avenueBraziers.push(flameMat);
+          this.cityGroup.add(st, bowl, orb); this.avenueBraziers.push(flameMat);
         }
       }
     }
 
     // ------------------------------------------------------------------------
-    // 4. STATION PLATFORM, VAULTED GLASS CANOPY & GRAND STAIRWAY
+    // 4. STATION PLATFORM & VAULTED CANOPY
     // ------------------------------------------------------------------------
     buildRailwayStationArchitecture(mats) {
-      const plat = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(14.5, 2.2, 32.0)), mats.stoneDark);
-      plat.position.set(9.25, -0.38, -13.0);
-      const deckTop = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(14.2, 0.14, 31.6)), mats.plaza);
-      deckTop.position.set(9.25, 0.68, -13.0);
-      const brassCurb = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.36, 0.16, 31.8)), mats.bronze);
-      brassCurb.position.set(2.15, 0.72, -13.0);
+      const plat = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(14.5, 2.2, 32.0)), mats.stoneDark); plat.position.set(9.25, -0.38, -13.0);
+      const deckTop = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(14.2, 0.14, 31.6)), mats.plaza); deckTop.position.set(9.25, 0.68, -13.0);
+      const brassCurb = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.36, 0.16, 31.8)), mats.bronze); brassCurb.position.set(2.15, 0.72, -13.0);
       this.cityGroup.add(plat, deckTop, brassCurb);
 
-      // Vaulted Tempered-Glass & Riveted Bronze Station Canopy overhead rooted in stone piers
       const archCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(2.4, 0.8, 0),
-        new THREE.Vector3(4.5, 6.2, 0),
-        new THREE.Vector3(9.5, 8.1, 0),
-        new THREE.Vector3(14.5, 6.2, 0),
-        new THREE.Vector3(16.0, 0.8, 0)
+        new THREE.Vector3(2.4, 0.8, 0), new THREE.Vector3(4.5, 6.2, 0),
+        new THREE.Vector3(9.5, 8.1, 0), new THREE.Vector3(14.5, 6.2, 0), new THREE.Vector3(16.0, 0.8, 0)
       ]);
       const archG = this.trackGeom(new THREE.TubeGeometry(archCurve, 22, 0.22, 8, false));
       const ribFootG = this.trackGeom(new THREE.BoxGeometry(0.85, 0.65, 0.85));
@@ -611,14 +592,10 @@
       const glassRoofG = this.trackGeom(new THREE.CylinderGeometry(6.8, 6.8, 12.0, 14, 1, true, -0.8, 1.6));
       glassRoofG.rotateX(Math.PI * 0.5);
       for (const gz of [-23.0, -3.0]) {
-        const gRoof = new THREE.Mesh(glassRoofG, mats.glass);
-        gRoof.position.set(9.2, 2.2, gz);
-        this.cityGroup.add(gRoof);
+        const gRoof = new THREE.Mesh(glassRoofG, mats.glass); gRoof.position.set(9.2, 2.2, gz); this.cityGroup.add(gRoof);
       }
 
-      // Carved Stone Waiting Benches & Warm Bronze Platform Lanterns
-      const benchSeatG = this.trackGeom(new THREE.BoxGeometry(1.1, 0.18, 3.2));
-      const benchLegG = this.trackGeom(new THREE.BoxGeometry(0.9, 0.45, 0.35));
+      const benchSeatG = this.trackGeom(new THREE.BoxGeometry(1.1, 0.18, 3.2)), benchLegG = this.trackGeom(new THREE.BoxGeometry(0.9, 0.45, 0.35));
       for (const bz of [-22.5, -3.5]) {
         const seat = new THREE.Mesh(benchSeatG, mats.stone); seat.position.set(11.8, 1.22, bz);
         const l1 = new THREE.Mesh(benchLegG, mats.stoneDark); l1.position.set(11.8, 0.94, bz - 1.2);
@@ -627,16 +604,13 @@
         this.addBoxCollider(11.0, 12.6, bz - 1.7, bz + 1.7);
       }
 
-      const postG = this.trackGeom(new THREE.CylinderGeometry(0.08, 0.14, 3.1, 10));
-      const cageG = this.trackGeom(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 6));
+      const postG = this.trackGeom(new THREE.CylinderGeometry(0.08, 0.14, 3.1, 10)), cageG = this.trackGeom(new THREE.CylinderGeometry(0.24, 0.18, 0.46, 6));
       for (const lz of [-25.5, -18.5, -7.2, 0.2]) {
         const p = new THREE.Mesh(postG, mats.bronze); p.position.set(5.2, 2.2, lz);
         const c = new THREE.Mesh(cageG, mats.amberGlow); c.position.set(5.2, 3.9, lz);
         this.cityGroup.add(p, c);
       }
-      const platLight = new THREE.PointLight(0xfbbf24, 1.3, 24, 1.5);
-      platLight.position.set(8.5, 5.2, -13.0);
-      this.cityGroup.add(platLight);
+      const platLight = new THREE.PointLight(0xfbbf24, 1.25, 24, 1.5); platLight.position.set(8.5, 5.2, -13.0); this.cityGroup.add(platLight);
 
       const paraG = this.trackGeom(new THREE.BoxGeometry(0.65, 1.2, 10.6));
       const paraN = new THREE.Mesh(paraG, mats.stone); paraN.position.set(16.1, 1.32, -23.0);
@@ -645,12 +619,9 @@
       this.addBoxCollider(15.5, 16.8, -29.0, -17.8, true, true);
       this.addBoxCollider(15.5, 16.8, -7.4, 3.2, true, true);
 
-      // Stepped Grand Stone Staircase down to Gate Forecourt
       const stepG = this.trackGeom(new THREE.BoxGeometry(0.96, 0.40, 9.6));
       for (let s = 0; s < 6; s++) {
-        const st = new THREE.Mesh(stepG, mats.stone);
-        st.position.set(16.8 + s * 0.88, 0.56 - s * 0.32, -12.6);
-        this.cityGroup.add(st);
+        const st = new THREE.Mesh(stepG, mats.stone); st.position.set(16.8 + s * 0.88, 0.56 - s * 0.32, -12.6); this.cityGroup.add(st);
       }
       const strG = this.trackGeom(new THREE.BoxGeometry(5.8, 1.6, 0.7));
       const strN = new THREE.Mesh(strG, mats.stoneDark); strN.position.set(19.0, 0.25, -17.7); strN.rotation.z = -0.34;
@@ -659,34 +630,40 @@
     }
 
     // ------------------------------------------------------------------------
-    // 5. LOCATION 1: THE ANCIENT GATE + TWO MECHANICAL CAPSTAN WHEELS (x = 27.5, z = -12.6)
+    // 5. LOCATION 1: THE GATE OF HER NAME (Name Relief + 3 Symbols + 2 Wheels)
     // ------------------------------------------------------------------------
     buildAncientGate(mats) {
       this.addBoxCollider(21.0, 28.5, -22.8, -21.2, true, true);
       this.addBoxCollider(21.0, 28.5, -3.8, -2.2, true, true);
 
-      const pylonG = this.trackGeom(new THREE.BoxGeometry(3.8, 12.4, 4.4));
-      const wallwingG = this.trackGeom(new THREE.BoxGeometry(3.4, 10.6, 5.2));
+      const pylonG = this.trackGeom(new THREE.BoxGeometry(3.8, 12.4, 4.4)), wingG = this.trackGeom(new THREE.BoxGeometry(3.4, 10.6, 5.2));
       for (const zSign of [-1, 1]) {
         const pz = -12.6 + zSign * 6.6;
         const pylon = new THREE.Mesh(pylonG, mats.stoneDark); pylon.position.set(27.5, 5.0, pz);
         const cap = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.4, 0.85, 5.0)), mats.stone); cap.position.set(27.5, 11.4, pz);
-        const wing = new THREE.Mesh(wallwingG, mats.stone); wing.position.set(27.5, 4.0, -12.6 + zSign * 10.2);
+        const wing = new THREE.Mesh(wingG, mats.stone); wing.position.set(27.5, 4.0, -12.6 + zSign * 10.2);
         this.cityGroup.add(pylon, cap, wing);
         this.addBoxCollider(25.3, 29.6, pz - 2.3, pz + 2.3, true, true);
       }
       this.addBoxCollider(26.4, 28.8, -40.5, -18.0, true, true);
       this.addBoxCollider(26.4, 28.8, -7.2, 40.5, true, true);
 
-      const lintel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.2, 2.8, 18.8)), mats.stoneDark);
-      lintel.position.set(27.5, 10.4, -12.6);
-      const cornice = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.6, 0.55, 19.6)), mats.bronze);
-      cornice.position.set(27.5, 8.95, -12.6);
-      this.cityGroup.add(lintel, cornice);
+      const lintel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.2, 2.8, 18.8)), mats.stoneDark); lintel.position.set(27.5, 10.4, -12.6);
+      const cornice = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.6, 0.55, 19.6)), mats.bronze); cornice.position.set(27.5, 8.95, -12.6);
 
-      // Heavy Mechanical Carved Stone Gate Leaves
-      const doorLeafG = this.trackGeom(new THREE.BoxGeometry(1.3, 9.2, 4.6));
-      const braceG = this.trackGeom(new THREE.BoxGeometry(1.48, 0.35, 4.5));
+      // Engraved "E · S · T · E · L · L · E" Relief Plaque on archway transom beam (above 5m doorway clearance, visible in approach)
+      const bannerPlate = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 1.75, 11.4)), mats.stoneDark);
+      bannerPlate.position.set(25.45, 5.25, -12.6);
+      const bannerMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: mats.namePlaqueMap, emissive: 0xd97706, emissiveMap: mats.namePlaqueMap, emissiveIntensity: 0.25, roughness: 0.42, metalness: 0.35
+      }));
+      const banner = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(11.0, 1.55)), bannerMat);
+      banner.rotation.y = -Math.PI * 0.5; banner.position.set(25.18, 5.25, -12.6);
+      this.gateState.nameBannerMat = bannerMat;
+      this.cityGroup.add(lintel, cornice, bannerPlate, banner);
+
+      // Heavy Mechanical Gate Leaves
+      const doorLeafG = this.trackGeom(new THREE.BoxGeometry(1.3, 9.2, 4.6)), braceG = this.trackGeom(new THREE.BoxGeometry(1.48, 0.35, 4.5));
       const dl = new THREE.Mesh(doorLeafG, mats.stone); dl.position.set(27.5, 3.4, -14.95);
       const brL1 = new THREE.Mesh(braceG, mats.bronze); brL1.position.y = 1.2; dl.add(brL1);
       const brL2 = new THREE.Mesh(braceG, mats.bronze); brL2.position.y = -1.6; dl.add(brL2);
@@ -699,31 +676,42 @@
       this.gateState.doorLeft = dl; this.gateState.doorRight = dr;
       this.gateState.collider = this.addBoxCollider(26.5, 28.6, -17.6, -7.6, true, true);
 
-      // Interlocking Bronze Counterweight Gears on Gate Lintel
       const gearG = this.trackGeom(new THREE.CylinderGeometry(1.15, 1.15, 0.32, 14));
       for (const gz of [-15.8, -9.4]) {
-        const gear = new THREE.Mesh(gearG, mats.bronze);
-        gear.rotation.z = Math.PI * 0.5; gear.position.set(25.6, 8.2, gz);
-        this.cityGroup.add(gear);
-        this.gateState.gears.push(gear);
+        const gear = new THREE.Mesh(gearG, mats.bronze); gear.rotation.z = Math.PI * 0.5; gear.position.set(25.6, 8.2, gz);
+        this.cityGroup.add(gear); this.gateState.gears.push(gear);
       }
 
-      // Twin Mechanical Capstan Wheels (North & South of Forecourt)
+      // Three Interactive Forecourt Name-Symbol Plinths (revealing warm affectionate messages)
+      const runeMessages = [
+        { wx: 23.8, wz: -15.6, title: 'First Rune · E · S', msg: 'Some names feel familiar before a single word is even spoken.' },
+        { wx: 23.8, wz: -12.6, title: 'Heart Rune · T · E · L', msg: 'You do not try to stand out — yet you gently brighten everything near you.' },
+        { wx: 23.8, wz: -9.6,  title: 'Crown Rune · L · E', msg: 'A quiet kindness can make an entire chapter unforgettable.' }
+      ];
+      const rPlinthG = this.trackGeom(new THREE.CylinderGeometry(0.32, 0.42, 1.05, 8));
+      const rCrystalG = this.trackGeom(new THREE.OctahedronGeometry(0.24, 0));
+      for (let i = 0; i < runeMessages.length; i++) {
+        const rm = runeMessages[i];
+        const rp = new THREE.Mesh(rPlinthG, mats.sculptStone); rp.position.set(rm.wx, -0.68, rm.wz);
+        const cm = this.trackMat(mats.cyanDim.clone());
+        const rc = new THREE.Mesh(rCrystalG, cm); rc.position.set(rm.wx, 0.05, rm.wz);
+        this.cityGroup.add(rp, rc);
+        this.addCircleCollider(rm.wx, rm.wz, 0.55);
+        this.gateState.sealNodes.push({ id: i, ...rm, mesh: rc, mat: cm });
+      }
+
+      // Twin Mechanical Stone & Bronze Capstan Wheels
       const wheelRimG = this.trackGeom(new THREE.TorusGeometry(0.68, 0.09, 10, 24));
       const wheelHubG = this.trackGeom(new THREE.CylinderGeometry(0.22, 0.22, 0.25, 12));
       const spokeG = this.trackGeom(new THREE.CylinderGeometry(0.045, 0.045, 1.32, 8));
       const pedG = this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.35, 10));
-
       for (let i = 0; i < 2; i++) {
-        const wx = 24.2, wz = i === 0 ? -17.6 : -7.6;
+        const wx = 24.2, wz = i === 0 ? -18.2 : -7.0;
         const ped = new THREE.Mesh(pedG, mats.stoneDark); ped.position.set(wx, -0.52, wz);
         const wGrp = new THREE.Group(); wGrp.position.set(wx, 0.32, wz); wGrp.rotation.y = Math.PI * 0.5;
-        const rim = new THREE.Mesh(wheelRimG, mats.bronze);
         const hub = new THREE.Mesh(wheelHubG, mats.stone); hub.rotation.x = Math.PI * 0.5;
-        wGrp.add(rim, hub);
-        for (let s = 0; s < 3; s++) {
-          const sp = new THREE.Mesh(spokeG, mats.bronze); sp.rotation.z = (s / 3) * Math.PI; wGrp.add(sp);
-        }
+        wGrp.add(new THREE.Mesh(wheelRimG, mats.bronze), hub);
+        for (let s = 0; s < 3; s++) { const sp = new THREE.Mesh(spokeG, mats.bronze); sp.rotation.z = (s / 3) * Math.PI; wGrp.add(sp); }
         this.cityGroup.add(ped, wGrp);
         this.addCircleCollider(wx, wz, 0.82);
         this.gateState.wheelMeshes.push(wGrp);
@@ -731,165 +719,116 @@
     }
 
     // ------------------------------------------------------------------------
-    // 6. LOCATION 2: THE GUARDIAN STATUE (Sculpted Colossus, Handprint & Memory)
+    // 6. LOCATION 2: THE GUARDIAN OF HER QUALITIES (6 Hidden Quality Symbols)
     // ------------------------------------------------------------------------
     buildGuardianStatue(mats) {
       const gx = 47, gz = -30;
-      const grp = new THREE.Group();
-      grp.position.set(gx, -1.20, gz);
+      const grp = new THREE.Group(); grp.position.set(gx, -1.20, gz);
 
-      // Multi-tiered Weathered Basalt Podium
-      const step1 = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(8.8, 0.85, 8.8)), mats.stoneDark);
-      step1.position.y = 0.42;
-      const step2 = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(6.8, 1.15, 6.8)), mats.stone);
-      step2.position.y = 1.40;
+      const step1 = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(8.8, 0.85, 8.8)), mats.stoneDark); step1.position.y = 0.42;
+      const step2 = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(6.8, 1.15, 6.8)), mats.stone); step2.position.y = 1.40;
       grp.add(step1, step2);
 
-      // Draped Lower Mantle & Fluted Columnar Robes (sculptStone with vertical stone striations)
-      const robePts = [
-        new THREE.Vector2(2.25, 0), new THREE.Vector2(2.05, 1.4),
-        new THREE.Vector2(1.78, 2.8), new THREE.Vector2(1.52, 3.9),
-        new THREE.Vector2(1.66, 4.4)
-      ];
-      const robe = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(robePts, 18)), mats.sculptStone);
-      robe.position.y = 1.95;
-      grp.add(robe);
+      const robePts = [new THREE.Vector2(2.25, 0), new THREE.Vector2(2.05, 1.4), new THREE.Vector2(1.78, 2.8), new THREE.Vector2(1.52, 3.9), new THREE.Vector2(1.66, 4.4)];
+      const robe = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(robePts, 18)), mats.sculptStone); robe.position.y = 1.95; grp.add(robe);
 
-      // Broad Sculpted Armored Chest Cuirass, Bronze Sash & Carved Chest Emblem
       const torso = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(1.62, 1.36, 2.55, 16)), mats.stoneDark);
       torso.scale.set(1.24, 1, 0.84); torso.position.y = 6.95;
-      const chestSigil = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.46, 0.08, 8, 20)), mats.bronze);
+      const sigilMat = this.trackMat(mats.bronze.clone());
+      const chestSigil = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.46, 0.08, 8, 20)), sigilMat);
       chestSigil.position.set(0, 7.2, 1.36);
       const sash = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.48, 0.16, 8, 22)), mats.bronze);
       sash.rotation.x = Math.PI * 0.42; sash.rotation.y = 0.32; sash.position.y = 6.75;
       grp.add(torso, chestSigil, sash);
+      this.guardianState.chestSigilMat = sigilMat;
 
-      // Draped Cloak Shoulder Pauldrons & Articulated Sculpted Arms
       for (const side of [-1, 1]) {
-        const paul = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.90, 14, 12)), mats.stoneDark);
-        paul.scale.set(1.12, 0.78, 1.0); paul.position.set(side * 2.02, 7.9, 0);
+        const paul = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.90, 14, 12)), mats.stoneDark); paul.scale.set(1.12, 0.78, 1.0); paul.position.set(side * 2.02, 7.9, 0);
         const arm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.46, 0.38, 2.6, 12)), mats.sculptStone);
-        arm.position.set(side * 2.15, 6.45, side > 0 ? 0.55 : 0.25);
-        arm.rotation.x = side > 0 ? -0.55 : -0.2;
-        arm.rotation.z = side * 0.16;
+        arm.position.set(side * 2.15, 6.45, side > 0 ? 0.55 : 0.25); arm.rotation.x = side > 0 ? -0.55 : -0.2; arm.rotation.z = side * 0.16;
         const bracer = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.44, 0.40, 0.52, 12)), mats.bronze);
-        bracer.position.set(side * 2.24, 5.42, side > 0 ? 1.15 : 0.45);
-        bracer.rotation.x = side > 0 ? -0.55 : -0.2;
+        bracer.position.set(side * 2.24, 5.42, side > 0 ? 1.15 : 0.45); bracer.rotation.x = side > 0 ? -0.55 : -0.2;
         grp.add(paul, arm, bracer);
       }
 
-      // Sculpted Classical Bearded Head, Brow, Cheekbones & Bronze Circlet Crown
-      const head = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.84, 16, 14)), mats.sculptStone);
-      head.scale.set(0.86, 1.15, 0.96); head.position.set(0, 9.18, 0.12);
-      const brow = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.95, 0.18, 0.32)), mats.stoneDark);
-      brow.position.set(0, 9.42, 0.76);
-      const beard = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.48, 0.95, 8)), mats.stoneDark);
-      beard.rotation.x = Math.PI; beard.position.set(0, 8.42, 0.58);
-      const crown = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.76, 0.11, 8, 20)), mats.bronze);
-      crown.rotation.x = Math.PI * 0.5; crown.position.set(0, 9.85, 0.12);
-      const nose = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.14, 0.36, 0.22)), mats.sculptStone);
-      nose.position.set(0, 9.18, 0.92);
+      const head = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.84, 16, 14)), mats.sculptStone); head.scale.set(0.86, 1.15, 0.96); head.position.set(0, 9.18, 0.12);
+      const brow = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.95, 0.18, 0.32)), mats.stoneDark); brow.position.set(0, 9.42, 0.76);
+      const beard = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.48, 0.95, 8)), mats.stoneDark); beard.rotation.x = Math.PI; beard.position.set(0, 8.42, 0.58);
+      const crownMat = this.trackMat(mats.bronze.clone());
+      const crown = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.76, 0.11, 8, 20)), crownMat); crown.rotation.x = Math.PI * 0.5; crown.position.set(0, 9.85, 0.12);
+      const nose = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.14, 0.36, 0.22)), mats.sculptStone); nose.position.set(0, 9.18, 0.92);
       grp.add(head, brow, beard, crown, nose);
+      this.guardianState.crownMat = crownMat;
 
-      // Subtle Recessed Guardian Eye Slits (amber glow on awakening)
       const eyeG = this.trackGeom(new THREE.BoxGeometry(0.22, 0.10, 0.10));
       for (const ex of [-0.26, 0.26]) {
-        const eMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: 0x0f172a, emissive: 0xf59e0b, emissiveIntensity: 0.0, roughness: 0.30
-        }));
-        const eye = new THREE.Mesh(eyeG, eMat);
-        eye.position.set(ex, 9.30, 0.86);
-        grp.add(eye);
-        this.guardianState.eyes.push(eMat);
+        const eMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: 0xf59e0b, emissiveIntensity: 0.0, roughness: 0.30 }));
+        const eye = new THREE.Mesh(eyeG, eMat); eye.position.set(ex, 9.30, 0.86); grp.add(eye); this.guardianState.eyes.push(eMat);
       }
-      const eyeLight = new THREE.PointLight(0xfbbf24, 0.0, 22, 1.5);
-      eyeLight.position.set(0, 9.2, 2.4);
-      grp.add(eyeLight);
+      const eyeLight = new THREE.PointLight(0xfbbf24, 0.0, 22, 1.5); eyeLight.position.set(0, 9.2, 2.4); grp.add(eyeLight);
       this.guardianState.eyeLight = eyeLight;
 
-      // Encrusted Natural Coral & Moss Shelves on Pedestal
-      const ledgeCoralG = this.trackGeom(new THREE.CylinderGeometry(0.68, 0.22, 0.14, 10));
-      const lcMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a7f74, roughness: 0.72 }));
-      const lc1 = new THREE.Mesh(ledgeCoralG, lcMat); lc1.position.set(-1.95, 8.65, -0.2);
-      const lc2 = new THREE.Mesh(ledgeCoralG, lcMat); lc2.position.set(2.8, 1.9, 1.2);
-      grp.add(lc1, lc2);
-
-      // Foreground Carved Handprint Seal Altar (x=47, z=-22.5)
-      const altar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.95, 1.25, 1.35, 10)), mats.stoneDark);
-      altar.position.set(0, 0.68, 7.5);
-      const tablet = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.1, 0.16, 1.1)), mats.stone);
-      tablet.rotation.x = 0.28; tablet.position.set(0, 1.38, 7.65);
-
-      const palmMat = this.trackMat(mats.cyanDim.clone());
-      const palm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.20, 0.22, 0.06, 12)), palmMat);
-      palm.position.set(0, 0.10, 0.08);
-      tablet.add(palm);
-      for (let f = 0; f < 5; f++) {
-        const ang = (f - 2) * 0.22;
-        const fMesh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.032, 0.22, 8)), palmMat);
-        fMesh.rotation.x = Math.PI * 0.5; fMesh.rotation.z = ang;
-        fMesh.position.set(Math.sin(ang) * 0.22, 0.10, -0.14 - (f === 0 ? -0.08 : 0.02));
-        tablet.add(fMesh);
+      // Six Hidden Quality Symbol Alcoves Surrounding Guardian Plaza
+      const qualities = [
+        { name: 'Kindness',   dx: -7.5, dz: 3.0,  msg: 'A little kindness can make an entire world feel gentler.' },
+        { name: 'Courage',    dx: -5.2, dz: 6.4,  msg: 'Calm and brave — meeting whatever lies ahead with quiet strength.' },
+        { name: 'Curiosity',  dx: -1.8, dz: 8.2,  msg: 'The rare way you notice subtle details brings small wonders to life.' },
+        { name: 'Creativity', dx:  1.8, dz: 8.2,  msg: 'Every thought you share adds warmth and colour where none existed.' },
+        { name: 'Laughter',   dx:  5.2, dz: 6.4,  msg: 'Unexpected laughs that turned ordinary days brighter and lighter.' },
+        { name: 'Uniqueness', dx:  7.5, dz: 3.0,  msg: 'Completely, unapologetically yourself — unlike anyone else.' }
+      ];
+      const pedG = this.trackGeom(new THREE.CylinderGeometry(0.45, 0.60, 1.25, 10));
+      const prismG = this.trackGeom(new THREE.OctahedronGeometry(0.32, 0));
+      for (let i = 0; i < qualities.length; i++) {
+        const q = qualities[i];
+        const ped = new THREE.Mesh(pedG, mats.sculptStone); ped.position.set(q.dx, 0.62, q.dz);
+        const pm = this.trackMat(mats.cyanDim.clone());
+        const prism = new THREE.Mesh(prismG, pm); prism.position.set(q.dx, 1.65, q.dz);
+        grp.add(ped, prism);
+        this.addCircleCollider(gx + q.dx, gz + q.dz, 0.72);
+        this.guardianState.qualityNodes.push({ id: i, ...q, wx: gx + q.dx, wz: gz + q.dz, mesh: prism, mat: pm });
       }
-      grp.add(altar, tablet);
 
-      // Sculptural Visual Memory Hologram (celestial rings + cosmic miniature spire)
-      const holo = new THREE.Group();
-      holo.position.set(0, 3.3, 7.5);
-      holo.visible = false;
+      // Holographic Quality Memory Projection Group overhead in front of Statue
+      const holo = new THREE.Group(); holo.position.set(0, 4.2, 5.5); holo.visible = false;
       const holoMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.72 }));
-      const hRing1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.35, 0.05, 8, 32)), holoMat);
-      const hRing2 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.95, 0.04, 8, 28)), holoMat);
-      hRing2.rotation.y = Math.PI * 0.5;
-      const hCore = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.45, 0)), holoMat);
-      holo.add(hRing1, hRing2, hCore);
-      grp.add(holo);
+      const hr1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.3, 0.05, 8, 32)), holoMat);
+      const hr2 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.9, 0.04, 8, 28)), holoMat); hr2.rotation.y = Math.PI * 0.5;
+      const hCore = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.42, 0)), holoMat);
+      holo.add(hr1, hr2, hCore); grp.add(holo);
       this.guardianState.holoGroup = holo;
-      this.guardianState.palmMat = palmMat;
 
       this.cityGroup.add(grp);
       this.addBoxCollider(gx - 4.4, gx + 4.4, gz - 4.4, gz + 4.4, true, true);
-      this.addCircleCollider(gx, gz + 7.5, 1.35);
     }
 
     // ------------------------------------------------------------------------
-    // 7. LOCATION 3: THE LOST LIBRARY (Stone Shelves, Codices & 3 Stone Tablets)
+    // 7. LOCATION 3: THE LIBRARY OF LITTLE THINGS (Authentic Personal Memories)
     // ------------------------------------------------------------------------
     buildLostLibrary(mats) {
       const lx = 86, lz = -30;
-      const libGrp = new THREE.Group();
-      libGrp.position.set(lx, -1.20, lz);
+      const libGrp = new THREE.Group(); libGrp.position.set(lx, -1.20, lz);
+      const dais = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(24.0, 0.48, 18.0)), mats.stoneDark); dais.position.y = 0.24; libGrp.add(dais);
 
-      const dais = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(24.0, 0.48, 18.0)), mats.stoneDark);
-      dais.position.y = 0.24; libGrp.add(dais);
-
-      const backWall = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(23.2, 8.6, 1.4)), mats.stone);
-      backWall.position.set(0, 4.5, -8.3);
-      const sideW = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.4, 7.4, 15.0)), mats.stone);
-      sideW.position.set(-11.2, 3.9, -1.2);
-      const sideE = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.4, 7.4, 15.0)), mats.stone);
-      sideE.position.set(11.2, 3.9, -1.2);
-      const roofBeam = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(24.4, 1.1, 4.2)), mats.stoneDark);
-      roofBeam.position.set(0, 8.4, -7.2);
+      const backWall = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(23.2, 8.6, 1.4)), mats.stone); backWall.position.set(0, 4.5, -8.3);
+      const sideW = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.4, 7.4, 15.0)), mats.stone); sideW.position.set(-11.2, 3.9, -1.2);
+      const sideE = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.4, 7.4, 15.0)), mats.stone); sideE.position.set(11.2, 3.9, -1.2);
+      const roofBeam = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(24.4, 1.1, 4.2)), mats.stoneDark); roofBeam.position.set(0, 8.4, -7.2);
       libGrp.add(backWall, sideW, sideE, roofBeam);
 
       this.addBoxCollider(lx - 12.2, lx + 12.2, lz - 9.4, lz - 7.3, true, true);
       this.addBoxCollider(lx - 12.2, lx - 10.2, lz - 8.5, lz + 6.6, true, true);
       this.addBoxCollider(lx + 10.2, lx + 12.2, lz - 8.5, lz + 6.6, true, true);
 
-      const shelfG = this.trackGeom(new THREE.BoxGeometry(4.2, 5.2, 1.1));
-      const plankG = this.trackGeom(new THREE.BoxGeometry(4.3, 0.22, 1.25));
+      const shelfG = this.trackGeom(new THREE.BoxGeometry(4.2, 5.2, 1.1)), plankG = this.trackGeom(new THREE.BoxGeometry(4.3, 0.22, 1.25));
       const bookG = this.trackGeom(new THREE.BoxGeometry(0.20, 0.62, 0.48));
       const bookMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, envMapIntensity: 0.22 }));
       const bookPalette = [new THREE.Color(0xb88658), new THREE.Color(0x8e4231), new THREE.Color(0xcba87a), new THREE.Color(0x41685a), new THREE.Color(0x70492f)];
       const bookTransforms = [];
-
       for (const sx of [-7.5, -2.5, 2.5, 7.5]) {
-        const caseBack = new THREE.Mesh(shelfG, mats.stoneDark); caseBack.position.set(sx, 2.85, -7.1);
-        libGrp.add(caseBack);
+        const cb = new THREE.Mesh(shelfG, mats.stoneDark); cb.position.set(sx, 2.85, -7.1); libGrp.add(cb);
         for (const py of [1.2, 2.5, 3.8, 5.1]) {
-          const plank = new THREE.Mesh(plankG, mats.stone); plank.position.set(sx, py, -6.95);
-          libGrp.add(plank);
+          const pl = new THREE.Mesh(plankG, mats.stone); pl.position.set(sx, py, -6.95); libGrp.add(pl);
           if (py < 5.0) {
             for (let b = -6; b <= 6; b++) {
               if ((Math.abs(b) + Math.floor(sx)) % 4 === 0) continue;
@@ -898,13 +837,11 @@
           }
         }
       }
-      const bookInst = new THREE.InstancedMesh(bookG, bookMat, bookTransforms.length);
-      const bo = new THREE.Object3D();
+      const bookInst = new THREE.InstancedMesh(bookG, bookMat, bookTransforms.length), bo = new THREE.Object3D();
       for (let i = 0; i < bookTransforms.length; i++) {
         const [bx, by, bz, tilt] = bookTransforms[i];
         bo.position.set(bx, by, bz); bo.rotation.set(0, 0, tilt); bo.updateMatrix();
-        bookInst.setMatrixAt(i, bo.matrix);
-        bookInst.setColorAt(i, bookPalette[i % bookPalette.length]);
+        bookInst.setMatrixAt(i, bo.matrix); bookInst.setColorAt(i, bookPalette[i % bookPalette.length]);
       }
       bookInst.instanceMatrix.needsUpdate = true;
       if (bookInst.instanceColor) bookInst.instanceColor.needsUpdate = true;
@@ -913,45 +850,46 @@
       const jarPts = [new THREE.Vector2(0.18, 0), new THREE.Vector2(0.38, 0.45), new THREE.Vector2(0.24, 0.9), new THREE.Vector2(0.28, 1.05)];
       const jarG = this.trackGeom(new THREE.LatheGeometry(jarPts, 12));
       for (const [jx, jz] of [[-9.6, -5.6], [9.6, -5.6], [-9.4, 3.8], [9.4, 3.8]]) {
-        const jar = new THREE.Mesh(jarG, mats.wood); jar.position.set(jx, 0.48, jz);
-        libGrp.add(jar);
+        const jar = new THREE.Mesh(jarG, mats.wood); jar.position.set(jx, 0.48, jz); libGrp.add(jar);
       }
-      const libLight = new THREE.PointLight(0xfbbf24, 1.2, 22, 1.5);
-      libLight.position.set(0, 5.4, -2.5);
-      libGrp.add(libLight);
+      const libLight = new THREE.PointLight(0xfbbf24, 1.2, 22, 1.5); libLight.position.set(0, 5.4, -2.5); libGrp.add(libLight);
 
+      // Five Authentic Personal Memory Books / Tablets (grounded in shared.js details — NO invented memories!)
       const tabletSpecs = [
-        { id: 0, dx: -6.5, dz: 1.5, title: "Tablet I · The Starfarers' Oath", sub: "Across starlight seas they forged a bridge to memory." },
-        { id: 1, dx: 0.0,  dz: -2.2, title: "Tablet II · The Sunken Sanctuary", sub: "Beneath deep waves, stone and tide became keeper of the city." },
-        { id: 2, dx: 6.5,  dz: 1.5, title: "Tablet III · Riddle of the Three Seals", sub: "Seek the Moon first, the Solar Eye second, the Tidal Wave third." }
+        { id: 0, dx: -7.5, dz: 1.6, title: 'Memory I · Commander',
+          sub: 'Hey, Commander — unlike anyone else, you were always just completely, unapologetically yourself.' },
+        { id: 1, dx: -3.8, dz: -2.2, title: 'Memory II · The Little Things',
+          sub: 'All the stories shared, random check-ins, and all your silly, wonderful jokes made ordinary days warmer.' },
+        { id: 2, dx:  0.0, dz: 2.2, title: 'Memory III · Unspoken Understanding',
+          sub: 'Honest conversations and mutual support without needing a million explanations.' },
+        { id: 3, dx:  3.8, dz: -2.2, title: 'Memory IV · Wishes Kept Close',
+          sub: 'Stay well, stay brave, and keep a thousand little reasons to smile wherever life takes you.' },
+        { id: 4, dx:  7.5, dz: 1.6, title: 'Memory V · The Three Seals',
+          sub: 'Combined Clue: Align the Crescent Moon first, the Solar Eye second, and the Tidal Wave third.' }
       ];
-      const lectG = this.trackGeom(new THREE.CylinderGeometry(0.46, 0.62, 1.25, 8));
-      const tabG = this.trackGeom(new THREE.BoxGeometry(0.95, 0.14, 0.72));
-
+      const lectG = this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.25, 8));
+      const tabG = this.trackGeom(new THREE.BoxGeometry(0.88, 0.14, 0.68));
       for (const tCfg of tabletSpecs) {
         const lect = new THREE.Mesh(lectG, mats.sculptStone); lect.position.set(tCfg.dx, 0.92, tCfg.dz);
-        const tabMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: 0x54697a, roughness: 0.74, emissive: 0x0284c7, emissiveIntensity: 0.16, envMapIntensity: 0.25
-        }));
+        const tabMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x54697a, roughness: 0.74, emissive: 0x0284c7, emissiveIntensity: 0.16, envMapIntensity: 0.25 }));
         const tab = new THREE.Mesh(tabG, tabMat); tab.rotation.x = 0.48; tab.position.set(tCfg.dx, 1.62, tCfg.dz);
         libGrp.add(lect, tab);
-        this.addCircleCollider(lx + tCfg.dx, lz + tCfg.dz, 0.95);
+        this.addCircleCollider(lx + tCfg.dx, lz + tCfg.dz, 0.88);
         this.libraryState.tabletMeshes.push({ ...tCfg, wx: lx + tCfg.dx, wz: lz + tCfg.dz, mesh: tab, mat: tabMat });
       }
       this.cityGroup.add(libGrp);
     }
 
     // ------------------------------------------------------------------------
-    // 8. LOCATION 4: THE CORAL GARDEN & HIDDEN PASSAGE (x = 47, z = +28)
+    // 8. LOCATION 4: THE GARDEN THAT RESPONDS TO HER (4 Corals + Passage)
     // ------------------------------------------------------------------------
     buildCoralGarden(mats) {
       const cgX = 47, cgZ = 28;
-      const cg = new THREE.Group();
-      cg.position.set(cgX, -1.20, cgZ);
+      const cg = new THREE.Group(); cg.position.set(cgX, -1.20, cgZ);
+      const mound = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(11.8, 14.0, 0.56, 20)), mats.sand); mound.position.y = 0.12; cg.add(mound);
 
-      // Multi-tiered Reef Basin Bed
-      const mound = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(11.8, 14.0, 0.56, 20)), mats.sand);
-      mound.position.y = 0.12; cg.add(mound);
+      const gLight = new THREE.PointLight(0x2dd4bf, 0.4, 24, 1.5); gLight.position.set(0, 5.5, 0); cg.add(gLight);
+      this.coralState.gardenLight = gLight;
 
       const brainG = this.trackGeom(new THREE.SphereGeometry(1.12, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58));
       const plateTierG = this.trackGeom(new THREE.CylinderGeometry(1.45, 0.35, 0.14, 12));
@@ -967,56 +905,45 @@
       const branchB = this.trackGeom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
         new THREE.Vector3(0.1, 0.7, 0), new THREE.Vector3(-0.35, 1.35, 0.28), new THREE.Vector3(-0.62, 1.85, 0.35)
       ]), 10, 0.09, 7, false));
-      const fanG = this.trackGeom(new THREE.CylinderGeometry(1.4, 0.3, 0.10, 12, 1, false, -0.9, 1.8));
-      fanG.rotateX(Math.PI * 0.42);
+      const fanG = this.trackGeom(new THREE.CylinderGeometry(1.4, 0.3, 0.10, 12, 1, false, -0.9, 1.8)); fanG.rotateX(Math.PI * 0.42);
 
-      // Rich Varied Ambient Reef Formations (Brain, Plate Coral Shelves, Organ-Pipe Tubes, Staghorns)
       const ambSpots = [[-9.5, -5.5], [-8.5, 6.2], [0.5, -9.2], [5.8, -8.5], [-4.5, 9.2], [8.0, 6.5]];
       for (let i = 0; i < ambSpots.length; i++) {
-        const [ax, az] = ambSpots[i];
-        const m = coralMatList[i % coralMatList.length];
-        if (i % 3 === 0) {
-          const br = new THREE.Mesh(brainG, m); br.position.set(ax, 0.35, az); br.scale.setScalar(0.85 + (i % 3) * 0.22); cg.add(br);
-        } else if (i % 3 === 1) {
+        const [ax, az] = ambSpots[i], m = coralMatList[i % coralMatList.length];
+        if (i % 3 === 0) { const br = new THREE.Mesh(brainG, m); br.position.set(ax, 0.35, az); br.scale.setScalar(0.85 + (i % 3) * 0.22); cg.add(br); }
+        else if (i % 3 === 1) {
           const pl = new THREE.Mesh(plateTierG, m); pl.position.set(ax, 0.65, az);
           const pl2 = new THREE.Mesh(plateTierG, m); pl2.scale.setScalar(0.68); pl2.position.set(ax + 0.4, 1.15, az + 0.2);
           cg.add(pl, pl2);
         } else {
-          for (let p = 0; p < 3; p++) {
-            const tb = new THREE.Mesh(pipeG, m);
-            tb.position.set(ax + (p - 1) * 0.32, 0.85 + p * 0.18, az);
-            cg.add(tb);
-          }
+          for (let p = 0; p < 3; p++) { const tb = new THREE.Mesh(pipeG, m); tb.position.set(ax + (p - 1) * 0.32, 0.85 + p * 0.18, az); cg.add(tb); }
         }
-        const st1 = new THREE.Mesh(branchA, coralMatList[(i + 1) % coralMatList.length]);
-        st1.position.set(ax + 1.1, 0.3, az - 0.6);
-        cg.add(st1);
+        const st1 = new THREE.Mesh(branchA, coralMatList[(i + 1) % coralMatList.length]); st1.position.set(ax + 1.1, 0.3, az - 0.6); cg.add(st1);
       }
 
-      // Three Interactive Living Coral Formations
+      // 4 Unique Special Interactive Corals with Affectionate Observations
       const coralSpots = [
-        { id: 0, dx: -5.8, dz: -2.6, name: 'Crimson Sea Fan',     hex: 0xe14964 },
-        { id: 1, dx:  0.0, dz:  5.8, name: 'Staghorn Crown',      hex: 0x26b5a5 },
-        { id: 2, dx:  5.8, dz: -2.4, name: 'Golden Tide Anemone', hex: 0xd9922b }
+        { id: 0, dx: -5.8, dz: -2.6, name: 'Crimson Sea Fan',       hex: 0xe14964, msg: 'Not every bloom needs sunlight above the surface to come alive.' },
+        { id: 1, dx:  0.0, dz:  6.0, name: 'Azure Staghorn Crown',  hex: 0x26b5a5, msg: 'Even quiet ocean currents seem gentler when they pass by here.' },
+        { id: 2, dx:  5.8, dz: -2.4, name: 'Golden Tide Anemone',   hex: 0xd9922b, msg: 'Beauty is rarely loud — sometimes it settles softly like light in water.' },
+        { id: 3, dx:  0.0, dz: -4.2, name: 'Starlight Plate Coral', hex: 0xa78bfa, msg: 'An ordinary place becomes extraordinary simply because of who walks through it.' }
       ];
       for (const cs of coralSpots) {
         const node = new THREE.Group(); node.position.set(cs.dx, 0.42, cs.dz);
         const cMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: cs.hex, bumpMap: mats.coralBump, bumpScale: 0.16, roughness: 0.55,
-          emissive: cs.hex, emissiveIntensity: 0.14, envMapIntensity: 0.24
+          color: cs.hex, bumpMap: mats.coralBump, bumpScale: 0.16, roughness: 0.55, emissive: cs.hex, emissiveIntensity: 0.14, envMapIntensity: 0.24
         }));
         const baseRock = new THREE.Mesh(this.trackGeom(new THREE.DodecahedronGeometry(1.15, 1)), mats.stoneDark);
         baseRock.scale.set(1.2, 0.55, 1.2); baseRock.position.y = 0.2;
-        const meshA = new THREE.Mesh(branchA, cMat);
-        const meshB = new THREE.Mesh(branchB, cMat);
+        const meshA = new THREE.Mesh(branchA, cMat), meshB = new THREE.Mesh(branchB, cMat);
         const fan = new THREE.Mesh(fanG, cMat); fan.position.set(0, 0.95, 0.2);
         node.add(baseRock, meshA, meshB, fan);
         cg.add(node);
-        this.addCircleCollider(cgX + cs.dx, cgZ + cs.dz, 1.35);
+        this.addCircleCollider(cgX + cs.dx, cgZ + cs.dz, 1.32);
         this.coralState.coralGroups.push({ ...cs, wx: cgX + cs.dx, wz: cgZ + cs.dz, group: node, mat: cMat });
       }
 
-      // Rocky Grotto Arch & Tapered Seagrass Curtain sealing Hidden Passage East
+      // Grotto Passage East
       const archL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.6, 8.2, 2.6)), mats.stoneDark); archL.position.set(16.0, 4.0, -5.0);
       const archR = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.6, 8.2, 2.6)), mats.stoneDark); archR.position.set(16.0, 4.0, 5.0);
       const archTop = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(3.2, 2.2, 13.4)), mats.stone); archTop.position.set(16.0, 8.2, 0);
@@ -1024,17 +951,13 @@
       this.addBoxCollider(cgX + 14.5, cgX + 17.5, cgZ - 12.0, cgZ - 3.6, true, true);
       this.addBoxCollider(cgX + 14.5, cgX + 17.5, cgZ + 3.6, cgZ + 12.0, true, true);
 
-      // Tapered curved seagrass blade geometry
       const bladeG = this.createTaperedKelpGeometry(0.95, 6.4);
       for (let k = -3; k <= 3; k++) {
-        const kb = new THREE.Mesh(bladeG, mats.kelp);
-        kb.position.set(16.0, 0.0, k * 1.05);
+        const kb = new THREE.Mesh(bladeG, mats.kelp); kb.position.set(16.0, 0.0, k * 1.05);
         kb.userData = { baseZ: k * 1.05, side: k <= 0 ? -1 : 1, phase: k * 0.7 };
-        cg.add(kb);
-        this.coralState.kelpCurtain.push(kb);
+        cg.add(kb); this.coralState.kelpCurtain.push(kb);
       }
       this.coralState.passageCollider = this.addBoxCollider(cgX + 14.8, cgX + 17.2, cgZ - 3.8, cgZ + 3.8, true);
-
       this.cityGroup.add(cg);
     }
 
@@ -1043,9 +966,8 @@
       g.translate(0, height * 0.5, 0);
       const pos = g.attributes.position;
       for (let i = 0; i < pos.count; i++) {
-        const y = pos.getY(i);
-        const t = Math.max(0, y / height);
-        pos.setX(i, pos.getX(i) * (1.0 - t * 0.88)); // Tapers organically to a leaf tip!
+        const y = pos.getY(i), t = Math.max(0, y / height);
+        pos.setX(i, pos.getX(i) * (1.0 - t * 0.88));
         pos.setZ(i, Math.sin(t * Math.PI * 2.0) * 0.22);
       }
       g.computeVertexNormals();
@@ -1053,161 +975,135 @@
     }
 
     // ------------------------------------------------------------------------
-    // 9. LOCATION 5: FORGOTTEN TREASURE (Coins, Urns, Hidden Key & Bound Chest)
+    // 9. LOCATION 5: THE TREASURE OF HER LITTLE UNIVERSE (Two Separate Boxes!)
     // ------------------------------------------------------------------------
     buildForgottenTreasure(mats) {
       const tx = 88, tz = 28;
-      const tr = new THREE.Group();
-      tr.position.set(tx, -1.20, tz);
+      const tr = new THREE.Group(); tr.position.set(tx, -1.20, tz);
 
-      // Arched Ruined Treasury Portico Pillars + Crumbling Walls
-      const wallBack = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.0, 6.2, 16.0)), mats.stoneDark); wallBack.position.set(10.5, 3.0, 0);
-      const wallN = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(10.0, 4.8, 1.6)), mats.stone); wallN.position.set(5.5, 2.3, -8.0);
-      const wallS = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(10.0, 4.8, 1.6)), mats.stone); wallS.position.set(5.5, 2.3, 8.0);
+      // Arched Ruin Vault Framing Both Treasure Boxes
+      const wallBack = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.0, 6.4, 18.0)), mats.stoneDark); wallBack.position.set(10.5, 3.1, 0);
+      const wallN = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(10.0, 4.8, 1.6)), mats.stone); wallN.position.set(5.5, 2.3, -9.0);
+      const wallS = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(10.0, 4.8, 1.6)), mats.stone); wallS.position.set(5.5, 2.3, 9.0);
       tr.add(wallBack, wallN, wallS);
-      this.addBoxCollider(tx + 9.2, tx + 11.8, tz - 9.0, tz + 9.0, true, true);
-      this.addBoxCollider(tx + 0.5, tx + 10.5, tz - 9.0, tz - 7.0, true, true);
-      this.addBoxCollider(tx + 0.5, tx + 10.5, tz + 7.0, tz + 9.0, true, true);
+      this.addBoxCollider(tx + 9.2, tx + 11.8, tz - 10.0, tz + 10.0, true, true);
+      this.addBoxCollider(tx + 0.5, tx + 10.5, tz - 10.0, tz - 8.0, true, true);
+      this.addBoxCollider(tx + 0.5, tx + 10.5, tz + 8.0, tz + 10.0, true, true);
 
-      // Amphorae, Chalice Goblets & Scattered Ancient Gold Coins (InstancedMesh)
+      // Weathered Urns & Ancient Gold Coins Surrounding the Vault
       const urnPts = [new THREE.Vector2(0.2, 0), new THREE.Vector2(0.45, 0.55), new THREE.Vector2(0.28, 1.05)];
       const urnG = this.trackGeom(new THREE.LatheGeometry(urnPts, 10));
-      const u1 = new THREE.Mesh(urnG, mats.stone); u1.position.set(-7.2, 0, 7.6);
-      const u2 = new THREE.Mesh(urnG, mats.stone); u2.position.set(-9.4, 0.35, 6.8); u2.rotation.z = 1.1;
-      const goblet = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.18, 0.12, 0.36, 10)), mats.gold);
-      goblet.position.set(1.2, 0.60, 1.8);
-      tr.add(u1, u2, goblet);
+      const u1 = new THREE.Mesh(urnG, mats.stone); u1.position.set(-4.5, 0, -6.8);
+      const u2 = new THREE.Mesh(urnG, mats.stone); u2.position.set(6.8, 0, -6.5);
+      tr.add(u1, u2);
 
       const coinG = this.trackGeom(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 10));
       const coinInst = new THREE.InstancedMesh(coinG, mats.gold, 28);
       const co = new THREE.Object3D();
       for (let i = 0; i < 28; i++) {
-        const ang = (i * 2.39) % (Math.PI * 2);
-        const rad = 1.4 + (i % 5) * 0.32;
-        co.position.set(3.5 + Math.cos(ang) * rad, 0.44 + (i % 3) * 0.025, Math.sin(ang) * rad);
-        co.rotation.set((i % 3) * 0.12, ang, (i % 2) * 0.08);
-        co.updateMatrix();
-        coinInst.setMatrixAt(i, co.matrix);
+        const ang = (i * 2.39) % (Math.PI * 2), rad = 1.6 + (i % 5) * 0.34;
+        co.position.set(3.2 + Math.cos(ang) * rad, 0.44 + (i % 3) * 0.02, -1.8 + Math.sin(ang) * rad);
+        co.rotation.set((i % 3) * 0.12, ang, (i % 2) * 0.08); co.updateMatrix(); coinInst.setMatrixAt(i, co.matrix);
       }
-      coinInst.instanceMatrix.needsUpdate = true;
-      tr.add(coinInst);
+      coinInst.instanceMatrix.needsUpdate = true; tr.add(coinInst);
 
-      // Hidden Brass Skeleton Key among Urns
-      const keyPed = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.6, 0.72, 0.7, 8)), mats.sculptStone);
-      keyPed.position.set(-8.5, 0.35, 7.5);
-      tr.add(keyPed);
-      this.addCircleCollider(tx - 8.5, tz + 7.5, 0.85);
+      // --- A. MAIN TREASURE BOX (x = 91.5, z = 26.2) -> Original Letter ---
+      const mainDais = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(2.6, 3.1, 0.42, 12)), mats.stone);
+      mainDais.position.set(3.5, 0.21, -1.8); tr.add(mainDais);
+      const mainBuilt = this.buildChestMesh(mats, 1.0);
+      mainBuilt.group.position.set(3.5, 0.42, -1.8);
+      mainBuilt.group.rotation.y = -Math.PI * 0.5;
+      tr.add(mainBuilt.group);
+      this.treasureState.mainChestLid = mainBuilt.lidPivot;
+      this.treasureState.mainPadlock = mainBuilt.padlock;
+      this.treasureState.mainLight = mainBuilt.light;
 
-      const keyGrp = new THREE.Group(); keyGrp.position.set(-8.5, 0.82, 7.5);
-      const keyBow = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.16, 0.04, 8, 16)), mats.gold);
-      const keyStem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.032, 0.45, 8)), mats.gold);
-      keyStem.rotation.z = Math.PI * 0.5; keyStem.position.x = 0.35;
-      const keyBit = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.14, 0.16, 0.04)), mats.gold);
-      keyBit.position.set(0.50, -0.07, 0);
-      keyGrp.add(keyBow, keyStem, keyBit);
-      tr.add(keyGrp);
-      this.treasureState.keyMesh = keyGrp;
+      // Golden parchment scroll rising gently from Main Chest once solved
+      const scrollGrp = new THREE.Group(); scrollGrp.position.set(0, 0.55, 0); scrollGrp.visible = false;
+      const scrBody = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.16, 0.16, 0.95, 14)), mats.gold);
+      scrBody.rotation.z = Math.PI * 0.5;
+      scrollGrp.add(scrBody);
+      mainBuilt.group.add(scrollGrp);
+      this.treasureState.mainScrollMesh = scrollGrp;
+      this.addCircleCollider(tx + 3.5, tz - 1.8, 1.45);
 
-      // Detailed Oak-and-Bronze Bound Treasure Chest
-      const dais = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(2.6, 3.1, 0.42, 10)), mats.stone);
-      dais.position.set(3.5, 0.21, 0);
-      tr.add(dais);
+      // --- B. SMALL TREASURE BOX (x = 90.0, z = 31.8) -> Original Photo Puzzle ---
+      const smallDais = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(1.75, 2.1, 0.52, 10)), mats.sculptStone);
+      smallDais.position.set(2.0, 0.26, 3.8); tr.add(smallDais);
+      const smallBuilt = this.buildChestMesh(mats, 0.62);
+      smallBuilt.group.position.set(2.0, 0.52, 3.8);
+      smallBuilt.group.rotation.y = -Math.PI * 0.58;
+      tr.add(smallBuilt.group);
+      this.treasureState.smallChestLid = smallBuilt.lidPivot;
+      this.treasureState.smallPadlock = smallBuilt.padlock;
+      this.treasureState.smallLight = smallBuilt.light;
 
-      const chestGrp = new THREE.Group(); chestGrp.position.set(3.5, 0.42, 0); chestGrp.rotation.y = -Math.PI * 0.5;
-      const boxBody = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.1, 0.92, 1.32)), mats.wood);
-      boxBody.position.y = 0.46; chestGrp.add(boxBody);
+      const photoFrameGrp = new THREE.Group(); photoFrameGrp.position.set(0, 0.4, 0); photoFrameGrp.visible = false;
+      const locket = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.58, 0.08)), mats.gold);
+      photoFrameGrp.add(locket);
+      smallBuilt.group.add(photoFrameGrp);
+      this.treasureState.smallCasketCore = photoFrameGrp;
+      this.addCircleCollider(tx + 2.0, tz + 3.8, 1.15);
+
+      this.cityGroup.add(tr);
+    }
+
+    buildChestMesh(mats, sc = 1.0) {
+      const group = new THREE.Group(); group.scale.setScalar(sc);
+      const body = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.1, 0.92, 1.32)), mats.wood); body.position.y = 0.46; group.add(body);
       for (const sx of [-0.95, 0, 0.95]) {
-        const strap = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.12, 0.96, 1.36)), mats.bronze);
-        strap.position.set(sx, 0.46, 0); chestGrp.add(strap);
+        const strap = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.12, 0.96, 1.36)), mats.bronze); strap.position.set(sx, 0.46, 0); group.add(strap);
       }
-      const lockPlate = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.32, 0.36, 0.08)), mats.gold);
-      lockPlate.position.set(0, 0.80, 0.68);
+      const lockPlate = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.32, 0.36, 0.08)), mats.gold); lockPlate.position.set(0, 0.80, 0.68);
       const padlock = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 12)), mats.iron);
       padlock.rotation.x = Math.PI * 0.5; padlock.position.set(0, 0.68, 0.74);
-      chestGrp.add(lockPlate, padlock);
-      this.treasureState.padlockMesh = padlock;
+      group.add(lockPlate, padlock);
 
       const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.92, -0.66);
-      const lidCylG = this.trackGeom(new THREE.CylinderGeometry(0.66, 0.66, 2.12, 14, 1, false, 0, Math.PI));
-      lidCylG.rotateZ(Math.PI * 0.5);
+      const lidCylG = this.trackGeom(new THREE.CylinderGeometry(0.66, 0.66, 2.12, 14, 1, false, 0, Math.PI)); lidCylG.rotateZ(Math.PI * 0.5);
       const lidMesh = new THREE.Mesh(lidCylG, mats.wood); lidMesh.position.set(0, 0, 0.66); lidPivot.add(lidMesh);
       for (const sx of [-0.95, 0, 0.95]) {
         const bArc = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.67, 0.055, 8, 16, Math.PI)), mats.bronze);
         bArc.rotation.y = Math.PI * 0.5; bArc.position.set(sx, 0, 0.66); lidPivot.add(bArc);
       }
-      chestGrp.add(lidPivot);
-      this.treasureState.lidPivot = lidPivot;
-
-      const artGrp = new THREE.Group(); artGrp.position.set(0, 0.55, 0); artGrp.visible = false;
-      const cPed = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.16, 0.24, 0.36, 10)), mats.gold);
-      const cRing1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.32, 0.035, 8, 22)), mats.gold); cRing1.position.y = 0.45;
-      const cRing2 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.22, 0.03, 8, 18)), mats.bronze); cRing2.rotation.y = Math.PI * 0.5; cRing2.position.y = 0.45;
-      const cGem = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.14, 0)), mats.amberGlow); cGem.position.y = 0.45;
-      artGrp.add(cPed, cRing1, cRing2, cGem);
-      chestGrp.add(artGrp);
-      this.treasureState.artefactGroup = artGrp;
-
-      const cLight = new THREE.PointLight(0xfbbf24, 0, 14, 1.6); cLight.position.set(0, 1.4, 0); chestGrp.add(cLight);
-      this.treasureState.chestLight = cLight;
-
-      tr.add(chestGrp);
-      this.cityGroup.add(tr);
-      this.addCircleCollider(tx + 3.5, tz, 1.45);
+      group.add(lidPivot);
+      const light = new THREE.PointLight(0xfbbf24, 0, 14, 1.6); light.position.set(0, 1.4, 0); group.add(light);
+      return { group, lidPivot, padlock, light };
     }
 
     // ------------------------------------------------------------------------
-    // 10. LOCATION 6: THE SUNKEN BELL TOWER (Walkable Stairs, Upper Gallery & Bronze Bell)
+    // 10. LOCATION 6: THE BELL OF A THOUSAND STARS + ESTELLE CONSTELLATION
     // ------------------------------------------------------------------------
     buildBellTower(mats) {
       const bx = 104, bz = 0;
-      const bt = new THREE.Group();
-      bt.position.set(bx, -1.20, bz);
+      const bt = new THREE.Group(); bt.position.set(bx, -1.20, bz);
+      const tBase = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(12.2, 0.72, 12.2)), mats.stoneDark); tBase.position.y = 0.36; bt.add(tBase);
 
-      const tBase = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(12.2, 0.72, 12.2)), mats.stoneDark);
-      tBase.position.y = 0.36; bt.add(tBase);
-
-      // Four Corner Stone Masonry Belfry Piers
       const pierG = this.trackGeom(new THREE.BoxGeometry(2.2, 14.0, 2.2));
       for (const px of [-4.4, 4.4]) {
         for (const pz of [-4.4, 4.4]) {
-          const pier = new THREE.Mesh(pierG, mats.stone); pier.position.set(px, 7.3, pz);
-          bt.add(pier);
+          const pier = new THREE.Mesh(pierG, mats.stone); pier.position.set(px, 7.3, pz); bt.add(pier);
           this.addBoxCollider(bx + px - 1.25, bx + px + 1.25, bz + pz - 1.25, bz + pz + 1.25, true, true);
         }
       }
 
-      // Upper Walkable Stone Belfry Balcony Platform (local y = +3.20m -> world y = +2.00m!)
-      // South-side & Center Balcony Deck leaving North Stairs open for smooth climbing
-      const balcMain = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(9.6, 0.55, 6.8)), mats.stone);
-      balcMain.position.set(0, 2.95, 1.2);
-      bt.add(balcMain);
-
-      // Stepped Carved Stone Staircase climbing along West-North Bay (x: 99..107, z: -4.2..-2.2)
+      const balcMain = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(9.6, 0.55, 6.8)), mats.stone); balcMain.position.set(0, 2.95, 1.2); bt.add(balcMain);
       const stepG = this.trackGeom(new THREE.BoxGeometry(1.05, 0.44, 2.4));
       for (let s = 0; s < 8; s++) {
-        const st = new THREE.Mesh(stepG, mats.stoneDark);
-        st.position.set(-4.2 + s * 0.92, 0.60 + s * 0.36, -3.4);
-        bt.add(st);
+        const st = new THREE.Mesh(stepG, mats.stoneDark); st.position.set(-4.2 + s * 0.92, 0.60 + s * 0.36, -3.4); bt.add(st);
       }
-      // Upper Balcony Landing Stone Parapets keeping player safe on elevated deck
-      this.addBoxCollider(bx + 3.6, bx + 5.0, bz - 4.4, bz + 4.4, true, false); // East drop rail
-      this.addBoxCollider(bx - 4.8, bx + 4.8, bz + 4.2, bz + 5.2, true, false); // South drop rail
+      this.addBoxCollider(bx + 3.6, bx + 5.0, bz - 4.4, bz + 4.4, true, false);
+      this.addBoxCollider(bx - 4.8, bx + 4.8, bz + 4.2, bz + 5.2, true, false);
 
-      // Upper Arched Cornice & Pyramidal Roof
-      const upperRing = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(11.6, 2.0, 11.6)), mats.stoneDark);
-      upperRing.position.y = 14.8;
-      const roof = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(8.0, 4.2, 4)), mats.stone);
-      roof.rotation.y = Math.PI * 0.25; roof.position.y = 17.8;
-      const finial = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.65, 0)), mats.bronze);
-      finial.position.y = 20.2;
+      const upperRing = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(11.6, 2.0, 11.6)), mats.stoneDark); upperRing.position.y = 14.8;
+      const roof = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(8.0, 4.2, 4)), mats.stone); roof.rotation.y = Math.PI * 0.25; roof.position.y = 17.8;
+      const finial = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.65, 0)), mats.bronze); finial.position.y = 20.2;
       bt.add(upperRing, roof, finial);
 
-      // Massive Crossbeam, Pulley Rope & Embossed Bronze Bell suspended over Balcony (local y = 9.2m)
-      const beam = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.65, 0.75, 8.8)), mats.wood);
-      beam.position.y = 9.2; bt.add(beam);
+      const beam = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.65, 0.75, 8.8)), mats.wood); beam.position.y = 9.2; bt.add(beam);
 
-      const bellPivot = new THREE.Group();
-      bellPivot.position.set(0, 8.9, 0);
+      // Detailed Lathe Bronze Bell + Separately Articulated Internal Iron Clapper
+      const bellPivot = new THREE.Group(); bellPivot.position.set(0, 8.9, 0);
       const bellPts = [
         new THREE.Vector2(0.01, 0), new THREE.Vector2(0.60, 0.08),
         new THREE.Vector2(0.95, -0.60), new THREE.Vector2(1.15, -1.75),
@@ -1215,48 +1111,80 @@
         new THREE.Vector2(1.04, -1.80), new THREE.Vector2(0.44, -0.36)
       ];
       const bellMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(bellPts, 24)), mats.bronze);
-      const clapper = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.30, 12, 10)), mats.iron);
-      clapper.position.y = -2.42;
-      const pullRope = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.045, 0.045, 4.4, 6)), mats.iron);
-      pullRope.position.set(-2.0, 6.2, 1.2);
-      bellPivot.add(bellMesh, clapper);
+      const bellBand = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.18, 0.06, 8, 24)), mats.gold);
+      bellBand.rotation.x = Math.PI * 0.5; bellBand.position.y = -1.75;
+
+      const clapperPivot = new THREE.Group(); clapperPivot.position.y = -0.35;
+      const clapStem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.04, 0.04, 1.95, 8)), mats.iron); clapStem.position.y = -1.0;
+      const clapperBall = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.30, 12, 10)), mats.iron); clapperBall.position.y = -2.05;
+      clapperPivot.add(clapStem, clapperBall);
+      bellPivot.add(bellMesh, bellBand, clapperPivot);
+
+      const pullRope = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.045, 0.045, 4.4, 6)), mats.iron); pullRope.position.set(-2.0, 6.2, 1.2);
       bt.add(bellPivot, pullRope);
       this.bellState.bellPivot = bellPivot;
+      this.bellState.clapperPivot = clapperPivot;
 
-      // Balcony-Level Bell Pull Capstan Lever Mechanism (bx - 2.0, bz = 1.2, y = +3.2m local)
-      const ped = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.2, 10)), mats.stoneDark);
-      ped.position.set(-2.0, 3.80, 1.2);
-      const lever = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.50, 0.08, 8, 20)), mats.bronze);
-      lever.position.set(-2.0, 4.55, 1.2); lever.rotation.y = Math.PI * 0.5;
+      const ped = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.2, 10)), mats.stoneDark); ped.position.set(-2.0, 3.80, 1.2);
+      const lever = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.50, 0.08, 8, 20)), mats.bronze); lever.position.set(-2.0, 4.55, 1.2); lever.rotation.y = Math.PI * 0.5;
       bt.add(ped, lever);
       this.bellState.capstanMesh = lever;
       this.addCircleCollider(bx - 2.0, bz + 1.2, 0.85);
 
-      const pulseMat = this.trackMat(new THREE.MeshBasicMaterial({
-        color: 0xbae6fd, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
-      }));
-      const pulseRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(1.5, 2.2, 36)), pulseMat);
-      pulseRing.rotation.x = Math.PI * 0.5; pulseRing.position.y = 6.5;
-      bt.add(pulseRing);
-      this.bellState.pulseRing = pulseRing;
+      const pulseMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false }));
+      const pulseRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(1.5, 2.2, 36)), pulseMat); pulseRing.rotation.x = Math.PI * 0.5; pulseRing.position.y = 6.5;
+      bt.add(pulseRing); this.bellState.pulseRing = pulseRing;
 
       for (const lz of [-3.6, 3.6]) {
         const lm = this.trackMat(mats.cyanDim.clone());
-        const lOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.32, 10, 8)), lm);
-        lOrb.position.set(-4.4, 5.2, lz);
-        bt.add(lOrb);
-        this.bellState.towerLanterns.push(lm);
+        const lOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.32, 10, 8)), lm); lOrb.position.set(-4.4, 5.2, lz);
+        bt.add(lOrb); this.bellState.towerLanterns.push(lm);
       }
+
+      // E-S-T-E-L-L-E Sky Constellation high above Bell Tower facing West (-X)
+      if (typeof window.buildEstelleConstellationGeometry === 'function') {
+        const cData = window.buildEstelleConstellationGeometry(2.6, 2.75);
+        const starGeo = this.trackGeom(new THREE.BufferGeometry());
+        starGeo.setAttribute('position', new THREE.Float32BufferAttribute(cData.starVertices, 3));
+
+        const sC = document.createElement('canvas'); sC.width = 64; sC.height = 64;
+        const sCtx = sC.getContext('2d');
+        const sg = sCtx.createRadialGradient(32, 32, 1, 32, 32, 30);
+        sg.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+        sg.addColorStop(0.28, 'rgba(254,243,199,0.92)');
+        sg.addColorStop(0.62, 'rgba(251,191,36,0.35)');
+        sg.addColorStop(1.0, 'rgba(251,191,36,0.0)');
+        sCtx.fillStyle = sg; sCtx.fillRect(0, 0, 64, 64);
+        const starTex = this.trackTex(new THREE.CanvasTexture(sC));
+
+        const starMat = this.trackMat(new THREE.PointsMaterial({
+          color: 0xffffff, map: starTex, size: 1.25, transparent: true, opacity: 0.0,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        const lineGeo = this.trackGeom(new THREE.BufferGeometry());
+        lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(cData.lineVertices, 3));
+        const lineMat = this.trackMat(new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.0 }));
+
+        const cGrp = new THREE.Group();
+        cGrp.position.set(-6, 22.8, 0);
+        cGrp.rotation.y = -Math.PI * 0.5;
+        cGrp.visible = false;
+        cGrp.add(new THREE.LineSegments(lineGeo, lineMat), new THREE.Points(starGeo, starMat));
+        bt.add(cGrp);
+        this.bellState.constellationGroup = cGrp;
+        this.bellState.constellationMat = starMat;
+        this.bellState.constellationLineMat = lineMat;
+      }
+
       this.cityGroup.add(bt);
     }
 
     // ------------------------------------------------------------------------
-    // 11. FINAL ACTIVITY: CENTRAL ANCIENT SYMBOL PUZZLE (x = 64, z = 0)
+    // 11. FINAL CENTRAL PUZZLE: THE WORLD MADE OF ESTELLE (x = 64, z = 0)
     // ------------------------------------------------------------------------
     buildSymbolPuzzle(mats) {
       const px = 64, pz = 0;
-      const puz = new THREE.Group();
-      puz.position.set(px, -1.20, pz);
+      const puz = new THREE.Group(); puz.position.set(px, -1.20, pz);
 
       const d1 = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(7.2, 8.0, 0.38, 24)), mats.stoneDark); d1.position.y = 0.19;
       const d2 = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(5.2, 5.8, 0.42, 24)), mats.stone); d2.position.y = 0.56;
@@ -1264,21 +1192,17 @@
       ringInlay.rotation.x = Math.PI * 0.5; ringInlay.position.y = 0.78;
       puz.add(d1, d2, ringInlay);
 
-      const dialMat = this.trackMat(new THREE.MeshStandardMaterial({
-        map: mats.dialMap, roughness: 0.65, metalness: 0.18, envMapIntensity: 0.28
-      }));
+      const dialMat = this.trackMat(new THREE.MeshStandardMaterial({ map: mats.dialMap, roughness: 0.65, metalness: 0.18, envMapIntensity: 0.28 }));
       const drumG = this.trackGeom(new THREE.CylinderGeometry(0.68, 0.68, 0.92, 24));
       const plinthG = this.trackGeom(new THREE.CylinderGeometry(0.54, 0.72, 1.35, 10));
       const capG = this.trackGeom(new THREE.ConeGeometry(0.45, 0.35, 8));
-
       for (let i = 0; i < 3; i++) {
         const dz = (i - 1) * 2.25;
         const ped = new THREE.Mesh(plinthG, mats.sculptStone); ped.position.set(0, 1.42, dz);
         const drum = new THREE.Mesh(drumG, dialMat); drum.position.set(0, 2.52, dz);
         drum.rotation.y = -Math.PI * 0.5 - (this.puzzleState.dialIndices[i] + 0.5) * (Math.PI * 0.5);
         const cap = new THREE.Mesh(capG, mats.bronze); cap.position.set(0, 3.16, dz);
-        const ptr = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.14, 0.28, 4)), mats.gold);
-        ptr.rotation.z = -Math.PI * 0.5; ptr.position.set(-0.82, 2.52, dz);
+        const ptr = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.14, 0.28, 4)), mats.gold); ptr.rotation.z = -Math.PI * 0.5; ptr.position.set(-0.82, 2.52, dz);
         puz.add(ped, drum, cap, ptr);
         this.addCircleCollider(px, pz + dz, 0.95);
         this.puzzleState.dialMeshes.push(drum);
@@ -1291,124 +1215,132 @@
       puz.add(spireGrp);
       this.puzzleState.spireGroup = spireGrp; this.puzzleState.spireOrb = spOb;
 
-      // Ground-Recessed Bronze Conduit Inlays (warm gold on awakening, zero blinding white!)
+      // Six Orbiting Quality Star-Prisms revealed during Final Completion Sequence
+      const orbitGrp = new THREE.Group(); orbitGrp.position.set(1.8, 3.4, 0); orbitGrp.visible = false;
+      const orbPrismG = this.trackGeom(new THREE.OctahedronGeometry(0.28, 0));
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        const m = new THREE.Mesh(orbPrismG, mats.gold);
+        m.position.set(Math.cos(ang) * 2.2, Math.sin(k * 1.1) * 0.35, Math.sin(ang) * 2.2);
+        orbitGrp.add(m);
+      }
+      puz.add(orbitGrp);
+      this.puzzleState.orbitSymbolsGroup = orbitGrp;
+
       const conduitPaths = [
-        { len: 29, x: 49.5, z: 0, rotY: 0 },
-        { len: 32, x: 64,   z: -16, rotY: Math.PI * 0.5 },
-        { len: 28, x: 64,   z: 14, rotY: Math.PI * 0.5 },
-        { len: 34, x: 83,   z: 0, rotY: 0 }
+        { len: 29, x: 49.5, z: 0, rotY: 0 }, { len: 32, x: 64, z: -16, rotY: Math.PI * 0.5 },
+        { len: 28, x: 64, z: 14, rotY: Math.PI * 0.5 }, { len: 34, x: 83, z: 0, rotY: 0 }
       ];
       for (const cp of conduitPaths) {
         const cm = this.trackMat(mats.cyanDim.clone());
         const strip = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(cp.len, 0.06, 0.28)), cm);
         strip.position.set(cp.x - px, 0.03, cp.z - pz); strip.rotation.y = cp.rotY;
-        puz.add(strip);
-        this.conduitMats.push(cm);
+        puz.add(strip); this.conduitMats.push(cm);
       }
       this.cityGroup.add(puz);
     }
 
     // ------------------------------------------------------------------------
-    // 12. REALISTIC ARTICULATED EXPLORER CHARACTER + CONTACT SHADOW
+    // 12. FEMALE EXPLORER CHARACTER (Natural Female Proportions + Pony Tail)
     // ------------------------------------------------------------------------
-    buildExplorerCharacter(mats) {
+    buildFemaleExplorerCharacter(mats) {
       const g = new THREE.Group(); g.visible = false;
 
-      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x172b42, roughness: 0.64, metalness: 0.12, envMapIntensity: 0.28 }));
-      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x161f2c, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.22 }));
-      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x52301b, roughness: 0.66, metalness: 0.10, envMapIntensity: 0.25 }));
-      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xdca582, roughness: 0.66, envMapIntensity: 0.22 }));
-      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1513, roughness: 0.80, envMapIntensity: 0.20 }));
+      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x19314a, roughness: 0.62, metalness: 0.12, envMapIntensity: 0.28 }));
+      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x141e2b, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.22 }));
+      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x522e1a, roughness: 0.65, metalness: 0.10, envMapIntensity: 0.24 }));
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xebb796, roughness: 0.64, envMapIntensity: 0.22 }));
+      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x261813, roughness: 0.76, envMapIntensity: 0.22 }));
 
-      // Grounded Contact Shadow Disc so boots NEVER look floating
+      // Ground Contact Shadow Disc
       const shadMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x040b14, transparent: true, opacity: 0.42, depthWrite: false }));
-      const shad = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.46, 16)), shadMat);
+      const shad = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.42, 16)), shadMat);
       shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.03;
       g.add(shad);
 
-      const pelvis = new THREE.Group(); pelvis.position.y = 0.88;
-      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.18, 0.19, 0.22, 12)), trouserMat);
-      hipMesh.scale.set(1.18, 1, 0.85);
-      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.195, 0.195, 0.07, 12)), leatherMat);
-      belt.scale.set(1.18, 1, 0.86); belt.position.y = 0.10;
-      const buckle = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.08, 0.06, 0.04)), mats.gold);
-      buckle.position.set(0, 0.10, 0.16);
+      const pelvis = new THREE.Group(); pelvis.position.y = 0.86;
+      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.165, 0.195, 0.22, 14)), trouserMat);
+      hipMesh.scale.set(1.16, 1, 0.88);
+      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.172, 0.172, 0.06, 14)), leatherMat);
+      belt.scale.set(1.14, 1, 0.86); belt.position.y = 0.10;
+      const buckle = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.07, 0.055, 0.04)), mats.gold); buckle.position.set(0, 0.10, 0.15);
       pelvis.add(hipMesh, belt, buckle);
 
-      const spine = new THREE.Group(); spine.position.y = 0.12;
+      // Tailored Female Coat Silhouette (tapered slender waist + flared lower coat hem)
+      const spine = new THREE.Group(); spine.position.y = 0.11;
       const torsoPts = [
-        new THREE.Vector2(0.185, -0.08), new THREE.Vector2(0.165, 0.14),
-        new THREE.Vector2(0.225, 0.42),  new THREE.Vector2(0.235, 0.52),
-        new THREE.Vector2(0.115, 0.58)
+        new THREE.Vector2(0.215, -0.14), // Flared lower coat hem over hips
+        new THREE.Vector2(0.145, 0.12),  // Tapered natural waist
+        new THREE.Vector2(0.195, 0.36),  // Contoured upper torso
+        new THREE.Vector2(0.185, 0.48),  // Narrow feminine shoulders
+        new THREE.Vector2(0.095, 0.55)   // Collar taper
       ];
-      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 14)), coatMat);
-      torsoMesh.scale.set(1.15, 1, 0.78);
+      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 16)), coatMat);
+      torsoMesh.scale.set(1.08, 1, 0.78);
 
-      // Sculpted Crossbody Strap + Cylindrical Brass Rebreather Pack (NO square box block!)
-      const collar = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.13, 0.032, 8, 16)), mats.bronze);
-      collar.rotation.x = Math.PI * 0.5; collar.position.y = 0.57;
-      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.24, 0.024, 6, 18)), leatherMat);
-      xStrap.rotation.set(0.35, 0, 0.72); xStrap.position.set(0, 0.32, 0);
-      const cylPack = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.085, 0.085, 0.36, 12)), mats.bronze);
-      cylPack.position.set(0, 0.34, -0.17);
-      const packValve = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.04, 0.04, 0.08, 8)), mats.iron);
-      packValve.position.set(0, 0.54, -0.17);
-      const lamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 8, 8)), mats.amberGlow);
-      lamp.position.set(0.16, 0.54, 0.13);
-      spine.add(torsoMesh, collar, xStrap, cylPack, packValve, lamp);
+      const collar = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.115, 0.028, 8, 16)), mats.bronze);
+      collar.rotation.x = Math.PI * 0.5; collar.position.y = 0.54;
+      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.215, 0.02, 6, 18)), leatherMat);
+      xStrap.rotation.set(0.35, 0, 0.72); xStrap.position.set(0, 0.30, 0);
+      const pack = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.072, 0.072, 0.30, 12)), mats.bronze);
+      pack.position.set(0, 0.32, -0.16);
+      const lamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.038, 8, 8)), mats.amberGlow);
+      lamp.position.set(0.14, 0.50, 0.12);
+      spine.add(torsoMesh, collar, xStrap, pack, lamp);
 
-      const headPivot = new THREE.Group(); headPivot.position.y = 0.60;
-      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.065, 0.075, 0.10, 10)), skinMat); neck.position.y = 0.04;
-      const cranium = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.142, 16, 14)), skinMat);
-      cranium.scale.set(0.88, 1.08, 0.96); cranium.position.y = 0.19;
-      const nose = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.028, 0.055, 0.045)), skinMat);
-      nose.position.set(0, 0.18, 0.14);
-      const hair = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.152, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.66)), hairMat);
-      hair.scale.set(0.92, 1.05, 1.04); hair.rotation.x = -0.26; hair.position.set(0, 0.21, -0.02);
-      headPivot.add(neck, cranium, nose, hair);
+      // Sculpted Head, Delicate Facial Features & Animated Low Tied Ponytail
+      const headPivot = new THREE.Group(); headPivot.position.y = 0.57;
+      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 10)), skinMat); neck.position.y = 0.04;
+      const cranium = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.132, 16, 14)), skinMat);
+      cranium.scale.set(0.86, 1.08, 0.94); cranium.position.y = 0.18;
+      const nose = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.022, 0.044, 0.036)), skinMat); nose.position.set(0, 0.17, 0.128);
+      const hairCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68)), hairMat);
+      hairCap.scale.set(0.92, 1.05, 1.04); hairCap.rotation.x = -0.26; hairCap.position.set(0, 0.20, -0.02);
+
+      // Flowing Sculpted Ponytail (rotates smoothly with walk/run motion)
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.16, -0.14);
+      const ponytail = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.068, 0.36, 10)), hairMat);
+      ponytail.rotation.x = -0.35; ponytail.position.set(0, -0.16, -0.06);
+      const hairBand = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.048, 0.015, 6, 12)), mats.gold);
+      tailPivot.add(ponytail, hairBand);
+      headPivot.add(neck, cranium, nose, hairCap, tailPivot);
       spine.add(headPivot);
 
       const makeArm = (side) => {
-        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.25, 0.49, 0);
-        const shCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.068, 10, 8)), coatMat);
-        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.058, 0.050, 0.28, 10)), coatMat); upper.position.y = -0.14;
-        const elbow = new THREE.Group(); elbow.position.y = -0.28;
-        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.040, 0.24, 10)), coatMat); forearm.position.y = -0.12;
-        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.046, 0.046, 0.05, 10)), leatherMat); cuff.position.y = -0.21;
-        const hand = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 8, 8)), skinMat);
-        hand.scale.set(0.85, 1.2, 0.7); hand.position.y = -0.26;
-        elbow.add(forearm, cuff, hand);
-        shoulder.add(shCap, upper, elbow);
-        spine.add(shoulder);
+        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.21, 0.46, 0);
+        shoulder.add(new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.058, 10, 8)), coatMat));
+        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.042, 0.26, 10)), coatMat); upper.position.y = -0.13;
+        const elbow = new THREE.Group(); elbow.position.y = -0.26;
+        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.034, 0.22, 10)), coatMat); forearm.position.y = -0.11;
+        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.040, 0.045, 10)), leatherMat); cuff.position.y = -0.20;
+        const hand = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.036, 8, 8)), skinMat); hand.scale.set(0.85, 1.2, 0.7); hand.position.y = -0.24;
+        elbow.add(forearm, cuff, hand); shoulder.add(upper, elbow); spine.add(shoulder);
         return { shoulder, elbow };
       };
       const leftArm = makeArm(-1), rightArm = makeArm(1);
       pelvis.add(spine);
 
       const makeLeg = (side) => {
-        const hip = new THREE.Group(); hip.position.set(side * 0.11, -0.04, 0);
-        const thigh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.082, 0.066, 0.40, 10)), trouserMat); thigh.position.y = -0.20;
-        const knee = new THREE.Group(); knee.position.y = -0.40;
-        const shin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.064, 0.052, 0.34, 10)), trouserMat); shin.position.y = -0.17;
-        const boot = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.11, 0.11, 0.22)), leatherMat); boot.position.set(0, -0.39, 0.04);
-        knee.add(shin, boot);
-        hip.add(thigh, knee);
-        pelvis.add(hip);
+        const hip = new THREE.Group(); hip.position.set(side * 0.095, -0.04, 0);
+        const thigh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.072, 0.056, 0.39, 10)), trouserMat); thigh.position.y = -0.19;
+        const knee = new THREE.Group(); knee.position.y = -0.39;
+        const shin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.054, 0.044, 0.34, 10)), trouserMat); shin.position.y = -0.17;
+        const boot = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.095, 0.10, 0.20)), leatherMat); boot.position.set(0, -0.38, 0.035);
+        knee.add(shin, boot); hip.add(thigh, knee); pelvis.add(hip);
         return { hip, knee };
       };
       const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-      const heroLight = new THREE.PointLight(0x93c5fd, 0.85, 14, 1.6);
-      heroLight.position.set(0, 1.65, 0.45);
+      const heroLight = new THREE.PointLight(0x93c5fd, 0.85, 14, 1.6); heroLight.position.set(0, 1.65, 0.45);
       g.add(pelvis, heroLight);
 
       this.playerGroup = g;
-      this.playerParts = { pelvis, spine, headPivot, leftArm, rightArm, leftLeg, rightLeg };
+      this.playerParts = { pelvis, spine, headPivot, tailPivot, leftArm, rightArm, leftLeg, rightLeg };
       this.cityGroup.add(g);
     }
 
     // ------------------------------------------------------------------------
-    // 13. MARINE LIFE (Multi-Fin Fish, Jellyfish, Tapered Kelp & Marine Dust)
+    // 13. STREAMLINED REEF FISH, JELLYFISH, KELP & MARINE DUST
     // ------------------------------------------------------------------------
     buildAmbientOceanLife(mats) {
       const bladeG = this.createTaperedKelpGeometry(0.75, 4.4);
@@ -1417,35 +1349,22 @@
           const kb = new THREE.Mesh(bladeG, mats.kelp);
           kb.position.set(kx + (b - 1) * 0.85, -1.25, kz + ((b % 2) - 0.5) * 0.7);
           kb.scale.y = 0.75 + (b % 3) * 0.28; kb.userData = { phase: kx * 0.4 + b };
-          this.cityGroup.add(kb);
-          this.cityKelp.push(kb);
+          this.cityGroup.add(kb); this.cityKelp.push(kb);
         }
       }
 
-      const fPts = [
-        new THREE.Vector2(0.01, -0.55), new THREE.Vector2(0.11, -0.35),
-        new THREE.Vector2(0.22, -0.05), new THREE.Vector2(0.18, 0.25),
-        new THREE.Vector2(0.04, 0.52),  new THREE.Vector2(0.01, 0.55)
-      ];
-      const fBodyG = this.trackGeom(new THREE.LatheGeometry(fPts, 10));
-      fBodyG.rotateX(Math.PI * 0.5); fBodyG.scale(0.48, 0.85, 1.0);
-      const tailShape = new THREE.Shape();
-      tailShape.moveTo(0, 0); tailShape.lineTo(0, 0.26); tailShape.lineTo(-0.34, 0.18);
-      tailShape.lineTo(-0.18, 0); tailShape.lineTo(-0.34, -0.18); tailShape.lineTo(0, -0.26); tailShape.closePath();
-      const fTailG = this.trackGeom(new THREE.ShapeGeometry(tailShape)); fTailG.rotateY(Math.PI * 0.5);
-
+      const fPts = [new THREE.Vector2(0.01, -0.55), new THREE.Vector2(0.11, -0.35), new THREE.Vector2(0.22, -0.05), new THREE.Vector2(0.18, 0.25), new THREE.Vector2(0.04, 0.52), new THREE.Vector2(0.01, 0.55)];
+      const fBodyG = this.trackGeom(new THREE.LatheGeometry(fPts, 10)); fBodyG.rotateX(Math.PI * 0.5); fBodyG.scale(0.48, 0.85, 1.0);
+      const ts = new THREE.Shape(); ts.moveTo(0, 0); ts.lineTo(0, 0.26); ts.lineTo(-0.34, 0.18); ts.lineTo(-0.18, 0); ts.lineTo(-0.34, -0.18); ts.lineTo(0, -0.26); ts.closePath();
+      const fTailG = this.trackGeom(new THREE.ShapeGeometry(ts)); fTailG.rotateY(Math.PI * 0.5);
       const fColors = [0xd99b26, 0x38bdf8, 0xe05d72, 0x26b5a5];
       const fMats = fColors.map((c) => this.trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.40, metalness: 0.14 })));
 
       const fishTotal = this.isLowPerf ? 14 : 24;
       for (let i = 0; i < fishTotal; i++) {
-        const fish = new THREE.Group();
-        const m = fMats[i % fMats.length];
-        const body = new THREE.Mesh(fBodyG, m);
-        const tailPivot = new THREE.Group(); tailPivot.position.z = -0.50;
-        tailPivot.add(new THREE.Mesh(fTailG, m));
-        fish.add(body, tailPivot);
-
+        const fish = new THREE.Group(), m = fMats[i % fMats.length];
+        const body = new THREE.Mesh(fBodyG, m), tailPivot = new THREE.Group(); tailPivot.position.z = -0.50;
+        tailPivot.add(new THREE.Mesh(fTailG, m)); fish.add(body, tailPivot);
         const inCoral = i < 10;
         fish.userData = {
           tailPivot, cx: inCoral ? 47 : 56 + (i % 5) * 10, cz: inCoral ? 28 : ((i % 4) - 1.5) * 18,
@@ -1453,20 +1372,15 @@
           rx: inCoral ? 6 + (i % 3) * 2.5 : 11 + (i % 4) * 4, rz: inCoral ? 5 + (i % 3) * 2.2 : 9 + (i % 3) * 4,
           ang: i * 0.72, spd: 0.35 + (i % 4) * 0.08, phase: i * 1.1
         };
-        this.cityGroup.add(fish);
-        this.cityFish.push(fish);
+        this.cityGroup.add(fish); this.cityFish.push(fish);
       }
 
-      const jfBellG = this.trackGeom(new THREE.SphereGeometry(0.95, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55));
-      const jfTentG = this.trackGeom(new THREE.CylinderGeometry(0.02, 0.008, 1.8, 5));
-      const jfMat = this.trackMat(new THREE.MeshStandardMaterial({
-        color: 0xb084f5, emissive: 0x6d28d9, emissiveIntensity: 0.22, transparent: true, opacity: 0.45, side: THREE.DoubleSide
-      }));
+      const jfBellG = this.trackGeom(new THREE.SphereGeometry(0.95, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)), jfTentG = this.trackGeom(new THREE.CylinderGeometry(0.02, 0.008, 1.8, 5));
+      const jfMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xb084f5, emissive: 0x6d28d9, emissiveIntensity: 0.22, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
       for (let j = 0; j < 4; j++) {
         const jf = new THREE.Group(); jf.add(new THREE.Mesh(jfBellG, jfMat));
         for (let t = 0; t < 4; t++) {
-          const ang = (t / 4) * Math.PI * 2;
-          const tent = new THREE.Mesh(jfTentG, jfMat);
+          const ang = (t / 4) * Math.PI * 2, tent = new THREE.Mesh(jfTentG, jfMat);
           tent.position.set(Math.cos(ang) * 0.4, -0.8, Math.sin(ang) * 0.4); jf.add(tent);
         }
         jf.position.set(38 + j * 18, 12.0 + (j % 2) * 3.0, (j % 2 === 0 ? -16 : 16));
@@ -1474,15 +1388,11 @@
         this.cityGroup.add(jf); this.cityJellies.push(jf);
       }
 
-      const pCount = this.isLowPerf ? 80 : 160;
-      const pArr = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        pArr[i * 3] = 14 + Math.random() * 96; pArr[i * 3 + 1] = Math.random() * 18; pArr[i * 3 + 2] = (Math.random() - 0.5) * 78;
-      }
+      const pCount = this.isLowPerf ? 80 : 150, pArr = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) { pArr[i * 3] = 14 + Math.random() * 96; pArr[i * 3 + 1] = Math.random() * 18; pArr[i * 3 + 2] = (Math.random() - 0.5) * 78; }
       const pGeo = this.trackGeom(new THREE.BufferGeometry()); pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
       const pMat = this.trackMat(new THREE.PointsMaterial({ color: 0xa5f3fc, size: 0.13, transparent: true, opacity: 0.30, depthWrite: false }));
-      this.marineDust = new THREE.Points(pGeo, pMat);
-      this.cityGroup.add(this.marineDust);
+      this.marineDust = new THREE.Points(pGeo, pMat); this.cityGroup.add(this.marineDust);
     }
 
     // ------------------------------------------------------------------------
@@ -1491,76 +1401,48 @@
     startOceanAmbience() {
       if (this.ambienceNodes || this.audioMuted) return;
       try {
-        const ctx = this.engine.getAudioContext();
-        if (!ctx) return;
-        // Generate soft filtered noise buffer looped cleanly without restarting on location moves
-        const bufSize = ctx.sampleRate * 2;
-        const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-        const data = buf.getChannelData(0);
+        const ctx = this.engine.getAudioContext(); if (!ctx) return;
+        const bufSize = ctx.sampleRate * 2, buf = ctx.createBuffer(1, bufSize, ctx.sampleRate), data = buf.getChannelData(0);
         let lastOut = 0;
-        for (let i = 0; i < bufSize; i++) {
-          const white = Math.random() * 2 - 1;
-          lastOut = (lastOut + 0.02 * white) / 1.02;
-          data[i] = lastOut * 2.5;
-        }
+        for (let i = 0; i < bufSize; i++) { const white = Math.random() * 2 - 1; lastOut = (lastOut + 0.02 * white) / 1.02; data[i] = lastOut * 2.5; }
         const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
         const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 280;
         const gain = ctx.createGain(); gain.gain.value = 0.035;
-        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
-        src.start();
+        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
         this.ambienceNodes = { src, gain };
       } catch {}
     }
 
     stopOceanAmbience() {
-      if (this.ambienceNodes) {
-        try { this.ambienceNodes.src.stop(); } catch {}
-        this.ambienceNodes = null;
-      }
+      if (this.ambienceNodes) { try { this.ambienceNodes.src.stop(); } catch {} this.ambienceNodes = null; }
     }
 
     toggleAudioMute() {
       this.audioMuted = !this.audioMuted;
       const btn = document.getElementById('btnToggleAudio');
-      if (btn) {
-        btn.classList.toggle('muted', this.audioMuted);
-        btn.textContent = this.audioMuted ? '🔇 Muted' : '🔊 Sound';
-      }
-      if (this.audioMuted) {
-        this.stopOceanAmbience();
-      } else if (this.active) {
-        this.startOceanAmbience();
-      }
+      if (btn) { btn.classList.toggle('muted', this.audioMuted); btn.textContent = this.audioMuted ? '🔇 Muted' : '🔊 Sound'; }
+      if (this.audioMuted) this.stopOceanAmbience();
+      else if (this.active) this.startOceanAmbience();
     }
 
     enter() {
-      this.active = true;
-      this.cityGroup.visible = true;
-      this.playerGroup.visible = true;
-      this.playerPos.set(3.4, 0.72, -12.6);
-      this.playerYaw = Math.PI * 0.5;
-      this.camYaw = 0.0;
-      this.camPitch = 0.22;
-
-      const hud = document.getElementById('stationExploreHud');
-      if (hud) hud.hidden = false;
-      this.startOceanAmbience();
-      this.updateExplorerHUD();
-      this.snapExplorerCamera();
+      this.active = true; this.cityGroup.visible = true; this.playerGroup.visible = true;
+      this.playerPos.set(3.4, 0.72, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22;
+      const hud = document.getElementById('stationExploreHud'); if (hud) hud.hidden = false;
+      this.startOceanAmbience(); this.updateExplorerHUD(); this.snapExplorerCamera();
     }
 
     exit() {
       this.active = false;
       if (this.playerGroup) this.playerGroup.visible = false;
       this.keys = {}; this.joyVec = { x: 0, y: 0 };
-      this.stopOceanAmbience();
-      this.closeOverlays();
-      const ids = ['stationExploreHud', 'explorePromptToast', 'btnStationInteract', 'exploreFeedbackPill', 'explorerJournalDrawer'];
+      this.stopOceanAmbience(); this.closeOverlays();
+      const ids = ['stationExploreHud', 'explorePromptToast', 'btnStationInteract', 'exploreFeedbackPill', 'constellationQuotePill', 'explorerJournalDrawer'];
       for (const id of ids) { const el = document.getElementById(id); if (el) el.hidden = true; }
     }
 
     closeOverlays() {
-      for (const id of ['libraryMuralCard', 'symbolPuzzlePanel', 'explorerJournalDrawer']) {
+      for (const id of ['libraryMuralCard', 'symbolPuzzlePanel', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay']) {
         const el = document.getElementById(id); if (el) el.hidden = true;
       }
       this.puzzleState.panelOpen = false;
@@ -1569,38 +1451,42 @@
     reset() {
       this.exit();
       for (const k of Object.keys(this.progress)) this.progress[k] = false;
-      this.gateState.wheels = [false, false]; this.gateState.wheelAngles = [0, 0];
-      this.gateState.openT = 0; this.gateState.opening = false;
+      this.gateState.sealsTouched = [false, false, false];
+      this.gateState.wheels = [false, false]; this.gateState.wheelAngles = [0, 0]; this.gateState.openT = 0; this.gateState.opening = false;
       if (this.gateState.collider) this.gateState.collider.active = true;
       if (this.gateState.doorLeft) this.gateState.doorLeft.position.z = -14.95;
       if (this.gateState.doorRight) this.gateState.doorRight.position.z = -10.25;
+      for (const s of this.gateState.sealNodes) s.mat.emissiveIntensity = 0.18;
 
-      this.guardianState.activated = false; this.guardianState.playingSeq = false; this.guardianState.seqTimer = 0;
+      this.guardianState.qualitiesFound = [false, false, false, false, false, false];
+      this.guardianState.awakened = false; this.guardianState.playingSeq = false;
+      for (const q of this.guardianState.qualityNodes) q.mat.emissiveIntensity = 0.18;
       for (const em of this.guardianState.eyes) em.emissiveIntensity = 0;
       if (this.guardianState.eyeLight) this.guardianState.eyeLight.intensity = 0;
       if (this.guardianState.holoGroup) this.guardianState.holoGroup.visible = false;
-      if (this.guardianState.palmMat) this.guardianState.palmMat.emissiveIntensity = 0.18;
 
-      this.libraryState.tabletsRead = [false, false, false]; this.libraryState.clueUnlocked = false;
+      this.libraryState.tabletsRead = [false, false, false, false, false]; this.libraryState.clueUnlocked = false;
       for (const tm of this.libraryState.tabletMeshes) tm.mat.emissiveIntensity = 0.16;
 
-      this.coralState.coralsActivated = [false, false, false]; this.coralState.passageOpened = false; this.coralState.passageOpenT = 0;
+      this.coralState.coralsActivated = [false, false, false, false]; this.coralState.passageOpened = false; this.coralState.passageOpenT = 0;
+      this.coralState.gardenBloomT = 0;
       if (this.coralState.passageCollider) this.coralState.passageCollider.active = true;
       for (const cg of this.coralState.coralGroups) cg.mat.emissiveIntensity = 0.14;
 
-      this.treasureState.hasKey = false; this.treasureState.unlocked = false; this.treasureState.chestOpenT = 0;
-      if (this.treasureState.keyMesh) this.treasureState.keyMesh.visible = true;
-      if (this.treasureState.padlockMesh) this.treasureState.padlockMesh.visible = true;
-      if (this.treasureState.lidPivot) this.treasureState.lidPivot.rotation.x = 0;
-      if (this.treasureState.artefactGroup) this.treasureState.artefactGroup.visible = false;
-      if (this.treasureState.chestLight) this.treasureState.chestLight.intensity = 0;
+      this.treasureState.mainOpenT = 0; this.treasureState.smallOpenT = 0;
+      if (this.treasureState.mainChestLid) this.treasureState.mainChestLid.rotation.x = 0;
+      if (this.treasureState.smallChestLid) this.treasureState.smallChestLid.rotation.x = 0;
+      if (this.treasureState.mainPadlock) this.treasureState.mainPadlock.visible = true;
+      if (this.treasureState.smallPadlock) this.treasureState.smallPadlock.visible = true;
+      if (this.treasureState.mainScrollMesh) this.treasureState.mainScrollMesh.visible = false;
+      if (this.treasureState.smallCasketCore) this.treasureState.smallCasketCore.visible = false;
 
-      this.bellState.rung = false; this.bellState.amplitude = 0;
+      this.bellState.rung = false; this.bellState.amplitude = 0; this.bellState.constellationAlpha = 0;
       if (this.bellState.bellPivot) this.bellState.bellPivot.rotation.z = 0;
-      for (const lm of this.bellState.towerLanterns) lm.emissiveIntensity = 0.18;
-      for (const bm of this.avenueBraziers) { bm.emissive.setHex(0x0c4a6e); bm.emissiveIntensity = 0.18; }
+      if (this.bellState.constellationGroup) this.bellState.constellationGroup.visible = false;
 
       this.puzzleState.dialIndices = [3, 0, 1]; this.puzzleState.solved = false; this.puzzleState.cityIllumT = 0;
+      if (this.puzzleState.orbitSymbolsGroup) this.puzzleState.orbitSymbolsGroup.visible = false;
       for (const cm of this.conduitMats) { cm.color.setHex(0x2a526e); cm.emissive.setHex(0x0c4a6e); cm.emissiveIntensity = 0.18; }
     }
 
@@ -1613,8 +1499,7 @@
         else if (code === 'Escape') this.closeOverlays();
       };
       this._onKeyUp = (e) => { this.keys[e.code || e.key] = false; };
-      window.addEventListener('keydown', this._onKeyDown);
-      window.addEventListener('keyup', this._onKeyUp);
+      window.addEventListener('keydown', this._onKeyDown); window.addEventListener('keyup', this._onKeyUp);
 
       const canvas = this.engine.renderer && this.engine.renderer.domElement;
       if (canvas) {
@@ -1622,33 +1507,25 @@
         this._onCanvasMove = (e) => {
           if (!this.active || !this.isDraggingLook) return;
           if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
-          const dx = e.clientX - this.lastLook.x, dy = e.clientY - this.lastLook.y;
-          this.lastLook = { x: e.clientX, y: e.clientY };
-          this.camYaw -= dx * 0.0062;
-          this.camPitch = Math.max(-0.08, Math.min(0.65, this.camPitch + dy * 0.0048));
+          const dx = e.clientX - this.lastLook.x, dy = e.clientY - this.lastLook.y; this.lastLook = { x: e.clientX, y: e.clientY };
+          this.camYaw -= dx * 0.0062; this.camPitch = Math.max(-0.08, Math.min(0.65, this.camPitch + dy * 0.0048));
         };
         this._onCanvasUp = (e) => { if (this.lookPointerId === e.pointerId) { this.isDraggingLook = false; this.lookPointerId = null; } };
-        canvas.addEventListener('pointerdown', this._onCanvasDown);
-        window.addEventListener('pointermove', this._onCanvasMove);
-        window.addEventListener('pointerup', this._onCanvasUp);
+        canvas.addEventListener('pointerdown', this._onCanvasDown); window.addEventListener('pointermove', this._onCanvasMove); window.addEventListener('pointerup', this._onCanvasUp);
       }
 
       const joyBase = document.getElementById('joystickBase'), joyKnob = document.getElementById('joystickKnob');
       if (joyBase && joyKnob) {
         const updateJoy = (cxIn, cyIn) => {
-          const rect = joyBase.getBoundingClientRect();
-          const cx = rect.left + rect.width * 0.5, cy = rect.top + rect.height * 0.5, maxR = rect.width * 0.38;
+          const rect = joyBase.getBoundingClientRect(), cx = rect.left + rect.width * 0.5, cy = rect.top + rect.height * 0.5, maxR = rect.width * 0.38;
           let dx = cxIn - cx, dy = cyIn - cy, len = Math.hypot(dx, dy);
           if (len > maxR && len > 0) { dx = (dx / len) * maxR; dy = (dy / len) * maxR; }
-          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-          this.joyVec.x = dx / maxR; this.joyVec.y = dy / maxR;
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; this.joyVec.x = dx / maxR; this.joyVec.y = dy / maxR;
         };
         this._onJoyDown = (e) => { if (!this.active) return; e.stopPropagation(); this.joyPointerId = e.pointerId; updateJoy(e.clientX, e.clientY); };
         this._onJoyMove = (e) => { if (!this.active || this.joyPointerId !== e.pointerId) return; updateJoy(e.clientX, e.clientY); };
         this._onJoyUp = (e) => { if (this.joyPointerId !== e.pointerId) return; this.joyPointerId = null; joyKnob.style.transform = 'translate(0px, 0px)'; this.joyVec = { x: 0, y: 0 }; };
-        joyBase.addEventListener('pointerdown', this._onJoyDown);
-        window.addEventListener('pointermove', this._onJoyMove);
-        window.addEventListener('pointerup', this._onJoyUp);
+        joyBase.addEventListener('pointerdown', this._onJoyDown); window.addEventListener('pointermove', this._onJoyMove); window.addEventListener('pointerup', this._onJoyUp);
       }
 
       const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -1658,63 +1535,45 @@
       on('btnCloseMural', () => { const m = document.getElementById('libraryMuralCard'); if (m) m.hidden = true; });
       on('btnClosePuzzle', () => { const p = document.getElementById('symbolPuzzlePanel'); if (p) p.hidden = true; this.puzzleState.panelOpen = false; });
       on('btnToggleAudio', () => this.toggleAudioMute());
-      on('btnToggleJournal', () => {
-        const j = document.getElementById('explorerJournalDrawer');
-        if (j) { j.hidden = !j.hidden; this.renderJournal(); }
-      });
+      on('btnToggleJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) { j.hidden = !j.hidden; this.renderJournal(); } });
       on('btnCloseJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) j.hidden = true; });
-
-      document.querySelectorAll('.puzzle-wheel-btn').forEach((btn) => {
-        btn.addEventListener('click', () => this.rotatePuzzleDial(parseInt(btn.getAttribute('data-dial'), 10)));
-      });
+      document.querySelectorAll('.puzzle-wheel-btn').forEach((btn) => btn.addEventListener('click', () => this.rotatePuzzleDial(parseInt(btn.getAttribute('data-dial'), 10))));
     }
 
     // ------------------------------------------------------------------------
-    // 15. FLOOR HEIGHT (Including Bridge & Bell Tower Stairs), COLLISION & CAMERA
+    // 15. FLOOR HEIGHT, COLLISIONS & WALL-SAFE CAMERA
     // ------------------------------------------------------------------------
     computeFloorHeight(x, z) {
-      // Station Quay
       if (x <= 16.4) return 0.72;
-      // Grand Stairway descending to Gate Forecourt
       if (x < 21.8 && z > -18.2 && z < -7.0) return 0.72 - ((x - 16.4) / 5.4) * 1.92;
-      // Coral Garden Stone Bridge (x: 44.6..49.4, z: 9.0..18.0)
       if (x >= 44.4 && x <= 49.6 && z >= 9.0 && z <= 18.0) return -0.78;
-      // Sunken Bell Tower Stairs (x: 99.5..107.0, z: -4.6..-2.2 -> -1.20 up to +2.00m world!)
       if (x >= 99.5 && x <= 107.2 && z >= -4.8 && z <= -2.0) {
-        const stFrac = Math.max(0, Math.min(1, (x - 99.8) / 6.8));
-        return -1.20 + stFrac * 3.20;
+        return -1.20 + Math.max(0, Math.min(1, (x - 99.8) / 6.8)) * 3.20;
       }
-      // Sunken Bell Tower Upper Balcony Deck (x: 99.5..108.5, z: -2.0..+4.2 -> +2.00m world)
       if (x >= 99.5 && x <= 108.5 && z > -2.0 && z <= 4.3 && this.playerPos.y > 0.4) return 2.00;
       return -1.20;
     }
 
     resolveCollisions(pos) {
       const r = this.playerRadius;
-      pos.x = Math.max(2.6, Math.min(111.5, pos.x));
-      pos.z = Math.max(-39.8, Math.min(39.8, pos.z));
+      pos.x = Math.max(2.6, Math.min(111.5, pos.x)); pos.z = Math.max(-39.8, Math.min(39.8, pos.z));
       for (let pass = 0; pass < 2; pass++) {
         for (let i = 0; i < this.colliders.length; i++) {
           const c = this.colliders[i]; if (!c.active) continue;
           if (c.type === 'circle') {
             const dx = pos.x - c.x, dz = pos.z - c.z, minD = c.r + r, dSq = dx * dx + dz * dz;
             if (dSq < minD * minD && dSq > 0.00001) {
-              const d = Math.sqrt(dSq), push = minD - d;
-              pos.x += (dx / d) * push; pos.z += (dz / d) * push;
+              const d = Math.sqrt(dSq), push = minD - d; pos.x += (dx / d) * push; pos.z += (dz / d) * push;
             }
           } else if (c.type === 'box') {
-            const cx = Math.max(c.minX, Math.min(c.maxX, pos.x));
-            const cz = Math.max(c.minZ, Math.min(c.maxZ, pos.z));
+            const cx = Math.max(c.minX, Math.min(c.maxX, pos.x)), cz = Math.max(c.minZ, Math.min(c.maxZ, pos.z));
             const dx = pos.x - cx, dz = pos.z - cz, dSq = dx * dx + dz * dz;
             if (dSq < r * r) {
-              if (dSq > 0.00001) {
-                const d = Math.sqrt(dSq), push = r - d;
-                pos.x += (dx / d) * push; pos.z += (dz / d) * push;
-              } else {
+              if (dSq > 0.00001) { const d = Math.sqrt(dSq), push = r - d; pos.x += (dx / d) * push; pos.z += (dz / d) * push; }
+              else {
                 const pL = pos.x - c.minX, pR = c.maxX - pos.x, pT = pos.z - c.minZ, pB = c.maxZ - pos.z;
                 const m = Math.min(pL, pR, pT, pB);
-                if (m === pL) pos.x = c.minX - r; else if (m === pR) pos.x = c.maxX + r;
-                else if (m === pT) pos.z = c.minZ - r; else pos.z = c.maxZ + r;
+                if (m === pL) pos.x = c.minX - r; else if (m === pR) pos.x = c.maxX + r; else if (m === pT) pos.z = c.minZ - r; else pos.z = c.maxZ + r;
               }
             }
           }
@@ -1723,8 +1582,7 @@
     }
 
     clampCameraAgainstWalls(ax, ay, az, cx, cy, cz) {
-      let bestT = 1.0;
-      const dx = cx - ax, dz = cz - az;
+      let bestT = 1.0; const dx = cx - ax, dz = cz - az;
       for (let i = 0; i < this.camBlockers.length; i++) {
         const b = this.camBlockers[i]; if (!b.active) continue;
         let tMin = 0.0, tMax = bestT;
@@ -1732,15 +1590,13 @@
         else {
           let t1 = (b.minX - 0.35 - ax) / dx, t2 = (b.maxX + 0.35 - ax) / dx;
           if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-          tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
-          if (tMin > tMax) continue;
+          tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2); if (tMin > tMax) continue;
         }
         if (Math.abs(dz) < 1e-6) { if (az < b.minZ || az > b.maxZ) continue; }
         else {
           let t1 = (b.minZ - 0.35 - az) / dz, t2 = (b.maxZ + 0.35 - az) / dz;
           if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-          tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
-          if (tMin > tMax) continue;
+          tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2); if (tMin > tMax) continue;
         }
         if (tMin > 0.12 && tMin < bestT) bestT = tMin * 0.92;
       }
@@ -1748,64 +1604,101 @@
     }
 
     // ------------------------------------------------------------------------
-    // 16. CONTEXTUAL INTERACTION PROMPTS, TRIGGERS & JOURNAL
+    // 16. CONTEXTUAL INTERACTION PROMPTS, TRIGGERS & PERSONAL STORYTELLING
     // ------------------------------------------------------------------------
-    showFeedback(msg) {
-      const el = document.getElementById('exploreFeedbackPill');
-      if (!el) return;
-      el.textContent = msg; el.hidden = false;
-      this.feedbackTimer = 4.2;
+    showFeedback(msg, dur = 4.6) {
+      const el = document.getElementById('exploreFeedbackPill'); if (!el) return;
+      el.textContent = msg; el.hidden = false; this.feedbackTimer = dur;
+    }
+
+    showConstellationQuote(msg, dur = 7.5) {
+      const el = document.getElementById('constellationQuotePill'); if (!el) return;
+      el.textContent = msg; el.hidden = false; this.quoteTimer = dur;
     }
 
     evaluateNearbyInteraction() {
       let act = null;
       const px = this.playerPos.x, pz = this.playerPos.z;
 
-      for (let i = 0; i < 2; i++) {
-        if (!this.gateState.wheels[i]) {
-          const wx = 24.2, wz = i === 0 ? -17.6 : -7.6;
-          if (Math.hypot(px - wx, pz - wz) < 3.4) {
-            act = { type: 'gate_wheel', index: i, name: `Mechanical Gate Wheel ${i === 0 ? 'North' : 'South'}`, label: 'Rotate wheel to unlatch gate' };
+      // Location 1A: Gate Name Seals
+      for (const s of this.gateState.sealNodes) {
+        if (!this.gateState.sealsTouched[s.id] && Math.hypot(px - s.wx, pz - s.wz) < 2.3) {
+          act = { type: 'gate_seal', seal: s, name: s.title, label: 'Touch glowing name carving' };
+          break;
+        }
+      }
+      // Location 1B: Gate Mechanical Wheels
+      if (!act) {
+        for (let i = 0; i < 2; i++) {
+          if (!this.gateState.wheels[i]) {
+            const wx = 24.2, wz = i === 0 ? -18.2 : -7.0;
+            if (Math.hypot(px - wx, pz - wz) < 3.0) {
+              act = { type: 'gate_wheel', index: i, name: `Mechanical Gate Wheel ${i === 0 ? 'North' : 'South'}`, label: 'Rotate wheel to unlatch gate' };
+              break;
+            }
+          }
+        }
+      }
+      // Location 2: Guardian 6 Quality Symbols
+      if (!act) {
+        for (const q of this.guardianState.qualityNodes) {
+          if (!this.guardianState.qualitiesFound[q.id] && Math.hypot(px - q.wx, pz - q.wz) < 2.6) {
+            act = { type: 'guardian_quality', quality: q, name: `Guardian Quality · ${q.name}`, label: 'Touch symbol & awaken memory' };
             break;
           }
         }
       }
-      if (!act && !this.guardianState.activated && Math.hypot(px - 47, pz - (-22.5)) < 3.6) {
-        act = { type: 'guardian_hand', name: 'Ancient Guardian Seal', label: 'Place hand on carved palm print' };
-      }
+      // Location 3: Library 5 Memory Tablets
       if (!act) {
         for (const t of this.libraryState.tabletMeshes) {
-          if (Math.hypot(px - t.wx, pz - t.wz) < 3.2) {
-            act = { type: 'library_tablet', tablet: t, name: t.title, label: this.libraryState.tabletsRead[t.id] ? 'Inspect tablet mural again' : 'Inspect ancient tablet' };
+          if (Math.hypot(px - t.wx, pz - t.wz) < 2.8) {
+            act = { type: 'library_tablet', tablet: t, name: t.title, label: this.libraryState.tabletsRead[t.id] ? 'Read memory folio again' : 'Open ancient memory folio' };
             break;
           }
         }
       }
+      // Location 4: Coral Garden 4 Blooms
       if (!act) {
         for (const c of this.coralState.coralGroups) {
-          if (!c.activated && Math.hypot(px - c.wx, pz - c.wz) < 3.5) {
+          if (!this.coralState.coralsActivated[c.id] && Math.hypot(px - c.wx, pz - c.wz) < 3.1) {
             act = { type: 'coral_seal', coral: c, name: c.name, label: 'Touch & awaken living coral' };
             break;
           }
         }
       }
-      if (!act && !this.treasureState.hasKey && Math.hypot(px - 79.5, pz - 35.5) < 3.2) {
-        act = { type: 'treasure_key', name: 'Ornate Brass Key', label: 'Pick up key from ruined urns' };
-      }
-      if (!act && !this.treasureState.unlocked && Math.hypot(px - 91.5, pz - 28.0) < 3.6) {
+      // Location 5A: Main Treasure Box -> Original Letter
+      if (!act && Math.hypot(px - 91.5, pz - 26.2) < 3.3) {
         act = {
-          type: 'treasure_chest', name: 'Ancient Sunken Chest',
-          label: this.treasureState.hasKey ? 'Unlock chest with brass key' : 'Locked — search ruins for a key'
+          type: 'main_treasure', name: 'Main Coffer · The Unsent Letter',
+          label: (this.puzzles && this.puzzles.mainSolved) ? 'Read the keepsake parchment letter' : 'Unlock antique treasure puzzle'
         };
       }
-      // Sunken Bell Tower balcony lever at (102.0, 1.2)
-      if (!act && Math.hypot(px - 102.0, pz - 1.2) < 3.6) {
-        act = { type: 'bell_tower', name: 'Sunken Bronze Bell', label: this.bellState.rung ? 'Toll the bronze bell again' : 'Pull chain to toll bronze bell' };
+      // Location 5B: Small Treasure Box -> Original Photo Puzzle
+      if (!act && Math.hypot(px - 90.0, pz - 31.8) < 3.0) {
+        act = {
+          type: 'small_treasure', name: 'Small Casket · Hidden Photograph',
+          label: (this.puzzles && this.puzzles.smallSolved) ? 'View restored photograph & note' : 'Solve portrait tile puzzle'
+        };
       }
-      if (!act && !this.puzzleState.solved && Math.hypot(px - 64.0, pz - 0.0) < 5.2) {
-        act = { type: 'symbol_puzzle', name: 'Central Symbol Mechanism', label: 'Align the three rotating seals' };
+      // Location 6: Sunken Bell Tower (Balcony Level)
+      if (!act && Math.hypot(px - 102.0, pz - 1.2) < 3.4) {
+        act = { type: 'bell_tower', name: 'Bell of a Thousand Stars', label: this.bellState.rung ? 'Toll the bronze bell again' : 'Pull chain & awaken the Estelle Constellation' };
       }
-      if (!act && Math.hypot(px - 3.4, pz - (-12.6)) < 3.8) {
+      // Final Activity: Central Plaza Puzzle ("The World Made of Estelle")
+      if (!act && !this.puzzleState.solved && Math.hypot(px - 64.0, pz - 0.0) < 5.0) {
+        act = { type: 'symbol_puzzle', name: 'The World Made of Estelle', label: 'Align the three rotating seals' };
+      }
+      // Optional Pathway Inscriptions
+      if (!act) {
+        for (const pl of this.storyPlaques) {
+          if (Math.hypot(px - pl.x, pz - pl.z) < 2.2) {
+            act = { type: 'story_plaque', plaque: pl, name: pl.title, label: 'Read ancient inscription' };
+            break;
+          }
+        }
+      }
+      // Return Train at Platform
+      if (!act && Math.hypot(px - 3.4, pz - (-12.6)) < 3.6) {
         act = { type: 'board_train', name: 'Starlight Express', label: 'Board train & continue journey' };
       }
 
@@ -1813,7 +1706,7 @@
       const toast = document.getElementById('explorePromptToast');
       const pName = document.getElementById('explorePromptName'), pText = document.getElementById('explorePromptText');
       const btn = document.getElementById('btnStationInteract');
-      if (act && !this.guardianState.playingSeq) {
+      if (act && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
         if (toast) toast.hidden = false;
         if (pName) pName.textContent = act.name;
         if (pText) pText.textContent = act.label;
@@ -1825,20 +1718,35 @@
     }
 
     triggerNearbyAction() {
-      if (!this.active || this.guardianState.playingSeq || !this.nearbyAction) return;
+      if (!this.active || this.guardianState.playingSeq || this.bellState.cinematicTimer > 0 || !this.nearbyAction) return;
       const a = this.nearbyAction;
-      if (a.type === 'gate_wheel') this.activateGateWheel(a.index);
-      else if (a.type === 'guardian_hand') this.activateGuardianSeal();
+      if (a.type === 'gate_seal') this.touchGateNameSeal(a.seal);
+      else if (a.type === 'gate_wheel') this.activateGateWheel(a.index);
+      else if (a.type === 'guardian_quality') this.activateGuardianQuality(a.quality);
       else if (a.type === 'library_tablet') this.inspectLibraryTablet(a.tablet);
       else if (a.type === 'coral_seal') this.activateCoralFormation(a.coral);
-      else if (a.type === 'treasure_key') this.collectTreasureKey();
-      else if (a.type === 'treasure_chest') this.unlockTreasureChest();
+      else if (a.type === 'main_treasure') { if (this.puzzles) this.puzzles.openMainChestInteraction(); }
+      else if (a.type === 'small_treasure') { if (this.puzzles) this.puzzles.openSmallChestInteraction(); }
       else if (a.type === 'bell_tower') this.ringBellTower();
       else if (a.type === 'symbol_puzzle') this.openSymbolPuzzlePanel();
+      else if (a.type === 'story_plaque') { this.startInteractAnim('inspect', 0.65); this.showFeedback(`“${a.plaque.msg}”`, 5.5); }
       else if (a.type === 'board_train') this.engine.exitStationOne();
     }
 
     startInteractAnim(type, duration = 0.85) { this.interactAnim = { type, timer: 0, duration }; }
+
+    // --- Location 1: Gate Seals & Mechanical Wheels ---
+    touchGateNameSeal(seal) {
+      if (this.gateState.sealsTouched[seal.id]) return;
+      this.gateState.sealsTouched[seal.id] = true;
+      seal.mat.emissive.setHex(0xfbbf24); seal.mat.emissiveIntensity = 1.15;
+      this.startInteractAnim('hand_seal', 0.75);
+      this.playHarmonicChord([329.6, 440, 523.2]);
+      const litCount = this.gateState.sealsTouched.filter(Boolean).length;
+      if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.14 + (litCount / 3) * 0.72;
+      this.showFeedback(`“${seal.msg}”`);
+      this.updateExplorerHUD();
+    }
 
     activateGateWheel(idx) {
       if (this.gateState.wheels[idx]) return;
@@ -1847,31 +1755,50 @@
       this.playStoneTurnSound(160 + idx * 35);
       if (this.gateState.wheels[0] && this.gateState.wheels[1]) {
         this.gateState.opening = true; this.progress.gate = true; this.playDeepRumble();
-        this.showFeedback('Ancient Gate gears engaged — massive stone doors parting!');
+        if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.86;
+        this.showFeedback('The Gate of Estelle opens — step inside the Sunken Sanctuary!');
       } else {
-        this.showFeedback('Wheel locked into place — turn the opposite mechanical wheel!');
+        this.showFeedback('First mechanical wheel locked — rotate the opposite wheel.');
       }
       this.updateExplorerHUD();
     }
 
-    activateGuardianSeal() {
-      if (this.guardianState.activated) return;
-      this.guardianState.activated = true; this.guardianState.playingSeq = true; this.guardianState.seqTimer = 0;
-      this.startInteractAnim('hand_seal', 1.2);
-      if (this.guardianState.holoGroup) this.guardianState.holoGroup.visible = true;
-      if (this.guardianState.palmMat) this.guardianState.palmMat.emissiveIntensity = 1.4;
-      this.playHarmonicChord([220, 329.6, 440, 659.2]);
-      this.showFeedback('The Guardian awakens an ancient cosmic memory...');
+    // --- Location 2: Guardian 6 Quality Symbols ---
+    activateGuardianQuality(q) {
+      if (this.guardianState.qualitiesFound[q.id]) return;
+      this.guardianState.qualitiesFound[q.id] = true;
+      q.mat.emissive.setHex(0xfbbf24); q.mat.emissiveIntensity = 1.25;
+      this.startInteractAnim('hand_seal', 0.9);
+      this.playHarmonicChord([293.6, 392.0, 493.8]);
+
+      const count = this.guardianState.qualitiesFound.filter(Boolean).length;
+      if (count >= 2 && this.guardianState.chestSigilMat) this.guardianState.chestSigilMat.emissiveIntensity = 0.55;
+      if (count >= 4 && this.guardianState.crownMat) this.guardianState.crownMat.emissiveIntensity = 0.75;
+      if (count >= 5) { for (const em of this.guardianState.eyes) em.emissiveIntensity = 0.6; }
+
+      if (count >= 6) {
+        this.guardianState.awakened = true;
+        this.guardianState.playingSeq = true;
+        this.guardianState.seqTimer = 0;
+        if (this.guardianState.holoGroup) this.guardianState.holoGroup.visible = true;
+        this.progress.guardian = true;
+        this.playHarmonicChord([220, 329.6, 440, 659.2]);
+        this.showFeedback(`${q.name} (6/6): “${q.msg}” — Guardian Crest granted!`);
+      } else {
+        this.showFeedback(`${q.name} (${count}/6): “${q.msg}”`);
+      }
+      this.updateExplorerHUD();
     }
 
+    // --- Location 3: Library of Little Things ---
     inspectLibraryTablet(tab) {
       this.startInteractAnim('inspect', 0.75);
       this.libraryState.tabletsRead[tab.id] = true;
       tab.mat.emissiveIntensity = 1.05;
-      this.playStoneTurnSound(340 + tab.id * 50);
+      this.playStoneTurnSound(340 + tab.id * 45);
       if (this.libraryState.tabletsRead.every(Boolean) && !this.progress.library) {
         this.libraryState.clueUnlocked = true; this.progress.library = true;
-        this.showFeedback('All 3 Tablets studied! Alignment Clue: ☽ Moon · ☀ Solar Eye · 〰 Tidal Wave');
+        this.showFeedback('Library Memories Complete — Alignment Clue unlocked: ☽ · ☀ · 〰');
       }
       this.renderMuralCard(tab);
       this.updateExplorerHUD();
@@ -1880,95 +1807,91 @@
     renderMuralCard(tab) {
       const card = document.getElementById('libraryMuralCard'), cvs = document.getElementById('muralCanvas');
       if (!card || !cvs) return;
-      document.getElementById('muralTag').textContent = `Ancient Tablet ${tab.id + 1} of 3`;
+      document.getElementById('muralTag').textContent = `Memory Folio ${tab.id + 1} of 5`;
       document.getElementById('muralTitle').textContent = tab.title;
       document.getElementById('muralCaption').textContent = tab.sub;
       card.hidden = false;
 
       const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
-      const g = ctx.createLinearGradient(0, 0, 0, h);
-      g.addColorStop(0, '#0a192f'); g.addColorStop(1, '#102a43');
+      const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a192f'); g.addColorStop(1, '#102a43');
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = 'rgba(251, 191, 36, 0.22)'; ctx.lineWidth = 2;
-      if (tab.id === 0) {
-        ctx.beginPath();
-        for (let a = 0; a < Math.PI * 3.5; a += 0.2) {
-          const r = 4 + a * 3.5, x = 85 + Math.cos(a) * r, y = 66 + Math.sin(a) * r * 0.65;
-          if (a === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-        }
-        ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(140, 72); ctx.quadraticCurveTo(235, 34, 330, 96); ctx.stroke();
-        ctx.fillRect(212, 46, 48, 16);
-      } else if (tab.id === 1) {
-        for (let c = 0; c < 5; c++) ctx.fillRect(68 + c * 56, 46, 12, 74);
-        ctx.beginPath(); ctx.moveTo(54, 46); ctx.lineTo(190, 18); ctx.lineTo(326, 46); ctx.closePath(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(190, 82, 20, 0, Math.PI * 2); ctx.stroke();
-      } else {
+      if (tab.id === 4) {
         const labels = ['I. ☽', 'II. ☀', 'III. 〰'];
         ctx.font = '600 22px serif'; ctx.textAlign = 'center';
         for (let k = 0; k < 3; k++) {
-          const cx = 86 + k * 104;
-          ctx.beginPath(); ctx.arc(cx, 68, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fef3c7'; ctx.fillText(labels[k], cx, 76);
-          ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+          const cx = 86 + k * 104; ctx.beginPath(); ctx.arc(cx, 68, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef3c7'; ctx.fillText(labels[k], cx, 76); ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
         }
+      } else {
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.48, 34 + tab.id * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(60, h * 0.72); ctx.quadraticCurveTo(w * 0.5, h * 0.22, w - 60, h * 0.72); ctx.stroke();
       }
     }
 
+    // --- Location 4: Coral Garden Blooms ---
     activateCoralFormation(c) {
       if (this.coralState.coralsActivated[c.id]) return;
-      this.coralState.coralsActivated[c.id] = true; c.activated = true; c.mat.emissiveIntensity = 0.72;
+      this.coralState.coralsActivated[c.id] = true;
+      c.activated = true; c.mat.emissiveIntensity = 0.78;
       this.startInteractAnim('inspect', 0.8);
       this.coralState.fishAttractTarget = new THREE.Vector3(c.wx, 1.5, c.wz);
       this.coralState.fishAttractTimer = 6.0;
       this.playHarmonicChord([392, 493.9, 587.3]);
+
       const count = this.coralState.coralsActivated.filter(Boolean).length;
-      if (count >= 3) {
+      if (count >= 4) {
         this.coralState.passageOpened = true; this.progress.coral = true;
         if (this.coralState.passageCollider) this.coralState.passageCollider.active = false;
-        this.showFeedback('The Coral Garden sings — kelp parts to open the Hidden Passage east!');
+        this.showFeedback(`“${c.msg}” — Kelp parts to open the east Grotto Passage!`);
       } else {
-        this.showFeedback(`${c.name} awakened (${count}/3) — nearby fish gather around it!`);
+        this.showFeedback(`${c.name} (${count}/4): “${c.msg}”`);
       }
       this.updateExplorerHUD();
     }
 
-    collectTreasureKey() {
-      if (this.treasureState.hasKey) return;
-      this.treasureState.hasKey = true; this.startInteractAnim('pickup', 0.85);
-      if (this.treasureState.keyMesh) this.treasureState.keyMesh.visible = false;
-      this.playHarmonicChord([523.25, 659.25, 783.99]);
-      this.showFeedback('Picked up the Ornate Brass Key — unlock the sunken treasure chest!');
+    // --- Location 5: Two Treasure Boxes Callbacks ---
+    onMainTreasureSolved() {
+      this.treasureState.mainOpenT = 0.001;
+      if (this.treasureState.mainPadlock) this.treasureState.mainPadlock.visible = false;
+      if (this.treasureState.mainScrollMesh) this.treasureState.mainScrollMesh.visible = true;
+      this.playHarmonicChord([261.6, 392.0, 523.2, 659.2]);
+      if (this.puzzles && this.puzzles.mainSolved && this.puzzles.smallSolved) this.progress.treasure = true;
+      this.showFeedback('The Unsent Letter unsealed beneath quiet tides!');
       this.updateExplorerHUD();
     }
 
-    unlockTreasureChest() {
-      if (this.treasureState.unlocked) return;
-      if (!this.treasureState.hasKey) { this.showFeedback('Chest locked — explore the nearby ruins for a brass key!'); return; }
-      this.treasureState.unlocked = true; this.progress.treasure = true; this.startInteractAnim('pickup', 0.9);
-      if (this.treasureState.padlockMesh) this.treasureState.padlockMesh.visible = false;
-      if (this.treasureState.artefactGroup) this.treasureState.artefactGroup.visible = true;
-      this.playHarmonicChord([261.6, 392.0, 523.2, 784.0]);
-      this.showFeedback('Chest unlocked — the Antique Brass Chronometer rises!');
+    onSmallTreasureSolved() {
+      this.treasureState.smallOpenT = 0.001;
+      if (this.treasureState.smallPadlock) this.treasureState.smallPadlock.visible = false;
+      if (this.treasureState.smallCasketCore) this.treasureState.smallCasketCore.visible = true;
+      this.playHarmonicChord([329.6, 440.0, 587.3, 784.0]);
+      if (this.puzzles && this.puzzles.mainSolved && this.puzzles.smallSolved) this.progress.treasure = true;
+      this.showFeedback('Memory Restored inside the Keepsake Casket!');
       this.updateExplorerHUD();
     }
 
+    // --- Location 6: Bell of a Thousand Stars + ESTELLE Constellation ---
     ringBellTower() {
       this.startInteractAnim('pull_bell', 0.95);
-      this.bellState.amplitude = 0.44; this.bellState.swingTimer = 0;
-      this.bellState.pulseTimer = 0.001; this.bellState.fishScatterTimer = 4.0;
+      this.bellState.amplitude = 0.45; this.bellState.swingTimer = 0;
+      this.bellState.pulseTimer = 0.001; this.bellState.fishScatterTimer = 4.2;
       this.playUnderwaterBellSound();
+
       if (!this.bellState.rung) {
         this.bellState.rung = true; this.progress.bell = true;
+        this.bellState.cinematicTimer = 4.6; // Cinematic close-up on bell + rising ESTELLE stars!
+        if (this.bellState.constellationGroup) this.bellState.constellationGroup.visible = true;
         for (const lm of this.bellState.towerLanterns) lm.emissiveIntensity = 1.2;
         for (const bm of this.avenueBraziers) { bm.emissive.setHex(0xd97706); bm.emissiveIntensity = 1.15; }
-        this.showFeedback('Deep bell toll echoes across the sea — city avenue braziers ignite!');
+        this.showConstellationQuote('“Some lights do not simply brighten the sky. They make the whole world feel a little more beautiful.”', 8.5);
       } else {
-        this.showFeedback('The great bronze bell resonates through the ocean sanctuary.');
+        this.showFeedback('The Bell of a Thousand Stars resonates through the sea.');
       }
       this.updateExplorerHUD();
     }
 
+    // --- Final Activity: Central Symbol Puzzle ("The World Made of Estelle") ---
     openSymbolPuzzlePanel() {
       if (this.puzzleState.solved) return;
       const p = document.getElementById('symbolPuzzlePanel'); if (p) p.hidden = false;
@@ -1984,66 +1907,64 @@
       if (this.puzzleState.dialIndices.every((v, i) => v === PUZZLE_TARGET[i])) {
         this.puzzleState.solved = true; this.progress.puzzle = true; this.puzzleState.panelOpen = false;
         const p = document.getElementById('symbolPuzzlePanel'); if (p) p.hidden = true;
+        if (this.puzzleState.orbitSymbolsGroup) this.puzzleState.orbitSymbolsGroup.visible = true;
+        if (this.bellState.constellationGroup) { this.bellState.constellationGroup.visible = true; this.bellState.constellationAlpha = Math.max(0.5, this.bellState.constellationAlpha); }
         this.playHarmonicChord([196, 293.66, 392, 493.88, 587.33, 783.99]);
-        this.showFeedback('Three Seals Aligned — The Lost Underwater City awakens in splendor!');
+        this.showConstellationQuote('“The World Made of Estelle — built from quiet kindness, bright laughter, and every memory worth keeping.”', 9.0);
         this.updateExplorerHUD();
       }
     }
 
     syncPuzzleUI() {
-      for (let i = 0; i < 3; i++) {
-        const el = document.getElementById(`dialGlyph${i}`);
-        if (el) el.textContent = SYMBOLS[this.puzzleState.dialIndices[i]].glyph;
-      }
+      for (let i = 0; i < 3; i++) { const el = document.getElementById(`dialGlyph${i}`); if (el) el.textContent = SYMBOLS[this.puzzleState.dialIndices[i]].glyph; }
       const clueEl = document.getElementById('puzzleClueHint');
-      if (clueEl) {
-        clueEl.textContent = this.libraryState.clueUnlocked
-          ? 'Clue: ☽ Moon · ☀ Solar · 〰 Wave'
-          : 'Clue: Study 3 Library Tablets';
-      }
+      if (clueEl) clueEl.textContent = this.libraryState.clueUnlocked ? 'Clue: ☽ Moon · ☀ Solar · 〰 Wave' : 'Clue: Study Library Folios';
     }
 
     renderJournal() {
-      const list = document.getElementById('journalList');
-      if (!list) return;
+      const list = document.getElementById('journalList'); if (!list) return;
+      const qDone = this.guardianState.qualitiesFound.filter(Boolean).length;
+      const lDone = this.libraryState.tabletsRead.filter(Boolean).length;
+      const cDone = this.coralState.coralsActivated.filter(Boolean).length;
+      const mDone = this.puzzles && this.puzzles.mainSolved, sDone = this.puzzles && this.puzzles.smallSolved;
       const items = [
-        { done: this.progress.gate,     txt: 'The Ancient Gate — Rotate both mechanical wheels to enter the city.' },
-        { done: this.progress.guardian, txt: 'Guardian Statue — Place hand on seal to claim the Guardian Crest.' },
-        { done: this.progress.library,  txt: `The Lost Library — Study 3 tablets (${this.libraryState.tabletsRead.filter(Boolean).length}/3) for the seal clue.` },
-        { done: this.progress.coral,    txt: `The Coral Garden — Awaken 3 corals (${this.coralState.coralsActivated.filter(Boolean).length}/3) to reveal the passage.` },
-        { done: this.progress.treasure, txt: `Forgotten Treasure — ${this.treasureState.hasKey ? 'Brass key found!' : 'Seek a hidden key'} & open the sunken chest.` },
-        { done: this.progress.bell,     txt: 'Sunken Bell Tower — Climb the tower stairs and toll the bronze bell.' },
-        { done: this.progress.puzzle,   txt: 'Central Symbol Puzzle — Align the 3 stone drums using the Library clue.' }
+        { done: this.progress.gate, txt: 'The Gate of Her Name — Touch name runes & turn both mechanical wheels.' },
+        { done: this.progress.guardian, txt: `Guardian of Her Qualities — Awaken 6 quality seals (${qDone}/6).` },
+        { done: this.progress.library, txt: `Library of Little Things — Read 5 memory folios (${lDone}/5) for clue.` },
+        { done: this.progress.coral, txt: `The Responsive Garden — Bloom 4 living corals (${cDone}/4) to open passage.` },
+        { done: this.progress.treasure, txt: `Treasure Boxes — Letter (${mDone ? 'Opened' : 'Sealed'}) · Photo (${sDone ? 'Restored' : 'Puzzle'}).` },
+        { done: this.progress.bell, txt: 'Bell of a Thousand Stars — Ascend stairs & wake the ESTELLE constellation.' },
+        { done: this.progress.puzzle, txt: 'The World Made of Estelle — Align the 3 central seals in the Forum.' }
       ];
       list.innerHTML = items.map(it => `<li class="journal-item${it.done ? ' done' : ''}">${it.done ? '✓ ' : '○ '}${it.txt}</li>`).join('');
     }
 
     updateExplorerHUD() {
       const doneCount = Object.values(this.progress).filter(Boolean).length;
-      const countEl = document.getElementById('sealCountText');
-      if (countEl) countEl.textContent = `${doneCount} / 7`;
-      document.querySelectorAll('#cityMilestoneDots .seal-dot').forEach((d) => {
-        d.classList.toggle('awakened', !!this.progress[d.getAttribute('data-task')]);
-      });
+      const countEl = document.getElementById('sealCountText'); if (countEl) countEl.textContent = `${doneCount} / 7`;
+      document.querySelectorAll('#cityMilestoneDots .seal-dot').forEach((d) => d.classList.toggle('awakened', !!this.progress[d.getAttribute('data-task')]));
 
       const strip = document.getElementById('exploreRelicStrip');
-      const cSeal = document.getElementById('chipSeal'), cKey = document.getElementById('chipKey'), cClue = document.getElementById('chipClue');
+      const cSeal = document.getElementById('chipSeal'), cClue = document.getElementById('chipClue');
+      const cLetter = document.getElementById('chipLetter'), cPhoto = document.getElementById('chipPhoto');
+      const hasMain = !!(this.puzzles && this.puzzles.mainSolved), hasSmall = !!(this.puzzles && this.puzzles.smallSolved);
       if (cSeal) cSeal.hidden = !this.progress.guardian;
-      if (cKey) cKey.hidden = !this.treasureState.hasKey;
       if (cClue) cClue.hidden = !this.libraryState.clueUnlocked;
-      if (strip) strip.hidden = !(this.progress.guardian || this.treasureState.hasKey || this.libraryState.clueUnlocked);
+      if (cLetter) cLetter.hidden = !hasMain;
+      if (cPhoto) cPhoto.hidden = !hasSmall;
+      if (strip) strip.hidden = !(this.progress.guardian || this.libraryState.clueUnlocked || hasMain || hasSmall);
 
       const obj = document.getElementById('exploreObjective');
       if (obj) {
-        if (!this.progress.gate) obj.textContent = 'Rotate both mechanical wheels to unseal the Ancient Gate';
-        else if (this.progress.puzzle) obj.textContent = 'City Awakened! Explore freely or return to Coach 0 to continue';
-        else obj.textContent = `Explore the Sanctuary (${doneCount}/7 milestones) & align the Central Mechanism`;
+        if (!this.progress.gate) obj.textContent = 'Touch the name seals & turn both mechanical wheels at the Gate of Estelle';
+        else if (this.progress.puzzle) obj.textContent = 'Sanctuary Illuminated · Explore freely or board Coach 0 when ready';
+        else obj.textContent = `Discover Estelle’s Sunken Sanctuary (${doneCount}/7) & awaken the Central Plaza`;
       }
       this.renderJournal();
     }
 
     // ------------------------------------------------------------------------
-    // 17. FRAME UPDATE: ANIMATIONS, PHYSICS & WALL-SAFE CAMERA
+    // 17. FRAME UPDATE: ANIMATIONS, CONSTELLATION, CLAPPER & CAMERA
     // ------------------------------------------------------------------------
     updateAmbient(delta, elapsed) {
       if (this.rayMat) this.rayMat.uniforms.uTime.value = elapsed;
@@ -2051,25 +1972,26 @@
         this.feedbackTimer -= delta;
         if (this.feedbackTimer <= 0) { const el = document.getElementById('exploreFeedbackPill'); if (el) el.hidden = true; }
       }
+      if (this.quoteTimer > 0) {
+        this.quoteTimer -= delta;
+        if (this.quoteTimer <= 0) { const el = document.getElementById('constellationQuotePill'); if (el) el.hidden = true; }
+      }
 
       if (this.gateState.wheels[0] && this.gateState.wheelAngles[0] < Math.PI * 2) {
-        this.gateState.wheelAngles[0] += delta * 2.8;
-        this.gateState.wheelMeshes[0].rotation.z = this.gateState.wheelAngles[0];
+        this.gateState.wheelAngles[0] += delta * 2.8; this.gateState.wheelMeshes[0].rotation.z = this.gateState.wheelAngles[0];
       }
       if (this.gateState.wheels[1] && this.gateState.wheelAngles[1] < Math.PI * 2) {
-        this.gateState.wheelAngles[1] += delta * 2.8;
-        this.gateState.wheelMeshes[1].rotation.z = -this.gateState.wheelAngles[1];
+        this.gateState.wheelAngles[1] += delta * 2.8; this.gateState.wheelMeshes[1].rotation.z = -this.gateState.wheelAngles[1];
       }
       if (this.gateState.opening && this.gateState.openT < 1.0) {
         this.gateState.openT = Math.min(1.0, this.gateState.openT + delta * 0.42);
         const s = this.gateState.openT * this.gateState.openT * (3 - 2 * this.gateState.openT);
-        this.gateState.doorLeft.position.z = -14.95 - s * 4.5;
-        this.gateState.doorRight.position.z = -10.25 + s * 4.5;
+        this.gateState.doorLeft.position.z = -14.95 - s * 4.5; this.gateState.doorRight.position.z = -10.25 + s * 4.5;
         for (let g of this.gateState.gears) g.rotation.x += delta * 1.8;
         if (this.gateState.openT >= 1.0 && this.gateState.collider) this.gateState.collider.active = false;
       }
 
-      if (this.guardianState.activated) {
+      if (this.guardianState.awakened) {
         for (const em of this.guardianState.eyes) em.emissiveIntensity += (1.6 - em.emissiveIntensity) * Math.min(1, delta * 1.5);
         if (this.guardianState.eyeLight) this.guardianState.eyeLight.intensity += (1.9 - this.guardianState.eyeLight.intensity) * Math.min(1, delta * 1.5);
         if (this.guardianState.holoGroup) {
@@ -2079,16 +2001,14 @@
         }
         if (this.guardianState.playingSeq) {
           this.guardianState.seqTimer += delta;
-          if (this.guardianState.seqTimer >= 3.8) {
-            this.guardianState.playingSeq = false; this.progress.guardian = true;
-            this.showFeedback('Guardian Memory Awakened — Guardian Crest granted!');
-            this.updateExplorerHUD();
-          }
+          if (this.guardianState.seqTimer >= 3.6) this.guardianState.playingSeq = false;
         }
       }
 
       if (this.coralState.passageOpened && this.coralState.passageOpenT < 1.0) {
         this.coralState.passageOpenT = Math.min(1.0, this.coralState.passageOpenT + delta * 0.65);
+        this.coralState.gardenBloomT = Math.min(1.0, this.coralState.gardenBloomT + delta * 0.5);
+        if (this.coralState.gardenLight) this.coralState.gardenLight.intensity = 0.4 + this.coralState.gardenBloomT * 1.5;
       }
       for (const kb of this.coralState.kelpCurtain) {
         const s = this.coralState.passageOpenT;
@@ -2098,25 +2018,31 @@
       if (this.coralState.fishAttractTimer > 0) this.coralState.fishAttractTimer -= delta;
       if (this.bellState.fishScatterTimer > 0) this.bellState.fishScatterTimer -= delta;
 
-      if (this.treasureState.unlocked) {
-        if (this.treasureState.chestOpenT < 1.0) {
-          this.treasureState.chestOpenT = Math.min(1.0, this.treasureState.chestOpenT + delta * 1.15);
-          const s = this.treasureState.chestOpenT * this.treasureState.chestOpenT * (3 - 2 * this.treasureState.chestOpenT);
-          this.treasureState.lidPivot.rotation.x = -s * 1.65;
-          this.treasureState.chestLight.intensity = s * 1.5;
-        }
-        if (this.treasureState.artefactGroup) {
-          this.treasureState.artefactGroup.position.y = 0.55 + this.treasureState.chestOpenT * 0.72 + Math.sin(elapsed * 2.0) * 0.06;
-          this.treasureState.artefactGroup.rotation.y += delta * 0.9;
-        }
-      } else if (this.treasureState.keyMesh && this.treasureState.keyMesh.visible) {
-        this.treasureState.keyMesh.rotation.y += delta * 1.1;
+      // Two Separate Treasure Boxes Lid Hinged Opening Animations
+      if (this.puzzles && this.puzzles.mainSolved && this.treasureState.mainOpenT < 1.0) {
+        this.treasureState.mainOpenT = Math.min(1.0, this.treasureState.mainOpenT + delta * 1.1);
+        const s = this.treasureState.mainOpenT * this.treasureState.mainOpenT * (3 - 2 * this.treasureState.mainOpenT);
+        if (this.treasureState.mainChestLid) this.treasureState.mainChestLid.rotation.x = -s * 1.65;
+        if (this.treasureState.mainLight) this.treasureState.mainLight.intensity = s * 1.5;
+        if (this.treasureState.mainScrollMesh) this.treasureState.mainScrollMesh.position.y = 0.55 + s * 0.48;
+      }
+      if (this.puzzles && this.puzzles.smallSolved && this.treasureState.smallOpenT < 1.0) {
+        this.treasureState.smallOpenT = Math.min(1.0, this.treasureState.smallOpenT + delta * 1.2);
+        const s = this.treasureState.smallOpenT * this.treasureState.smallOpenT * (3 - 2 * this.treasureState.smallOpenT);
+        if (this.treasureState.smallChestLid) this.treasureState.smallChestLid.rotation.x = -s * 1.65;
+        if (this.treasureState.smallLight) this.treasureState.smallLight.intensity = s * 1.3;
+        if (this.treasureState.smallCasketCore) this.treasureState.smallCasketCore.position.y = 0.40 + s * 0.45;
       }
 
+      // Bell Swinging + Coupled Internal Clapper Pendulum Motion + Constellation Fade-In
       if (this.bellState.amplitude > 0.002 && this.bellState.bellPivot) {
         this.bellState.swingTimer += delta;
-        this.bellState.amplitude *= Math.exp(-delta * 0.42);
-        this.bellState.bellPivot.rotation.z = Math.sin(this.bellState.swingTimer * 3.2) * this.bellState.amplitude;
+        this.bellState.amplitude *= Math.exp(-delta * 0.40);
+        const bellAng = Math.sin(this.bellState.swingTimer * 3.1) * this.bellState.amplitude;
+        this.bellState.bellPivot.rotation.z = bellAng;
+        if (this.bellState.clapperPivot) {
+          this.bellState.clapperPivot.rotation.z = Math.sin(this.bellState.swingTimer * 3.1 - 0.55) * this.bellState.amplitude * 1.35;
+        }
       }
       if (this.bellState.pulseTimer > 0 && this.bellState.pulseRing) {
         this.bellState.pulseTimer += delta;
@@ -2124,25 +2050,33 @@
         if (pt >= 1.0) { this.bellState.pulseTimer = 0; this.bellState.pulseRing.material.opacity = 0; }
         else { this.bellState.pulseRing.scale.setScalar(1 + pt * 14); this.bellState.pulseRing.material.opacity = (1 - pt) * 0.42; }
       }
+      if (this.bellState.cinematicTimer > 0) this.bellState.cinematicTimer = Math.max(0, this.bellState.cinematicTimer - delta);
+      if (this.bellState.constellationGroup && this.bellState.constellationGroup.visible && this.bellState.constellationAlpha < 1.0) {
+        this.bellState.constellationAlpha = Math.min(1.0, this.bellState.constellationAlpha + delta * 0.38);
+        if (this.bellState.constellationMat) this.bellState.constellationMat.opacity = this.bellState.constellationAlpha * 0.96;
+        if (this.bellState.constellationLineMat) this.bellState.constellationLineMat.opacity = this.bellState.constellationAlpha * 0.65;
+      }
 
       for (let i = 0; i < 3; i++) {
         const target = -Math.PI * 0.5 - (this.puzzleState.dialIndices[i] + 0.5) * (Math.PI * 0.5);
         this.puzzleState.dialCurrentAngles[i] += (target - this.puzzleState.dialCurrentAngles[i]) * Math.min(1, delta * 9.0);
         if (this.puzzleState.dialMeshes[i]) this.puzzleState.dialMeshes[i].rotation.y = this.puzzleState.dialCurrentAngles[i];
       }
-      if (this.puzzleState.solved && this.puzzleState.cityIllumT < 1.0) {
-        this.puzzleState.cityIllumT = Math.min(1.0, this.puzzleState.cityIllumT + delta * 0.5);
-        const t = this.puzzleState.cityIllumT;
-        for (const cm of this.conduitMats) { cm.color.setHex(0xd99b26); cm.emissive.setHex(0xb45309); cm.emissiveIntensity = 0.20 + t * 0.52; }
-        for (const bm of this.avenueBraziers) { bm.emissive.setHex(0xfbbf24); bm.emissiveIntensity = Math.max(bm.emissiveIntensity, 0.25 + t * 0.95); }
-        if (this.puzzleState.spireGroup) { this.puzzleState.spireGroup.position.y = 1.4 + t * 1.9; this.puzzleState.spireGroup.rotation.y += delta * 1.2; }
-        if (this.puzzleState.spireOrb) { this.puzzleState.spireOrb.material.emissive.setHex(0xfbbf24); this.puzzleState.spireOrb.material.emissiveIntensity = 0.4 + t * 1.1; }
+      if (this.puzzleState.solved) {
+        if (this.puzzleState.cityIllumT < 1.0) {
+          this.puzzleState.cityIllumT = Math.min(1.0, this.puzzleState.cityIllumT + delta * 0.5);
+          const t = this.puzzleState.cityIllumT;
+          for (const cm of this.conduitMats) { cm.color.setHex(0xd99b26); cm.emissive.setHex(0xb45309); cm.emissiveIntensity = 0.20 + t * 0.55; }
+          for (const bm of this.avenueBraziers) { bm.emissive.setHex(0xfbbf24); bm.emissiveIntensity = Math.max(bm.emissiveIntensity, 0.25 + t * 0.95); }
+          if (this.puzzleState.spireGroup) { this.puzzleState.spireGroup.position.y = 1.4 + t * 1.9; this.puzzleState.spireGroup.rotation.y += delta * 1.2; }
+          if (this.puzzleState.spireOrb) { this.puzzleState.spireOrb.material.emissive.setHex(0xfbbf24); this.puzzleState.spireOrb.material.emissiveIntensity = 0.4 + t * 1.1; }
+        }
+        if (this.puzzleState.orbitSymbolsGroup) this.puzzleState.orbitSymbolsGroup.rotation.y += delta * 0.55;
       }
 
       for (const kb of this.cityKelp) kb.rotation.z = Math.sin(elapsed * 1.2 + kb.userData.phase) * 0.16;
       for (const fish of this.cityFish) {
-        const fd = fish.userData;
-        let speedBoost = 1.0;
+        const fd = fish.userData; let speedBoost = 1.0;
         let tx = fd.cx + Math.cos(fd.ang) * fd.rx, tz = fd.cz + Math.sin(fd.ang) * fd.rz;
         if (this.bellState.fishScatterTimer > 0) speedBoost = 2.6;
         else if (this.coralState.fishAttractTimer > 0 && this.coralState.fishAttractTarget) {
@@ -2151,35 +2085,50 @@
         }
         fd.ang += fd.spd * speedBoost * delta;
         const ny = fd.cy + Math.sin(elapsed * 1.2 + fd.phase) * 0.7;
-        const dx = tx - fish.position.x, dz = tz - fish.position.z;
-        fish.position.set(tx, ny, tz);
+        const dx = tx - fish.position.x, dz = tz - fish.position.z; fish.position.set(tx, ny, tz);
         if (dx * dx + dz * dz > 0.0001) fish.rotation.y = Math.atan2(dx, dz);
         fd.tailPivot.rotation.y = Math.sin(elapsed * 8.5 * speedBoost + fd.phase) * 0.45;
       }
       for (const jf of this.cityJellies) {
         const jd = jf.userData, p = Math.max(0, Math.sin(elapsed * 1.4 + jd.phase));
-        jf.scale.set(1 - p * 0.14, 1 + p * 0.2, 1 - p * 0.14);
-        jf.position.y = jd.baseY + Math.sin(elapsed * 0.55 + jd.phase) * 1.4;
+        jf.scale.set(1 - p * 0.14, 1 + p * 0.2, 1 - p * 0.14); jf.position.y = jd.baseY + Math.sin(elapsed * 0.55 + jd.phase) * 1.4;
       }
     }
 
     snapExplorerCamera() {
       const fwdX = Math.cos(this.camYaw), fwdZ = Math.sin(this.camYaw);
-      const ax = this.playerPos.x, ay = this.playerPos.y + 1.55, az = this.playerPos.z;
-      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 2.0 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
+      const ax = this.playerPos.x, ay = this.playerPos.y + 1.50, az = this.playerPos.z;
+      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 1.9 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
       this.camCurrentWorld.set(safe.x, safe.y, safe.z).applyMatrix4(this.cityMatrix);
       this.camLookWorld.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
-      this.camera.position.copy(this.camCurrentWorld);
-      this.camera.lookAt(this.camLookWorld);
+      this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
     }
 
     updatePlayerAndCamera(delta, elapsed) {
       if (!this.active) return;
 
+      // Cinematic Guardian Memory Camera
       if (this.guardianState.playingSeq) {
         this._vCamTarget.set(42.0, 4.4, -15.5).applyMatrix4(this.cityMatrix);
         this._vLookTarget.set(47.0, 5.8, -28.0).applyMatrix4(this.cityMatrix);
         const d = 1.0 - Math.exp(-3.4 * delta);
+        this.camCurrentWorld.lerp(this._vCamTarget, d); this.camLookWorld.lerp(this._vLookTarget, d);
+        this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
+        this.evaluateNearbyInteraction();
+        return;
+      }
+
+      // Cinematic Bell Close-Up + Sky Reveal for ESTELLE Constellation
+      if (this.bellState.cinematicTimer > 0) {
+        const firstHalf = this.bellState.cinematicTimer > 2.3;
+        if (firstHalf) {
+          this._vCamTarget.set(95.5, 6.2, 2.5).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(104.0, 6.8, 0.0).applyMatrix4(this.cityMatrix);
+        } else {
+          this._vCamTarget.set(74.0, 8.2, 0.0).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(98.0, 24.8, 0.0).applyMatrix4(this.cityMatrix);
+        }
+        const d = 1.0 - Math.exp(-2.8 * delta);
         this.camCurrentWorld.lerp(this._vCamTarget, d); this.camLookWorld.lerp(this._vLookTarget, d);
         this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
         this.evaluateNearbyInteraction();
@@ -2197,7 +2146,7 @@
 
       const len = Math.hypot(inFwd, inStrafe);
       const isRun = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
-      const targetSpd = len > 0.08 ? (isRun ? 11.0 : 6.6) : 0.0;
+      const targetSpd = len > 0.08 ? (isRun ? 10.8 : 6.4) : 0.0;
       this.moveSpeedCurrent += (targetSpd - this.moveSpeedCurrent) * Math.min(1, delta * 9.5);
 
       if (len > 0.08) {
@@ -2210,49 +2159,42 @@
 
         const targetYaw = Math.atan2(vx, vz);
         let diff = targetYaw - this.playerYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
+        while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
         this.playerYaw += diff * Math.min(1, delta * 11.0);
         this.walkCycle += delta * this.moveSpeedCurrent * 1.38;
       }
 
       const floorY = this.computeFloorHeight(this.playerPos.x, this.playerPos.z);
       this.playerPos.y += (floorY - this.playerPos.y) * Math.min(1, delta * 14.0);
-      this.playerGroup.position.copy(this.playerPos);
-      this.playerGroup.rotation.y = this.playerYaw;
+      this.playerGroup.position.copy(this.playerPos); this.playerGroup.rotation.y = this.playerYaw;
 
-      const p = this.playerParts;
-      const moveRatio = Math.min(1.0, this.moveSpeedCurrent / 6.6);
-      const runRatio = Math.max(0.0, (this.moveSpeedCurrent - 6.6) / 4.4);
-      const swingAmp = 0.52 + runRatio * 0.34, sWave = Math.sin(this.walkCycle), cWave = Math.cos(this.walkCycle);
-      const breath = Math.sin(elapsed * 2.1) * 0.025;
-      p.spine.rotation.x = THREE.MathUtils.lerp(breath, 0.08 + runRatio * 0.14, moveRatio);
-      p.pelvis.position.y = 0.88 + Math.abs(cWave) * 0.04 * moveRatio;
-      p.headPivot.rotation.y = Math.sin(elapsed * 0.7) * 0.06 * (1 - moveRatio);
-
-      p.leftLeg.hip.rotation.x = sWave * swingAmp * moveRatio;
-      p.rightLeg.hip.rotation.x = -sWave * swingAmp * moveRatio;
-      p.leftLeg.knee.rotation.x = Math.max(0, -cWave) * (0.65 + runRatio * 0.4) * moveRatio;
-      p.rightLeg.knee.rotation.x = Math.max(0, cWave) * (0.65 + runRatio * 0.4) * moveRatio;
+      const p = this.playerParts, moveRatio = Math.min(1.0, this.moveSpeedCurrent / 6.4), runRatio = Math.max(0.0, (this.moveSpeedCurrent - 6.4) / 4.4);
+      const swingAmp = 0.50 + runRatio * 0.34, sWave = Math.sin(this.walkCycle), cWave = Math.cos(this.walkCycle);
+      p.spine.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 2.1) * 0.025, 0.07 + runRatio * 0.12, moveRatio);
+      p.pelvis.position.y = 0.86 + Math.abs(cWave) * 0.038 * moveRatio;
+      p.headPivot.rotation.y = Math.sin(elapsed * 0.7) * 0.05 * (1 - moveRatio);
+      if (p.tailPivot) {
+        p.tailPivot.rotation.x = 0.15 + moveRatio * 0.38 + Math.sin(this.walkCycle * 2.0) * 0.14 * moveRatio;
+        p.tailPivot.rotation.z = sWave * 0.12 * moveRatio;
+      }
+      p.leftLeg.hip.rotation.x = sWave * swingAmp * moveRatio; p.rightLeg.hip.rotation.x = -sWave * swingAmp * moveRatio;
+      p.leftLeg.knee.rotation.x = Math.max(0, -cWave) * (0.65 + runRatio * 0.4) * moveRatio; p.rightLeg.knee.rotation.x = Math.max(0, cWave) * (0.65 + runRatio * 0.4) * moveRatio;
 
       if (this.interactAnim.type && this.interactAnim.timer < this.interactAnim.duration) {
         this.interactAnim.timer += delta;
         const it = Math.sin((this.interactAnim.timer / this.interactAnim.duration) * Math.PI);
-        if (this.interactAnim.type === 'pickup') { p.spine.rotation.x = it * 0.55; p.rightArm.shoulder.rotation.x = -it * 1.15; p.rightArm.elbow.rotation.x = -it * 0.35; }
-        else if (this.interactAnim.type === 'hand_seal' || this.interactAnim.type === 'inspect') { p.rightArm.shoulder.rotation.x = -it * 1.35; p.rightArm.elbow.rotation.x = -it * 0.30; }
+        if (this.interactAnim.type === 'hand_seal' || this.interactAnim.type === 'inspect') { p.rightArm.shoulder.rotation.x = -it * 1.35; p.rightArm.elbow.rotation.x = -it * 0.30; }
         else if (this.interactAnim.type === 'wheel_turn') { p.leftArm.shoulder.rotation.x = -it * 1.2; p.rightArm.shoulder.rotation.x = -it * 1.2; p.spine.rotation.y = Math.sin(it * 4.0) * 0.22; }
         else if (this.interactAnim.type === 'pull_bell') { p.rightArm.shoulder.rotation.x = -it * 2.2; p.leftArm.shoulder.rotation.x = -it * 1.8; }
       } else {
         this.interactAnim.type = null; p.spine.rotation.y = 0;
-        p.leftArm.shoulder.rotation.x = -sWave * swingAmp * 0.72 * moveRatio;
-        p.rightArm.shoulder.rotation.x = sWave * swingAmp * 0.72 * moveRatio;
-        p.leftArm.elbow.rotation.x = -0.18 - Math.max(0, sWave) * 0.35 * moveRatio;
-        p.rightArm.elbow.rotation.x = -0.18 - Math.max(0, -sWave) * 0.35 * moveRatio;
+        p.leftArm.shoulder.rotation.x = -sWave * swingAmp * 0.70 * moveRatio; p.rightArm.shoulder.rotation.x = sWave * swingAmp * 0.70 * moveRatio;
+        p.leftArm.elbow.rotation.x = -0.18 - Math.max(0, sWave) * 0.35 * moveRatio; p.rightArm.elbow.rotation.x = -0.18 - Math.max(0, -sWave) * 0.35 * moveRatio;
       }
 
       const fwdX = Math.cos(this.camYaw), fwdZ = Math.sin(this.camYaw);
-      const ax = this.playerPos.x, ay = this.playerPos.y + 1.55, az = this.playerPos.z;
-      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 2.0 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
+      const ax = this.playerPos.x, ay = this.playerPos.y + 1.50, az = this.playerPos.z;
+      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 1.9 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
       this._vCamTarget.set(safe.x, safe.y, safe.z).applyMatrix4(this.cityMatrix);
       this._vLookTarget.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
 
@@ -2321,8 +2263,7 @@
     dispose() {
       this.disposed = true;
       this.stopOceanAmbience();
-      window.removeEventListener('keydown', this._onKeyDown);
-      window.removeEventListener('keyup', this._onKeyUp);
+      window.removeEventListener('keydown', this._onKeyDown); window.removeEventListener('keyup', this._onKeyUp);
       const canvas = this.engine.renderer && this.engine.renderer.domElement;
       if (canvas && this._onCanvasDown) canvas.removeEventListener('pointerdown', this._onCanvasDown);
       if (this._onCanvasMove) window.removeEventListener('pointermove', this._onCanvasMove);
