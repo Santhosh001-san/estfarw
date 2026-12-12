@@ -1243,99 +1243,339 @@
     // ------------------------------------------------------------------------
     // 12. FEMALE EXPLORER CHARACTER (Natural Female Proportions + Pony Tail)
     // ------------------------------------------------------------------------
+    // ------------------------------------------------------------------------
+    // 12. REALISTIC FEMALE EXPLORER CHARACTER ("Estelle")
+    // ------------------------------------------------------------------------
     buildFemaleExplorerCharacter(mats) {
       const g = new THREE.Group(); g.visible = false;
 
-      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x19314a, roughness: 0.62, metalness: 0.12, envMapIntensity: 0.28 }));
-      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x141e2b, roughness: 0.78, metalness: 0.06, envMapIntensity: 0.22 }));
-      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x522e1a, roughness: 0.65, metalness: 0.10, envMapIntensity: 0.24 }));
-      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xebb796, roughness: 0.64, envMapIntensity: 0.22 }));
-      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x261813, roughness: 0.76, envMapIntensity: 0.22 }));
+      // Procedural High-Detail Character Textures (warm natural skin, crisp iris, silky hair, tailored wool coat)
+      const skinC = document.createElement('canvas'); skinC.width = 256; skinC.height = 256;
+      const skCtx = skinC.getContext('2d');
+      skCtx.fillStyle = '#d69878'; skCtx.fillRect(0, 0, 256, 256);
+      const blushL = skCtx.createRadialGradient(84, 152, 4, 84, 152, 34);
+      blushL.addColorStop(0, 'rgba(210, 112, 108, 0.28)'); blushL.addColorStop(1, 'rgba(210, 112, 108, 0)');
+      skCtx.fillStyle = blushL; skCtx.fillRect(46, 114, 76, 76);
+      const blushR = skCtx.createRadialGradient(172, 152, 4, 172, 152, 34);
+      blushR.addColorStop(0, 'rgba(210, 112, 108, 0.28)'); blushR.addColorStop(1, 'rgba(210, 112, 108, 0)');
+      skCtx.fillStyle = blushR; skCtx.fillRect(134, 114, 76, 76);
+      const skinTex = this.trackTex(new THREE.CanvasTexture(skinC)); skinTex.encoding = THREE.sRGBEncoding;
+
+      // Full-disc iris texture for flat/convex iris disc (sclera is separate clean mesh!)
+      const eyeC = document.createElement('canvas'); eyeC.width = 128; eyeC.height = 128;
+      const eCtx = eyeC.getContext('2d');
+      eCtx.clearRect(0, 0, 128, 128);
+      const irisG = eCtx.createRadialGradient(64, 64, 6, 64, 64, 62);
+      irisG.addColorStop(0.0, '#120a07');
+      irisG.addColorStop(0.36, '#180e0a');
+      irisG.addColorStop(0.40, '#6a4028');
+      irisG.addColorStop(0.76, '#432515');
+      irisG.addColorStop(0.96, '#1f1009');
+      irisG.addColorStop(1.0, '#180c06');
+      eCtx.fillStyle = irisG; eCtx.beginPath(); eCtx.arc(64, 64, 62, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      eCtx.beginPath(); eCtx.arc(46, 44, 11, 0, Math.PI * 2); eCtx.fill();
+      eCtx.beginPath(); eCtx.arc(80, 78, 4.5, 0, Math.PI * 2); eCtx.fill();
+      const eyeTex = this.trackTex(new THREE.CanvasTexture(eyeC)); eyeTex.encoding = THREE.sRGBEncoding;
+
+      const hairC = document.createElement('canvas'); hairC.width = 256; hairC.height = 256;
+      const hCtx = hairC.getContext('2d');
+      hCtx.fillStyle = '#22140f'; hCtx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 420; i++) {
+        const hx = (i * 53) % 256;
+        hCtx.strokeStyle = (i % 3 === 0) ? 'rgba(78, 50, 35, 0.42)' : 'rgba(22, 12, 9, 0.55)';
+        hCtx.lineWidth = 1.2 + (i % 3) * 0.5;
+        hCtx.beginPath(); hCtx.moveTo(hx, 0);
+        hCtx.bezierCurveTo(hx + ((i % 2) ? 6 : -6), 85, hx - ((i % 2) ? 5 : -5), 170, hx, 256);
+        hCtx.stroke();
+      }
+      const hairTex = this.trackTex(new THREE.CanvasTexture(hairC)); hairTex.encoding = THREE.sRGBEncoding;
+
+      const coatC = document.createElement('canvas'); coatC.width = 256; coatC.height = 256;
+      const cCtx = coatC.getContext('2d');
+      cCtx.fillStyle = '#1b3d5c'; cCtx.fillRect(0, 0, 256, 256);
+      cCtx.strokeStyle = 'rgba(13, 30, 48, 0.42)'; cCtx.lineWidth = 1.2;
+      for (let i = -256; i < 512; i += 6) {
+        cCtx.beginPath(); cCtx.moveTo(i, 0); cCtx.lineTo(i + 256, 256); cCtx.stroke();
+      }
+      cCtx.strokeStyle = 'rgba(218, 178, 96, 0.35)'; cCtx.lineWidth = 2;
+      cCtx.strokeRect(124, 6, 8, 244);
+      const coatTex = this.trackTex(new THREE.CanvasTexture(coatC)); coatTex.encoding = THREE.sRGBEncoding;
+
+      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, roughness: 0.58, metalness: 0.08, envMapIntensity: 0.24 }));
+      const skirtMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, color: 0x20476b, roughness: 0.58, metalness: 0.08, envMapIntensity: 0.24 }));
+      const scarfMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.14 }));
+      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.18 }));
+      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.48, metalness: 0.12, envMapIntensity: 0.26 }));
+      const soleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.85, metalness: 0.04 }));
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.66, metalness: 0.0, envMapIntensity: 0.08 }));
+      const facePlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd69878, roughness: 0.66, metalness: 0.0, envMapIntensity: 0.08 }));
+      const lipMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xa64d56, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.12 }));
+      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.44, metalness: 0.07, envMapIntensity: 0.22 }));
+      const scleraMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf5f1ed, roughness: 0.24, metalness: 0.01, envMapIntensity: 0.14 }));
+      const irisMat = this.trackMat(new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.12, metalness: 0.02, envMapIntensity: 0.30 }));
+      const lashMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1c120d, roughness: 0.65 }));
 
       // Ground Contact Shadow Disc
-      const shadMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x040b14, transparent: true, opacity: 0.42, depthWrite: false }));
-      const shad = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.42, 16)), shadMat);
+      const shadMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x040b14, transparent: true, opacity: 0.44, depthWrite: false }));
+      const shad = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.42, 18)), shadMat);
       shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.03;
       g.add(shad);
 
-      const pelvis = new THREE.Group(); pelvis.position.y = 0.86;
-      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.165, 0.195, 0.22, 14)), trouserMat);
-      hipMesh.scale.set(1.16, 1, 0.88);
-      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.172, 0.172, 0.06, 14)), leatherMat);
-      belt.scale.set(1.14, 1, 0.86); belt.position.y = 0.10;
-      const buckle = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.07, 0.055, 0.04)), mats.gold); buckle.position.set(0, 0.10, 0.15);
-      pelvis.add(hipMesh, belt, buckle);
+      // Anatomically Proportioned Female Pelvis & Pleated Coat Skirt Hem (y = 0.87)
+      const pelvis = new THREE.Group(); pelvis.position.y = 0.87;
+      const hipPts = [
+        new THREE.Vector2(0.162, -0.10),
+        new THREE.Vector2(0.145, -0.02),
+        new THREE.Vector2(0.122, 0.06),
+        new THREE.Vector2(0.112, 0.11)
+      ];
+      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(hipPts, 22)), trouserMat);
+      hipMesh.scale.set(1.12, 1, 0.86);
+      const skirtPts = [
+        new THREE.Vector2(0.228, -0.18),
+        new THREE.Vector2(0.204, -0.07),
+        new THREE.Vector2(0.162, 0.04),
+        new THREE.Vector2(0.132, 0.11)
+      ];
+      const skirtMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(skirtPts, 24)), skirtMat);
+      skirtMesh.scale.set(1.10, 1, 0.84);
+      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.136, 0.142, 0.052, 22)), leatherMat);
+      belt.scale.set(1.08, 1, 0.82); belt.position.y = 0.11;
+      const buckle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.028, 0.008, 8, 16)), mats.gold);
+      buckle.position.set(0, 0.11, 0.122);
+      pelvis.add(hipMesh, skirtMesh, belt, buckle);
 
-      // Tailored Female Coat Silhouette (tapered slender waist + flared lower coat hem)
+      // Contoured Feminine Upper Torso, Silk Collar Scarf & Delicate Coat Details
       const spine = new THREE.Group(); spine.position.y = 0.11;
       const torsoPts = [
-        new THREE.Vector2(0.215, -0.14), // Flared lower coat hem over hips
-        new THREE.Vector2(0.145, 0.12),  // Tapered natural waist
-        new THREE.Vector2(0.195, 0.36),  // Contoured upper torso
-        new THREE.Vector2(0.185, 0.48),  // Narrow feminine shoulders
-        new THREE.Vector2(0.095, 0.55)   // Collar taper
+        new THREE.Vector2(0.134, 0.00),  // Slender fitted waist
+        new THREE.Vector2(0.142, 0.12),  // Midrib curve
+        new THREE.Vector2(0.174, 0.27),  // Natural bust contour
+        new THREE.Vector2(0.172, 0.40),  // Upper chest & collarbone
+        new THREE.Vector2(0.154, 0.47),  // Graceful sloped feminine shoulders
+        new THREE.Vector2(0.074, 0.54)   // Neck collar blend
       ];
-      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 16)), coatMat);
-      torsoMesh.scale.set(1.08, 1, 0.78);
+      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 26)), coatMat);
+      torsoMesh.scale.set(1.06, 1, 0.78);
 
-      const collar = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.115, 0.028, 8, 16)), mats.bronze);
-      collar.rotation.x = Math.PI * 0.5; collar.position.y = 0.54;
-      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.215, 0.02, 6, 18)), leatherMat);
-      xStrap.rotation.set(0.35, 0, 0.72); xStrap.position.set(0, 0.30, 0);
-      const pack = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.072, 0.072, 0.30, 12)), mats.bronze);
-      pack.position.set(0, 0.32, -0.16);
-      const lamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.038, 8, 8)), mats.amberGlow);
-      lamp.position.set(0.14, 0.50, 0.12);
-      spine.add(torsoMesh, collar, xStrap, pack, lamp);
+      // Smooth Tailored Peacoat Buttons & Lapel Framing (no separate bolted chest spheres)
+      for (const side of [-1, 1]) {
+        for (let bi = 0; bi < 3; bi++) {
+          const btn = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.011, 8, 6)), mats.gold);
+          btn.position.set(side * 0.038, 0.09 + bi * 0.105, 0.122 + (bi === 2 ? 0.014 : 0));
+          spine.add(btn);
+        }
+      }
 
-      // Sculpted Head, Delicate Facial Features & Animated Low Tied Ponytail
-      const headPivot = new THREE.Group(); headPivot.position.y = 0.57;
-      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.055, 0.065, 0.10, 10)), skinMat); neck.position.y = 0.04;
-      const cranium = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.132, 16, 14)), skinMat);
-      cranium.scale.set(0.86, 1.08, 0.94); cranium.position.y = 0.18;
-      const nose = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.022, 0.044, 0.036)), skinMat); nose.position.set(0, 0.17, 0.128);
-      const hairCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.142, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68)), hairMat);
-      hairCap.scale.set(0.92, 1.05, 1.04); hairCap.rotation.x = -0.26; hairCap.position.set(0, 0.20, -0.02);
+      // Soft Ivory Silk Collar Cowl + Graceful Gold Crescent Pin (flush with coat chest)
+      const scarfCowl = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.086, 0.022, 10, 22)), scarfMat);
+      scarfCowl.rotation.x = Math.PI * 0.48; scarfCowl.scale.set(1.06, 1.0, 0.92); scarfCowl.position.set(0, 0.505, 0.012);
+      const lapelPin = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.015, 0.0038, 6, 14, Math.PI * 1.35)), mats.gold);
+      lapelPin.position.set(-0.046, 0.425, 0.132); lapelPin.rotation.z = 0.65;
 
-      // Flowing Sculpted Ponytail (rotates smoothly with walk/run motion)
-      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.16, -0.14);
-      const ponytail = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.068, 0.36, 10)), hairMat);
-      ponytail.rotation.x = -0.35; ponytail.position.set(0, -0.16, -0.06);
-      const hairBand = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.048, 0.015, 6, 12)), mats.gold);
-      tailPivot.add(ponytail, hairBand);
-      headPivot.add(neck, cranium, nose, hairCap, tailPivot);
+      // Crossbody Explorer Satchel Strap + Compact Brass Breather Cylinder on Back (-Z)
+      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.184, 0.013, 8, 22)), leatherMat);
+      xStrap.rotation.set(0.32, 0, 0.72); xStrap.scale.set(1.04, 1.0, 0.78); xStrap.position.set(0, 0.27, 0);
+      for (const side of [-1, 1]) {
+        const vial = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.024, 0.024, 0.19, 12)), mats.bronze);
+        vial.position.set(side * 0.034, 0.29, -0.132);
+        const cap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.024, 10, 8)), mats.gold);
+        cap.position.set(side * 0.034, 0.385, -0.132);
+        spine.add(vial, cap);
+      }
+      spine.add(torsoMesh, scarfCowl, lapelPin, xStrap);
+
+      // Sculpted Head, Delicate Jawline, Expressive Natural Eyes, Nose, Lips & Flush Hair Waves
+      const headPivot = new THREE.Group(); headPivot.position.y = 0.515;
+      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.041, 0.049, 0.098, 14)), facePlainMat);
+      neck.position.y = 0.042;
+
+      // Anatomical Skull -> Temple -> Cheek -> Delicate Tapered Chin Profile (LatheGeometry)
+      const headPts = [
+        new THREE.Vector2(0.002, 0.068), // Delicate chin point
+        new THREE.Vector2(0.048, 0.082), // Soft jawline curve
+        new THREE.Vector2(0.088, 0.122), // Lower cheeks
+        new THREE.Vector2(0.108, 0.172), // Cheekbones & eye line
+        new THREE.Vector2(0.112, 0.225), // Temples & forehead
+        new THREE.Vector2(0.092, 0.272), // Upper crown curve
+        new THREE.Vector2(0.002, 0.296)  // Crown apex
+      ];
+      const cranium = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(headPts, 24)), skinMat);
+      cranium.scale.set(0.84, 1.0, 0.94);
+
+      // Refined Nose Bridge + Soft Tip (+Z)
+      const noseBridge = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.006, 0.010, 0.032, 8)), facePlainMat);
+      noseBridge.rotation.x = -0.32; noseBridge.position.set(0, 0.163, 0.101);
+      const noseTip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.010, 10, 8)), facePlainMat);
+      noseTip.scale.set(1.05, 0.85, 0.95); noseTip.position.set(0, 0.148, 0.109);
+
+      // Natural Rose-Satin Upper & Lower Lips (+Z)
+      const upperLip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.018, 10, 8)), lipMat);
+      upperLip.scale.set(1.28, 0.34, 0.56); upperLip.position.set(0, 0.119, 0.096);
+      const lowerLip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.016, 10, 8)), lipMat);
+      lowerLip.scale.set(1.12, 0.36, 0.56); lowerLip.position.set(0, 0.112, 0.095);
+
+      // Calm Expressive Human Eyes: Natural White Sclera + Larger Hazel Iris + Relaxed Upper Lid + Delicate Lash Line
+      const eyelids = [];
+      for (const side of [-1, 1]) {
+        const sclera = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0145, 14, 12)), scleraMat);
+        sclera.scale.set(1.18, 0.72, 0.72);
+        sclera.position.set(side * 0.034, 0.178, 0.090);
+        headPivot.add(sclera);
+
+        const iris = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.0082, 16)), irisMat);
+        iris.position.set(side * 0.034, 0.177, 0.1008);
+        iris.rotation.y = side * 0.12;
+        headPivot.add(iris);
+
+        // Relaxed natural upper eyelid overlapping top ~25% of iris for a warm gentle gaze
+        const lid = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0156, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.46)), facePlainMat);
+        lid.scale.set(1.19, 0.82, 0.78);
+        lid.rotation.x = -0.14;
+        lid.position.set(side * 0.034, 0.180, 0.090);
+        headPivot.add(lid);
+        eyelids.push(lid);
+
+        // Subtle delicate dark lash curve hugging the lid margin
+        const lashCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.022, 0.181, 0.097),
+          new THREE.Vector3(side * 0.034, 0.184, 0.101),
+          new THREE.Vector3(side * 0.046, 0.180, 0.095)
+        ]);
+        const lashRim = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lashCurve, 8, 0.0014, 5, false)), lashMat);
+        headPivot.add(lashRim);
+
+        // Delicate Arched Eyebrow cleanly above eye socket
+        const browCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.019, 0.195, 0.096),
+          new THREE.Vector3(side * 0.035, 0.201, 0.094),
+          new THREE.Vector3(side * 0.052, 0.195, 0.085)
+        ]);
+        const brow = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(browCurve, 10, 0.0022, 6, false)), lashMat);
+        headPivot.add(brow);
+
+        // Soft Ear
+        const ear = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.018, 8, 8)), facePlainMat);
+        ear.scale.set(0.45, 1.15, 0.75); ear.position.set(side * 0.090, 0.165, -0.005);
+        headPivot.add(ear);
+
+        // Forehead Swept Bangs + Temple Waves hugging the scalp/temples seamlessly with zero bald strip
+        const bangCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.004, 0.268, 0.072),
+          new THREE.Vector3(side * 0.048, 0.246, 0.084),
+          new THREE.Vector3(side * 0.078, 0.212, 0.056),
+          new THREE.Vector3(side * 0.080, 0.155, -0.015),
+          new THREE.Vector3(side * 0.025, 0.152, -0.102)
+        ]);
+        const bangWave = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangCurve, 16, 0.018, 8, false)), hairMat);
+        headPivot.add(bangWave);
+      }
+
+      // Sculpted Hair Crown + Smooth Back Occiput covering upper temples seamlessly above forehead hairline
+      const hairCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.121, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52)), hairMat);
+      hairCap.scale.set(0.89, 1.03, 0.98); hairCap.rotation.x = -0.19; hairCap.position.set(0, 0.195, -0.008);
+      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.108, 16, 12)), hairMat);
+      hairBack.scale.set(0.86, 0.98, 0.88); hairBack.position.set(0, 0.175, -0.032);
+
+      // Two-Joint Articulated Sculpted Wavy Ponytail (-Z) with seamless upper->lower overlap
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.155, -0.112);
+      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.032, 0.0085, 8, 16)), mats.gold);
+      const upperTailPts = [
+        new THREE.Vector2(0.026, 0.00),
+        new THREE.Vector2(0.046, -0.05),
+        new THREE.Vector2(0.052, -0.13),
+        new THREE.Vector2(0.041, -0.21)
+      ];
+      const upperTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(upperTailPts, 14)), hairMat);
+      upperTail.scale.set(1.04, 1.0, 0.78); upperTail.rotation.x = -0.26; upperTail.position.set(0, -0.01, -0.02);
+
+      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.195, -0.068);
+      const lowerTailPts = [
+        new THREE.Vector2(0.040, 0.01),
+        new THREE.Vector2(0.036, -0.09),
+        new THREE.Vector2(0.022, -0.18),
+        new THREE.Vector2(0.004, -0.25)
+      ];
+      const lowerTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(lowerTailPts, 12)), hairMat);
+      lowerTail.scale.set(1.0, 1.0, 0.72); lowerTail.rotation.x = -0.18;
+      tailMidPivot.add(lowerTail);
+      tailPivot.add(hairClasp, upperTail, tailMidPivot);
+
+      headPivot.add(neck, cranium, noseBridge, noseTip, upperLip, lowerLip, hairCap, hairBack, tailPivot);
       spine.add(headPivot);
 
+      // Jointed Contoured Arms & Sculpted Feminine Hands (palm + tapered fingers + thumb)
       const makeArm = (side) => {
-        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.21, 0.46, 0);
-        shoulder.add(new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.058, 10, 8)), coatMat));
-        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.042, 0.26, 10)), coatMat); upper.position.y = -0.13;
-        const elbow = new THREE.Group(); elbow.position.y = -0.26;
-        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.034, 0.22, 10)), coatMat); forearm.position.y = -0.11;
-        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.040, 0.045, 10)), leatherMat); cuff.position.y = -0.20;
-        const hand = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.036, 8, 8)), skinMat); hand.scale.set(0.85, 1.2, 0.7); hand.position.y = -0.24;
-        elbow.add(forearm, cuff, hand); shoulder.add(upper, elbow); spine.add(shoulder);
+        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.172, 0.455, 0);
+        shoulder.rotation.z = side * 0.075;
+        shoulder.add(new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10)), coatMat));
+        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.033, 0.25, 12)), coatMat); upper.position.y = -0.125;
+        const elbowJoint = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.033, 10, 8)), coatMat); elbowJoint.position.y = -0.25;
+        const elbow = new THREE.Group(); elbow.position.y = -0.25;
+        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.027, 0.21, 12)), coatMat); forearm.position.y = -0.105;
+        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.034, 0.036, 12)), scarfMat); cuff.position.y = -0.195;
+
+        const handGrp = new THREE.Group(); handGrp.position.y = -0.228;
+        const wrist = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.021, 0.024, 0.026, 8)), facePlainMat);
+        const palm = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.027, 10, 8)), facePlainMat);
+        palm.scale.set(0.65, 1.15, 0.95); palm.position.y = -0.024;
+        const fingers = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.018, 0.011, 0.052, 8)), facePlainMat);
+        fingers.scale.set(0.68, 1.0, 0.92); fingers.position.y = -0.058;
+        const thumb = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.008, 0.006, 0.032, 6)), facePlainMat);
+        thumb.position.set(0, -0.025, 0.022); thumb.rotation.x = 0.55;
+        handGrp.add(wrist, palm, fingers, thumb);
+
+        elbow.add(forearm, cuff, handGrp); shoulder.add(upper, elbowJoint, elbow); spine.add(shoulder);
         return { shoulder, elbow };
       };
       const leftArm = makeArm(-1), rightArm = makeArm(1);
       pelvis.add(spine);
 
+      // Anatomically Contoured Legs (Thigh -> Knee -> Calf -> Fitted Knee-High Leather Boots)
+      const thighPts = [
+        new THREE.Vector2(0.047, -0.39),
+        new THREE.Vector2(0.056, -0.20),
+        new THREE.Vector2(0.070, 0.00)
+      ];
+      const thighGeo = this.trackGeom(new THREE.LatheGeometry(thighPts, 14));
+      const calfPts = [
+        new THREE.Vector2(0.034, -0.34),
+        new THREE.Vector2(0.049, -0.16),
+        new THREE.Vector2(0.046, 0.00)
+      ];
+      const calfGeo = this.trackGeom(new THREE.LatheGeometry(calfPts, 14));
+
       const makeLeg = (side) => {
-        const hip = new THREE.Group(); hip.position.set(side * 0.095, -0.04, 0);
-        const thigh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.072, 0.056, 0.39, 10)), trouserMat); thigh.position.y = -0.19;
+        const hip = new THREE.Group(); hip.position.set(side * 0.088, -0.04, 0);
+        const thigh = new THREE.Mesh(thighGeo, trouserMat);
+        const kneeJoint = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.047, 10, 8)), trouserMat); kneeJoint.position.y = -0.39;
         const knee = new THREE.Group(); knee.position.y = -0.39;
-        const shin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.054, 0.044, 0.34, 10)), trouserMat); shin.position.y = -0.17;
-        const boot = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.095, 0.10, 0.20)), leatherMat); boot.position.set(0, -0.38, 0.035);
-        knee.add(shin, boot); hip.add(thigh, knee); pelvis.add(hip);
+        const shin = new THREE.Mesh(calfGeo, trouserMat);
+
+        // Sleek Fitted Mid-Calf Riding Boot (+Z toe, modest block heel)
+        const bootShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.040, 0.24, 14)), leatherMat);
+        bootShaft.position.y = -0.26;
+        const bootCuff = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.048, 0.008, 6, 14)), leatherMat);
+        bootCuff.rotation.x = Math.PI * 0.5; bootCuff.position.y = -0.142;
+        const vamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10)), leatherMat);
+        vamp.scale.set(0.92, 0.80, 1.85); vamp.position.set(0, -0.395, 0.038);
+        const heel = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.034, 0.032, 0.032, 10)), soleMat);
+        heel.position.set(0, -0.415, -0.015);
+        const sole = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 0.016, 12)), soleMat);
+        sole.scale.set(0.95, 1, 2.05); sole.position.set(0, -0.422, 0.038);
+
+        knee.add(shin, bootShaft, bootCuff, vamp, heel, sole);
+        hip.add(thigh, kneeJoint, knee); pelvis.add(hip);
         return { hip, knee };
       };
       const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-      const heroLight = new THREE.PointLight(0x93c5fd, 0.85, 14, 1.6); heroLight.position.set(0, 1.65, 0.45);
+      const heroLight = new THREE.PointLight(0xfff1e0, 0.24, 10, 1.5); heroLight.position.set(0.55, 1.98, 1.05);
       g.add(pelvis, heroLight);
 
       this.playerGroup = g;
-      this.playerParts = { pelvis, spine, headPivot, tailPivot, leftArm, rightArm, leftLeg, rightLeg };
+      this.playerParts = { pelvis, spine, headPivot, tailPivot, tailMidPivot, eyelids, leftArm, rightArm, leftLeg, rightLeg };
       this.cityGroup.add(g);
     }
 
@@ -2169,16 +2409,29 @@
       this.playerGroup.position.copy(this.playerPos); this.playerGroup.rotation.y = this.playerYaw;
 
       const p = this.playerParts, moveRatio = Math.min(1.0, this.moveSpeedCurrent / 6.4), runRatio = Math.max(0.0, (this.moveSpeedCurrent - 6.4) / 4.4);
-      const swingAmp = 0.50 + runRatio * 0.34, sWave = Math.sin(this.walkCycle), cWave = Math.cos(this.walkCycle);
-      p.spine.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 2.1) * 0.025, 0.07 + runRatio * 0.12, moveRatio);
-      p.pelvis.position.y = 0.86 + Math.abs(cWave) * 0.038 * moveRatio;
-      p.headPivot.rotation.y = Math.sin(elapsed * 0.7) * 0.05 * (1 - moveRatio);
+      const swingAmp = 0.48 + runRatio * 0.34, sWave = Math.sin(this.walkCycle), cWave = Math.cos(this.walkCycle);
+      p.spine.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 2.1) * 0.022, 0.06 + runRatio * 0.11, moveRatio);
+      p.spine.rotation.z = -sWave * 0.032 * moveRatio;
+      p.pelvis.position.y = 0.87 + Math.abs(cWave) * 0.034 * moveRatio + Math.sin(elapsed * 2.1) * 0.005 * (1 - moveRatio);
+      p.pelvis.rotation.z = sWave * 0.040 * moveRatio;
+      p.pelvis.rotation.y = cWave * 0.055 * moveRatio;
+      p.headPivot.rotation.y = Math.sin(elapsed * 0.65) * 0.055 * (1 - moveRatio);
+      p.headPivot.rotation.x = Math.sin(elapsed * 1.1) * 0.025 * (1 - moveRatio) - p.spine.rotation.x * 0.45;
+      if (p.eyelids) {
+        const blinkPhase = elapsed % 3.9;
+        const blinkClose = (blinkPhase > 3.74) ? Math.sin(((blinkPhase - 3.74) / 0.16) * Math.PI) : 0;
+        for (const lid of p.eyelids) lid.rotation.x = -0.14 + blinkClose * 0.95;
+      }
       if (p.tailPivot) {
-        p.tailPivot.rotation.x = 0.15 + moveRatio * 0.38 + Math.sin(this.walkCycle * 2.0) * 0.14 * moveRatio;
-        p.tailPivot.rotation.z = sWave * 0.12 * moveRatio;
+        p.tailPivot.rotation.x = 0.10 + moveRatio * 0.34 + Math.sin(this.walkCycle * 2.0) * 0.11 * moveRatio + Math.sin(elapsed * 1.5) * 0.03 * (1 - moveRatio);
+        p.tailPivot.rotation.z = sWave * 0.10 * moveRatio;
+      }
+      if (p.tailMidPivot) {
+        p.tailMidPivot.rotation.x = moveRatio * 0.24 + Math.sin(this.walkCycle * 2.0 - 0.85) * 0.14 * moveRatio;
+        p.tailMidPivot.rotation.z = Math.sin(this.walkCycle - 0.85) * 0.12 * moveRatio;
       }
       p.leftLeg.hip.rotation.x = sWave * swingAmp * moveRatio; p.rightLeg.hip.rotation.x = -sWave * swingAmp * moveRatio;
-      p.leftLeg.knee.rotation.x = Math.max(0, -cWave) * (0.65 + runRatio * 0.4) * moveRatio; p.rightLeg.knee.rotation.x = Math.max(0, cWave) * (0.65 + runRatio * 0.4) * moveRatio;
+      p.leftLeg.knee.rotation.x = Math.max(0, -cWave) * (0.62 + runRatio * 0.38) * moveRatio; p.rightLeg.knee.rotation.x = Math.max(0, cWave) * (0.62 + runRatio * 0.38) * moveRatio;
 
       if (this.interactAnim.type && this.interactAnim.timer < this.interactAnim.duration) {
         this.interactAnim.timer += delta;

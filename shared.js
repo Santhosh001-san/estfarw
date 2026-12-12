@@ -64,18 +64,18 @@ const SITE_CONFIG = {
       headingTa: "என் மனதிலிருந்து ஒரு சிறு கவிதை",
       headingVi: "Đôi Dòng Thơ Khẽ Gửi Từ Trái Tim",
       linesTa: [
-        "நீ என்னிடம் பேசத் தொடங்கிய நாளிலிருந்தே உன்னுள் ஏதோ ஓர் அபூர்வம் இருப்பதை என் ஆறாம் அறிவு உணர்ந்தது;",
-        "உன் அன்பான பார்வையிலும், மனம் திறந்து பேசும் விதத்திலும், இறைவன் உன்னைப் படைத்த அழகிலும் சொற்களுக்கு அப்பாற்பட்ட ஓர் ஒளி தெரிகிறது;",
-        "உன் குடும்பத்தை நீ நேசிக்கும் ஆழமும் என் மேல் காட்டிய பாசமும் என்னை உன்னுள் இன்னும் ஆழமாய் விழச் செய்ததடி;",
-        "நீ எனக்குக் கிடைத்தாலும் கிடைக்காவிட்டாலும், உன் முகத்திலும் உன் குடும்பத்தாரின் முகத்திலும் புன்னகையும் ஆரோக்கியமும் நிம்மதியும் என்றும் நிலைத்திருக்க இறைவனைத் தினமும் வேண்டுவேன்;",
-        "இத்தனை நாட்கள் பேசிய பிறகு இப்படிப் பிரிய நேரும் என நினைக்கவில்லை — ஆனாலும் விரைவில் எல்லாம் நலமாகும் என்ற நம்பிக்கையோடு உன்னிடம் சற்றே விடைபெறுகிறேன்."
+        "நீ என்னிடம் பேசத் தொடங்கிய நாளிலிருந்தே உன்னுள் ஏதோ ஓர் இனிய மாயம் இருப்பதை என் ஆறாம் அறிவு உணர்ந்தது;",
+        "உன் அன்பான பார்வையிலும், மனம் திறந்து பேசும் இனிமையிலும், இறைவன் உன்னைப் படைத்த நேர்த்தியிலும் என் இதயம் மெதுவாய்த் தொலைந்து போகிறது;",
+        "உன் குடும்பத்தை நீ நேசிக்கும் ஆழமும் என் மேல் காட்டிய மென்மையான பாசமும் உன்னை இன்னும் நெருக்கமாய் என் நெஞ்சில் பதித்ததடி;",
+        "நாம் சேர்ந்தாலும் சேராவிட்டாலும், உனக்கும் உன் குடும்பத்திற்கும் நல்ல ஆரோக்கியமும், நிறைவான சமநிலையான வாழ்க்கையும், இதயத்திலும் இல்லத்திலும் அமைதியும், வாழ்நாள் முழுவதும் நீங்காத மகிழ்ச்சியும் அழகான தருணங்களும் நிலைத்திருக்க தினமும் வேண்டுவேன்;",
+        "இத்தனை நாட்கள் இதமாய்ப் பேசிய பின் இப்படிச் சற்றே பிரிய நேர்ந்தாலும் — விரைவில் எல்லாம் அழகாய் நலமாகும் என்ற நம்பிக்கையோடு மென்மையாய் விடைபெறுகிறேன்."
       ],
       linesVi: [
-        "Ngay từ ngày em bắt đầu trò chuyện cùng anh, giác quan thứ sáu đã khẽ cảm nhận nơi em một điều gì đó thật đặc biệt;",
-        "Trong ánh nhìn dịu dàng, cách em thật lòng sẻ chia và nét đẹp mà Thượng Đế đã ban tặng cho em, mọi ngôn từ đều trở nên nhỏ bé;",
-        "Chính cách em hết lòng yêu thương gia đình và sự chân thành em dành cho anh đã khiến trái tim anh lỡ nhịp sâu hơn từng ngày;",
-        "Dù mai này mình có thể bên nhau hay không, anh vẫn luôn cầu nguyện mỗi ngày cho em và gia đình mãi bình an, khỏe mạnh và giữ trọn nụ cười;",
-        "Sau bao ngày gắn bó chẳng ngờ lại có lúc tạm xa nhau — anh khẽ nói lời tạm biệt cùng niềm tin rằng mọi điều tốt đẹp nhất rồi sẽ sớm đến với em."
+        "Ngay từ ngày em bắt đầu trò chuyện cùng anh, giác quan thứ sáu đã khẽ cảm nhận nơi em một nét dịu dàng đầy mê hoặc;",
+        "Trong ánh nhìn dịu dàng, nét ngọt ngào khi em chân thành sẻ chia và vẻ thanh tú Thượng Đế ban tặng, trái tim anh khẽ rung động mãi không thôi;",
+        "Chính tình yêu thương sâu sắc em dành cho gia đình cùng sự dịu dàng em trao anh đã khắc hình bóng em thật gần trong tim anh;",
+        "Dù mai này mình có chung đường hay không, anh vẫn luôn cầu chúc em và gia đình dồi dào sức khỏe, một cuộc sống viên mãn hài hòa, bình yên trong tim và mái ấm, cùng niềm hạnh phúc bền lâu với thật nhiều khoảnh khắc tươi đẹp suốt cuộc đời;",
+        "Sau bao ngày chuyện trò êm đềm chẳng ngờ có lúc tạm chia xa — anh khẽ nói lời tạm biệt cùng niềm tin dịu ngọt rằng mọi điều tốt đẹp nhất rồi sẽ sớm mỉm cười với em."
       ]
     }
   },
