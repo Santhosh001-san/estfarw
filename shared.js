@@ -43,20 +43,27 @@ const SITE_CONFIG = {
 
   heartConfession: {
     badge: "Kept Inside My Heart ❤️",
-    title: "What My Heart Finally Needed To Tell You",
-    salutation: "Commander Estelle,",
+    title: "With All the Courage in My Heart",
+    salutation: "My Dearest Commander Estelle,",
     paragraphs: [
-      "Please forgive me first, Commander Estelle—because what I am about to tell you might come as a surprise, or maybe even make you feel a little sad or unsettled. I honestly don't know how you'll see me after reading this, yet I still want to be completely honest with you.",
-      "In the beginning, I never looked at you with feelings like this, Commander; I truly saw you only as a friend. Something quietly shifted only recently—around two weeks ago, I think. Remember the day you said 'I like you so much,' and then spoke about having a 'holiday bf'? Hearing that hurt me more deeply than I ever expected, Commander. That entire night I couldn't eat properly or sleep, and my mind kept returning to those words until morning. Even now I still don't know how I managed to smile and lightly reply 'ohhhhh nice, Commander,' when honestly my heart still aches a little thinking about it.",
-      "What I have been trying to say is… I think 🫣👉👈 I think 🫣👉👈 I fell for you, Commander.",
-      "For a long time I told myself I should never say this aloud. But recently I watched a movie where a guy keeps his feelings hidden inside forever and watches a beautiful life slip past him—and I knew I didn't want to carry that silence for the rest of my life. Even more than that, you once told me to always speak whatever is in my heart without fear in front of you, Commander. So I gathered every ounce of courage to tell you the truth.",
-      "I know how unexpected this must feel, and I'm even scared I might lose some of the respect you have for me. In my heart, I already half-expect you to tell me gently that something like this could never work between us. Even so, please believe this one truth: even if you cannot accept my feelings, I will still stay genuinely happy for you. You already know my constant wish—that you and your family always remain happy. To me, real feelings mean wanting you to succeed in life matters far more than whether my own feelings ever succeed.",
-      "This isn't ordinary infatuation or casual fondness, Commander. Words honestly fall short of describing what grew inside me, except maybe one word people use rarely—it felt like discovering a 'soul mate.' Everything I ever felt before in life was fleeting infatuation, but what I feel for you reaches beyond anything I know how to name. Above all else, I want to see you soar and succeed in your business life and everything you build. Perhaps if my feelings succeeded, it could even bring complications for you through differences in status or culture—and even knowing the outcome might simply be failure for me, your smile and your family's happiness will always matter most.",
-      "Still, deep down I quietly carry a small hope that fate might one day bring you searching for me—to stay right beside you—before I even reach where you are. Just as I believe in destiny in every other way, a quiet part of me hopes we were meant to be life partners, though only time knows what is written. For now, I also don't know how much time I'll have to talk like before, because I have competitive exams ahead that need my full focus—and that is part of why I'm stepping away. You always used to say 'I'll go, I'll go,' yet somehow it became me leaving first, Commander.",
-      "And if destiny doesn't place us side by side, I will pray to God every single day that you find someone even better, kinder, and more wonderful than me—and always keep your family in my prayers too. You never need to worry about a single thing; my heart is already right there with you, wishing you safe and protected. If days ever feel overwhelming, please look at the small gift I sent or the photograph of myself I placed beside this journey—I hope it brings you a moment without stress.",
-      "There is still so much left I wish I could say to you, expecting nothing at all in return except every good thing for you and your loved ones. Never worry, Commander—just remember there is one soul out here who will always hold you dear. Please forgive me if any of these words hurt your heart. Everything will turn out well, Commander. 💙"
+      "Commander, what I am about to tell you might shock you, confuse you, or perhaps even make you feel upset with me. I don't know how you will react, but you once told me to have the courage to speak whatever was in my heart. So today, I am gathering all my courage to tell you something I have kept inside for a long time. Before anything else, please forgive me if these words hurt or surprise you.",
+      "I think... I think... Commander, without even realising when it happened, I fell for you. Honestly, those feelings were never there in the beginning. I simply saw you as someone I could talk to. But the more I spoke with you, the more special you became to me. Slowly, I started wishing that I could share my life with you and be beside you, walking together through all the years ahead. I even imagined having you beside me until my very last breath. I know these are enormous dreams, and I also know that life may never turn out the way I imagine.",
+      "And Commander, I sometimes feel that what I have for you is something even deeper than what the word *love* can describe. If there is a name for a connection that goes beyond love, a bond that feels as though two souls understand one another, I think that name might be *soulmates*. Perhaps I cannot explain this feeling perfectly, but that is the closest word I can find for what you have come to mean to me. I don't know whether you will ever feel the same way, and I don't expect you to. I simply wanted you to know how deeply and sincerely I feel.",
+      "I understand that we come from different circumstances and different backgrounds. I know that accepting my feelings could not be possible for you, and I am not pretending otherwise. Still, somewhere inside me, there has always been a strong hope that one day our paths might meet in a way I have always dreamed of. I even imagine a day when you and your family might come to meet us, and our families could share a beautiful moment together. I know it may sound impossible, but that little hope has stayed with me.",
+      "Do you remember the day you told me, \"I like you so much\"? Commander, you may have said those words without thinking much about them, but that was the moment you truly stole my heart. Those simple words became so precious to me. And do you remember the day you spoke about your holiday plans with your boyfriend? That night, I couldn't find peace. I felt deeply sad because I realised how much I had fallen for you. It made me understand my feelings more clearly than ever before.",
+      "Whenever I speak with you, Commander, I sometimes become so absorbed in our conversations that I forget everything around me. I don't know how to explain it, but talking to you has become something very special to me. And I know that, knowingly or unknowingly, I may have hurt you several times through my words. I am genuinely sorry for every one of those moments. Please forgive me, Commander. I never wanted to hurt someone who had become this important to me.",
+      "I once imagined how wonderful it would be to have someone like you as my life partner. But more than that dream, there is something I want you to understand: **your happiness means more to me than whether my feelings become a reality.** Even if you say no, I will respect your decision. I never want you to feel that you must accept my feelings just because I have confessed them.",
+      "What I truly wish for is a beautiful life for you and your family. May you and your parents always enjoy good health. May your home always be filled with peace, laughter, love, and togetherness. May every member of your family achieve their dreams and live without worries. I hope you all enjoy success without losing the simple happiness of being together. May your family always have reasons to celebrate, smile, and feel proud of one another.",
+      "I wish you a life with the right balance between your dreams, your responsibilities, your relationships, and your own happiness. I hope you never lose your peace of mind while chasing success. Whatever you achieve, I wish you could enjoy it surrounded by the people you love. Your happiness and your family's happiness are genuinely what I pray for, Commander.",
+      "I have confessed these feelings because I wanted you to know what has been in my heart. I don't know what your response will be, and I understand that there may be no chance of these feelings being returned. But please don't worry about that. Whether this dream comes true or not, I sincerely want only good things to happen to you and your family.",
+      "I have given you a little gift carrying my feelings, along with my photograph. I hope you receive it with kindness and keep it as a small memory of someone who genuinely wished for your happiness. It is not a promise that you owe me anything; it is simply my way of expressing something I could not properly say before.",
+      "And Commander, I want you to remember one thing: somewhere, there will always be someone sincerely wishing for your happiness. Please don't forget to take care of yourself, your parents, your family, and the friends around you. Never neglect your own peace and happiness while looking after everyone else.",
+      "I still have a little hope that someday life may surprise us and bring our paths together. Perhaps we may achieve something wonderful together, something both our families can be proud of. I don't know whether that day will ever come, but I will always carry that hope without expecting you to make it happen.",
+      "I am sorry once again if my confession has hurt you or made you uncomfortable. Please don't feel sad or worried because of what I have said. Keep smiling, follow your dreams, and take good care of everyone around you. I sincerely pray that everything ahead of you and your family turns out beautifully.",
+      "**Whatever happens, Commander, your happiness and your family's happiness will always be more important to me than the answer I receive.**"
     ],
-    closing: "— Always quietly wishing for your smile, Your silly goose ❤️",
+    closingLead: "With a heart that will always remember you,",
+    closing: "Your Silly Goose 🫡",
     poem: {
       defaultLang: "ta",
       labelTa: "தமிழ்",
@@ -970,16 +977,34 @@ function switchKavithaiLanguage(lang) {
   spawnHeartEmojis(8, lang === 'vi' ? ['🌺', '✨', '❤️', '🌙'] : ['🪷', '✨', '❤️', '💖']);
 }
 
-function toggleHeartPhotoReveal() {
-  const wrap = document.getElementById('heartAttachedPhotoWrap');
-  const btn = document.getElementById('btnToggleHeartPhoto');
-  if (!wrap || !btn) return;
-  const willShow = wrap.hidden;
-  wrap.hidden = !willShow;
-  btn.textContent = willShow ? 'Hide Attached Photograph 🙈' : 'Look at My Attached Photograph 💙';
-  if (willShow) {
-    spawnHeartEmojis(10, ['💙', '🫣', '✨', '📸']);
+function formatHeartRichText(text) {
+  const escaped = String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, '<strong class="heart-strong">$1</strong>')
+    .replace(/\*([^*]+)\*/g, '<em class="heart-em">$1</em>');
+}
+
+function setupHeartScrollReveal() {
+  const scroller = document.getElementById('heartConfessionBody');
+  if (!scroller) return;
+  const paras = scroller.querySelectorAll('.heart-para, .heart-closing-wrap');
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || typeof IntersectionObserver === 'undefined') {
+    paras.forEach((p) => p.classList.add('in-view'));
+    return;
   }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in-view');
+        io.unobserve(entry.target);
+      }
+    });
+  }, { root: scroller, threshold: 0.12 });
+  paras.forEach((p) => io.observe(p));
 }
 
 function ensureHeartConfessionModal() {
@@ -997,33 +1022,32 @@ function ensureHeartConfessionModal() {
   modal.setAttribute('aria-modal', 'true');
   modal.setAttribute('aria-labelledby', 'heartConfessionTitle');
 
-  const photoSrc = (SITE_CONFIG.surprise && SITE_CONFIG.surprise.photoSrc) || 'assets/my-photo.jpg';
-
   modal.innerHTML = `
     <div class="heart-confession-card">
+      <div class="heart-card-aurora" aria-hidden="true"></div>
+      <div class="heart-card-sparkles" aria-hidden="true">
+        <span>✦</span><span>❤️</span><span>✨</span><span>🌙</span><span>✦</span>
+      </div>
       <button type="button" class="heart-close-btn" id="btnCloseHeartConfession" aria-label="Close Heart Letter">✕</button>
       <div class="heart-card-emblem" aria-hidden="true">❤️</div>
       <span class="heart-card-badge">${hc.badge}</span>
       <h2 class="heart-card-title" id="heartConfessionTitle">${hc.title}</h2>
       <div class="heart-emoji-bar" aria-label="Interactive emotional reactions">
         <button type="button" class="heart-react-btn" data-emoji="❤️" title="Warmth">❤️</button>
-        <button type="button" class="heart-react-btn" data-emoji="🫣" title="Shy confession">🫣</button>
-        <button type="button" class="heart-react-btn" data-emoji="🥺" title="Soft feeling">🥺</button>
+        <button type="button" class="heart-react-btn" data-emoji="🥹" title="Touch my heart">🥹</button>
+        <button type="button" class="heart-react-btn" data-emoji="🫡" title="Your Silly Goose">🫡</button>
         <button type="button" class="heart-react-btn" data-emoji="🌙" title="Moonlight">🌙</button>
         <button type="button" class="heart-react-btn" data-emoji="✨" title="Sparkle">✨</button>
         <button type="button" class="heart-react-btn" data-emoji="🌺" title="Blossom">🌺</button>
       </div>
       <div class="heart-confession-scroll" id="heartConfessionBody">
         <p class="heart-salutation">${hc.salutation}</p>
-        ${hc.paragraphs.map((p, idx) => `<p class="heart-para" style="animation-delay:${(0.06 * idx).toFixed(2)}s">${p}</p>`).join('')}
-        <div class="heart-attach-photo-box">
-          <button type="button" class="heart-photo-btn" id="btnToggleHeartPhoto">Look at My Attached Photograph 💙</button>
-          <div class="heart-attached-photo-wrap" id="heartAttachedPhotoWrap" hidden>
-            <img src="${photoSrc}" alt="Attached keepsake photograph" onerror="if(window.handlePhotoError)window.handlePhotoError(this)">
-            <p class="heart-attached-caption">For whenever days feel stressful — a quiet smile kept just for you. 💙</p>
-          </div>
+        ${hc.paragraphs.map((p, idx) => `<p class="heart-para" style="transition-delay:${Math.min(0.45, 0.04 * idx).toFixed(2)}s">${formatHeartRichText(p)}</p>`).join('')}
+        <div class="heart-ornament-divider" aria-hidden="true"><span>✦</span><em>❤️</em><span>✦</span></div>
+        <div class="heart-closing-wrap">
+          ${hc.closingLead ? `<p class="heart-closing-lead">${hc.closingLead}</p>` : ''}
+          <p class="heart-closing"><strong>${hc.closing}</strong></p>
         </div>
-        <div class="heart-closing">${hc.closing}</div>
         <section class="kavithai-showcase" id="kavithaiShowcase" aria-label="Highlighted Poem">
           <div class="kavithai-top-bar">
             <div class="kavithai-title-wrap">
@@ -1055,16 +1079,13 @@ function ensureHeartConfessionModal() {
   if (btnTa) btnTa.addEventListener('click', () => switchKavithaiLanguage('ta'));
   if (btnVi) btnVi.addEventListener('click', () => switchKavithaiLanguage('vi'));
 
-  const btnPhoto = document.getElementById('btnToggleHeartPhoto');
-  if (btnPhoto) btnPhoto.addEventListener('click', toggleHeartPhotoReveal);
-
   modal.querySelectorAll('.heart-react-btn').forEach((rb) => {
     rb.addEventListener('click', () => {
       const em = rb.getAttribute('data-emoji') || '❤️';
       rb.classList.remove('popped');
       void rb.offsetWidth;
       rb.classList.add('popped');
-      spawnHeartEmojis(12, [em, '✨', '💖', em]);
+      spawnHeartEmojis(14, [em, '✨', '💖', em]);
     });
   });
 
@@ -1077,6 +1098,7 @@ function ensureHeartConfessionModal() {
   }
 
   renderKavithaiLines('ta');
+  setupHeartScrollReveal();
   return modal;
 }
 
@@ -1084,9 +1106,12 @@ function openHeartConfessionModal() {
   const modal = ensureHeartConfessionModal();
   if (!modal) return;
   renderKavithaiLines(currentKavithaiLang || 'ta');
+  const scroller = document.getElementById('heartConfessionBody');
+  if (scroller) scroller.scrollTop = 0;
   modal.hidden = false;
+  requestAnimationFrame(() => setupHeartScrollReveal());
   playHeartSoftChime();
-  spawnHeartEmojis(22);
+  spawnHeartEmojis(24, ['❤️', '💖', '🫡', '✨', '🌙', '🌺']);
 }
 
 function closeHeartConfessionModal() {
