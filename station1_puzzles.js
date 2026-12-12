@@ -65,6 +65,8 @@
       this.selectedSlot = null;
       this.loadedImg = null;
       this.loadedUrl = null;
+      this._downloadRevealTimer = null;
+      this._hasRevealedOnce = false;
 
       this.bindModalControls();
       this.preloadOriginalPhoto();
@@ -84,6 +86,8 @@
         img.onload = () => {
           this.loadedImg = img;
           this.loadedUrl = list[i];
+          const previewEl = document.getElementById('photoPuzzlePreviewImg');
+          if (previewEl) previewEl.src = this.loadedUrl;
           const overlay = document.getElementById('photoPuzzleOverlay');
           if (overlay && !overlay.hidden && !this.smallSolved) this.renderPhotoGrid();
         };
@@ -111,6 +115,11 @@
         saveBtn.addEventListener('click', () => {
           if (typeof window.downloadFarewellLetter === 'function') window.downloadFarewellLetter();
         });
+      }
+
+      const dlPhotoBtn = document.getElementById('btnDownloadOriginalPhoto');
+      if (dlPhotoBtn) {
+        dlPhotoBtn.addEventListener('click', () => this.downloadOriginalPhoto());
       }
     }
 
@@ -211,12 +220,26 @@
     }
 
     renderPhotoGrid() {
+      const workspace = document.getElementById('photoPuzzleWorkspace');
       const grid = document.getElementById('photoPuzzleGrid');
       const stage = document.getElementById('photoRevealStage');
       const sub = document.getElementById('photoPuzzleSub');
+      const previewEl = document.getElementById('photoPuzzlePreviewImg');
+      const dlBtn = document.getElementById('btnDownloadOriginalPhoto');
       if (!grid) return;
+      if (workspace) workspace.hidden = false;
       grid.hidden = false;
       if (stage) stage.hidden = true;
+      if (dlBtn) dlBtn.hidden = true;
+
+      const sur = window.SITE_CONFIG && window.SITE_CONFIG.surprise;
+      if (previewEl) {
+        const refSrc = this.loadedUrl || (sur && sur.photoSrc) || 'assets/my-photo.jpg';
+        if (previewEl.getAttribute('src') !== refSrc) previewEl.src = refSrc;
+        if (typeof window.handlePhotoError === 'function') {
+          previewEl.onerror = () => window.handlePhotoError(previewEl);
+        }
+      }
 
       const matched = this.tileOrder.filter((v, i) => v === i).length;
       if (sub) {
@@ -298,11 +321,14 @@
     }
 
     showFinalPhotoReveal() {
+      const workspace = document.getElementById('photoPuzzleWorkspace');
       const grid = document.getElementById('photoPuzzleGrid');
       const stage = document.getElementById('photoRevealStage');
       const sub = document.getElementById('photoPuzzleSub');
       const img = document.getElementById('revealedOriginalPhoto');
       const cap = document.getElementById('photoRevealCaption');
+      const dlBtn = document.getElementById('btnDownloadOriginalPhoto');
+      if (workspace) workspace.hidden = true;
       if (grid) grid.hidden = true;
       if (stage) stage.hidden = false;
       if (sub) sub.textContent = 'Memory restored — preserved just as it was taken.';
@@ -316,6 +342,59 @@
       }
       if (cap && sur && sur.photoCaption) {
         cap.textContent = sur.photoCaption;
+      }
+
+      if (this._downloadRevealTimer) {
+        clearTimeout(this._downloadRevealTimer);
+        this._downloadRevealTimer = null;
+      }
+      if (dlBtn) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (this._hasRevealedOnce || reduced) {
+          dlBtn.hidden = false;
+        } else {
+          dlBtn.hidden = true;
+          this._downloadRevealTimer = setTimeout(() => {
+            this._hasRevealedOnce = true;
+            dlBtn.hidden = false;
+            this._downloadRevealTimer = null;
+          }, 900);
+        }
+      }
+    }
+
+    async downloadOriginalPhoto() {
+      const sur = window.SITE_CONFIG && window.SITE_CONFIG.surprise;
+      const imgEl = document.getElementById('revealedOriginalPhoto');
+      const rawUrl = (imgEl && (imgEl.getAttribute('src') || imgEl.src)) || this.loadedUrl || (sur && sur.photoSrc) || 'assets/my-photo.jpg';
+      const cleanPath = rawUrl.split('?')[0].split('#')[0];
+      const extMatch = cleanPath.match(/\.(jpe?g|png|webp)$/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+      const filename = `Estelle-Memory.${ext === 'jpeg' ? 'jpg' : ext}`;
+
+      const triggerDownload = (href) => {
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      };
+
+      try {
+        const res = await fetch(rawUrl, { cache: 'no-store' });
+        if (!res.ok) throw new Error('Fetch failed');
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        triggerDownload(blobUrl);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+      } catch (e) {
+        triggerDownload(rawUrl);
+      }
+
+      if (typeof window.showToast === 'function') {
+        window.showToast('Original memory downloaded. 💙');
       }
     }
   }

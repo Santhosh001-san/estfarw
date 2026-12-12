@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=16.0">
+  <link rel="stylesheet" href="shared.css?v=17.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -155,12 +155,21 @@
         </div>
         <h3 class="cipher-title" id="photoPuzzleTitle">Restore the Sunken Photograph</h3>
         <p class="cipher-sub" id="photoPuzzleSub">Select two portrait shards to swap them into place and restore the hidden memory.</p>
-        <div class="photo-puzzle-grid" id="photoPuzzleGrid"></div>
+        <div class="photo-puzzle-workspace" id="photoPuzzleWorkspace">
+          <div class="photo-ref-box" id="photoReferenceBox">
+            <span class="photo-ref-label">Reference Photo</span>
+            <div class="photo-ref-frame">
+              <img id="photoPuzzlePreviewImg" alt="Reference view of the original photograph">
+            </div>
+          </div>
+          <div class="photo-puzzle-grid" id="photoPuzzleGrid"></div>
+        </div>
         <div class="photo-reveal-stage" id="photoRevealStage" hidden>
           <div class="photo-golden-frame">
             <img id="revealedOriginalPhoto" alt="Original photograph preserved inside the sunken casket">
           </div>
           <div class="photo-reveal-caption" id="photoRevealCaption"></div>
+          <button type="button" class="photo-download-btn" id="btnDownloadOriginalPhoto" hidden>⬇ CLICK TO DOWNLOAD</button>
         </div>
       </div>
     </div>
@@ -236,7 +245,7 @@
   <!-- Three.js, Shared Config (Original Letter + Photo) & Station 1 + Milky Way Engines -->
   <script src="assets/three.min.js?v=128"></script>
   <script src="shared.js?v=7.0"></script>
-  <script src="station1_puzzles.js?v=2.0"></script>
+  <script src="station1_puzzles.js?v=3.0"></script>
   <script src="station1.js?v=3.0"></script>
   <script src="milkyway.js?v=14.1"></script>
   <script>
