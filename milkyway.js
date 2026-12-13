@@ -3679,8 +3679,10 @@
       const outerHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
       const outerHalo = new THREE.Sprite(outerHaloMat); outerHalo.scale.set(52, 52, 1);
       const ptLight = new THREE.PointLight(0xfff7d6, 0.0, 140, 1.2);
-      lGrp.add(outerHalo, innerHalo, coreMesh, ptLight);
+      lGrp.add(outerHalo, innerHalo, coreMesh);
       this.aquariumGroup.add(lGrp);
+      // Keep ptLight always visible in scene (intensity 0 until finale) so light count never recompiles shaders
+      this.scene.add(ptLight);
 
       this.farewellState.lightGroup = lGrp;
       this.farewellState.lightCoreMat = coreMat;
@@ -3890,37 +3892,55 @@
     prewarmShaders() {
       if (!this.renderer || !this.scene || !this.camera) return;
       try {
-        const mw = this.milkyWayGroup.visible;
-        const ev = this.earthGroup.visible;
-        const cv = this.cloudDescentGroup.visible;
-        const av = this.aquariumGroup.visible;
-        const lcCity = this.lostCity && this.lostCity.cityGroup ? this.lostCity.cityGroup.visible : false;
-        const lcPl = this.lostCity && this.lostCity.playerGroup ? this.lostCity.playerGroup.visible : false;
-        const lcLm = this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup ? this.lostCity.guardianState.lightManGroup.visible : false;
-        const fwLight = this.farewellState && this.farewellState.lightGroup ? this.farewellState.lightGroup.visible : false;
-        const fwFish0 = this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0] ? this.farewellState.escortFish[0].visible : false;
+        // 1. Upload ALL scene & procedural textures (+ mipmaps) to GPU memory upfront
+        const seenTex = new Set();
+        const uploadTex = (tex) => {
+          if (tex && tex.isTexture && !seenTex.has(tex)) {
+            seenTex.add(tex);
+            try { this.renderer.initTexture(tex); } catch {}
+          }
+        };
+        const texSlots = ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'bumpMap', 'alphaMap', 'envMap', 'lightMap', 'aoMap', 'specularMap'];
+        if (this.lostCity && this.lostCity.disposables && this.lostCity.disposables.texs) {
+          for (const t of this.lostCity.disposables.texs) uploadTex(t);
+        }
 
-        this.milkyWayGroup.visible = true;
-        this.earthGroup.visible = true;
-        this.cloudDescentGroup.visible = true;
-        this.aquariumGroup.visible = true;
-        if (this.lostCity && this.lostCity.cityGroup) this.lostCity.cityGroup.visible = true;
-        if (this.lostCity && this.lostCity.playerGroup) this.lostCity.playerGroup.visible = true;
-        if (this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup) this.lostCity.guardianState.lightManGroup.visible = true;
-        if (this.farewellState && this.farewellState.lightGroup) this.farewellState.lightGroup.visible = true;
-        if (this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0]) this.farewellState.escortFish[0].visible = true;
+        // 2. Temporarily make EVERY object & nested hidden sub-group visible with frustumCulled=false
+        const savedStates = [];
+        this.scene.traverse((obj) => {
+          savedStates.push({ obj, visible: obj.visible, frustumCulled: obj.frustumCulled });
+          obj.visible = true;
+          if (obj.isMesh || obj.isPoints || obj.isSprite || obj.isLine) {
+            obj.frustumCulled = false;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (!m) continue;
+              for (const slot of texSlots) uploadTex(m[slot]);
+              if (m.uniforms) {
+                for (const key of Object.keys(m.uniforms)) {
+                  const u = m.uniforms[key];
+                  if (u && u.value && u.value.isTexture) uploadTex(u.value);
+                }
+              }
+            }
+          }
+        });
+        if (this.lostCity && this.lostCity.setRimLightActive) this.lostCity.setRimLightActive(true);
 
+        // 3. Compile ALL shader programs + execute one complete warm render to pre-upload ALL VBOs/VAOs
         this.renderer.compile(this.scene, this.camera);
+        this.renderer.render(this.scene, this.camera);
 
-        this.milkyWayGroup.visible = mw;
-        this.earthGroup.visible = ev;
-        this.cloudDescentGroup.visible = cv;
-        this.aquariumGroup.visible = av;
-        if (this.lostCity && this.lostCity.cityGroup) this.lostCity.cityGroup.visible = lcCity;
-        if (this.lostCity && this.lostCity.playerGroup) this.lostCity.playerGroup.visible = lcPl;
-        if (this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup) this.lostCity.guardianState.lightManGroup.visible = lcLm;
-        if (this.farewellState && this.farewellState.lightGroup) this.farewellState.lightGroup.visible = fwLight;
-        if (this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0]) this.farewellState.escortFish[0].visible = fwFish0;
+        // 4. Restore exact visibility & frustum states without touching light visibility
+        for (let i = 0; i < savedStates.length; i++) {
+          const st = savedStates[i];
+          st.obj.visible = st.visible;
+          st.obj.frustumCulled = st.frustumCulled;
+        }
+        if (this.lostCity && this.lostCity.setRimLightActive) this.lostCity.setRimLightActive(this.aquariumGroup.visible);
+        this.updateSceneVisibilityAndAtmosphere(0);
+        this.snapCameraToCurrentView();
+        this.renderer.render(this.scene, this.camera);
       } catch (e) {}
     }
 
@@ -3941,6 +3961,7 @@
       this.aquariumGroup.visible = u >= crossU + 0.045;
       if (this.lostCity && this.lostCity.cityGroup) {
         this.lostCity.cityGroup.visible = this.aquariumGroup.visible;
+        if (this.lostCity.setRimLightActive) this.lostCity.setRimLightActive(this.aquariumGroup.visible);
       }
 
       // Fade Earth smoothly right after crossing inside Earth's cloud shell (without shader recompile!)
@@ -4001,10 +4022,11 @@
         if (this.sunLight) this.sunLight.intensity += ((isExploring ? 0.92 : 1.28) - this.sunLight.intensity) * blendRate;
       } else if (inDescent) {
         // Continuous sky brightening: Space -> Stratosphere Cobalt -> Sunlit Ocean Horizon Sky -> Subsea Blue
+        if (!this._tmpSkyColor) this._tmpSkyColor = new THREE.Color();
         const tDesc = Math.max(0, Math.min(1, (u - this.landmarks.descentStart) / Math.max(0.001, (this.landmarks.aquariumPortal - 0.015) - this.landmarks.descentStart)));
         const targetSky = tDesc < 0.55
-          ? this._fogStratColor.clone().lerp(this._fogSkyColor, tDesc / 0.55)
-          : this._fogSkyColor.clone().lerp(this._fogOceanColor, (tDesc - 0.55) / 0.45);
+          ? this._tmpSkyColor.copy(this._fogStratColor).lerp(this._fogSkyColor, tDesc / 0.55)
+          : this._tmpSkyColor.copy(this._fogSkyColor).lerp(this._fogOceanColor, (tDesc - 0.55) / 0.45);
         this.scene.background.lerp(targetSky, blendRate * 1.1);
         this.scene.fog.color.lerp(targetSky, blendRate * 1.1);
         const targetFogDensity = tDesc < 0.55 ? 0.00095 : 0.0020;
@@ -4035,8 +4057,12 @@
         this.seabedCausticTex.offset.y = elapsed * 0.03;
       }
 
-      const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
-      const nextPos = new THREE.Vector3();
+      if (!this._mP) {
+        this._mP = new THREE.Vector3(); this._mT = new THREE.Vector3();
+        this._mL = new THREE.Vector3(); this._mU = new THREE.Vector3();
+        this._mNext = new THREE.Vector3();
+      }
+      const p = this._mP, t = this._mT, l = this._mL, u = this._mU, nextPos = this._mNext;
 
       const updateSwimmer = (swimmer, mode) => {
         const fd = swimmer.userData;
@@ -4206,7 +4232,10 @@
         if (fs.lightCoreMat) fs.lightCoreMat.opacity = Math.min(1.0, easeL * 1.45);
         if (fs.lightHaloMat) fs.lightHaloMat.opacity = Math.min(1.0, easeL * 1.35);
         if (fs.lightOuterMat) fs.lightOuterMat.opacity = Math.min(0.95, easeL * 1.15);
-        if (fs.pointLight) fs.pointLight.intensity = easeL * 9.5;
+        if (fs.pointLight) {
+          fs.pointLight.position.copy(fs.lightGroup.position);
+          fs.pointLight.intensity = easeL * 9.5;
+        }
       }
 
       if (tSeq >= 16.4) {

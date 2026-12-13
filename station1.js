@@ -48,6 +48,17 @@
       this.cityGroup.visible = !!engine.aquariumGroup && engine.aquariumGroup.visible;
       this.scene.add(this.cityGroup);
 
+      // Permanent Always-Visible Light Rig anchored at cityMatrix so scene light counts never trigger shader recompilations
+      this.cityLightsGroup = new THREE.Group();
+      this.cityLightsGroup.name = 'Station1_PersistentLights';
+      this.cityLightsGroup.matrixAutoUpdate = false;
+      this.cityLightsGroup.matrix.copy(this.cityMatrix);
+      this.cityLightsGroup.visible = true;
+      this.scene.add(this.cityLightsGroup);
+      this.rimKeyLight = null;
+      this.heroLight = null;
+      this._oceanAmbBuffer = null;
+
       this.disposables = { geoms: [], mats: [], texs: [] };
       this.colliders = [];
       this.camBlockers = [];
@@ -340,7 +351,48 @@
       this._vLookTarget = new THREE.Vector3();
 
       this.buildCityWorld();
+      this.hoistPersistentLights();
       this.bindControls();
+    }
+
+    hoistPersistentLights() {
+      if (!this.cityGroup || !this.cityLightsGroup) return;
+      this.cityGroup.updateMatrixWorld(true);
+      const lights = [];
+      this.cityGroup.traverse((obj) => {
+        if (obj && obj.isLight) lights.push(obj);
+      });
+      const wp = new THREE.Vector3();
+      for (const lt of lights) {
+        if (lt.isDirectionalLight) {
+          this.rimKeyLight = lt;
+          lt.userData.baseIntensity = lt.intensity;
+          lt.intensity = (this.engine.aquariumGroup && this.engine.aquariumGroup.visible) ? lt.userData.baseIntensity : 0;
+          this.cityLightsGroup.add(lt);
+        } else {
+          if (lt.parent === this.playerGroup) {
+            this.heroLight = lt;
+            lt.userData.baseIntensity = lt.intensity;
+            lt.intensity = this.active ? lt.userData.baseIntensity : 0;
+            lt.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
+          } else {
+            lt.getWorldPosition(wp);
+            wp.applyMatrix4(this.cityMatrixInv);
+            lt.position.copy(wp);
+            if (this.libraryState && this.libraryState.floorPuzzle && this.libraryState.floorPuzzle.fireworkLight === lt) {
+              lt.userData.libBase = new THREE.Vector3(86, -1.20, -30);
+            }
+          }
+          this.cityLightsGroup.add(lt);
+        }
+      }
+    }
+
+    setRimLightActive(active) {
+      if (this.rimKeyLight) {
+        const base = this.rimKeyLight.userData.baseIntensity !== undefined ? this.rimKeyLight.userData.baseIntensity : 0.34;
+        this.rimKeyLight.intensity = active ? base : 0;
+      }
     }
 
     trackGeom(g) { this.disposables.geoms.push(g); return g; }
@@ -3909,10 +3961,13 @@
       if (this.ambienceNodes || this.audioMuted) return;
       try {
         const ctx = this.engine.getAudioContext(); if (!ctx) return;
-        const bufSize = ctx.sampleRate * 2, buf = ctx.createBuffer(1, bufSize, ctx.sampleRate), data = buf.getChannelData(0);
-        let lastOut = 0;
-        for (let i = 0; i < bufSize; i++) { const white = Math.random() * 2 - 1; lastOut = (lastOut + 0.02 * white) / 1.02; data[i] = lastOut * 2.5; }
-        const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+        if (!this._oceanAmbBuffer) {
+          const bufSize = ctx.sampleRate * 2, buf = ctx.createBuffer(1, bufSize, ctx.sampleRate), data = buf.getChannelData(0);
+          let lastOut = 0;
+          for (let i = 0; i < bufSize; i++) { const white = Math.random() * 2 - 1; lastOut = (lastOut + 0.02 * white) / 1.02; data[i] = lastOut * 2.5; }
+          this._oceanAmbBuffer = buf;
+        }
+        const src = ctx.createBufferSource(); src.buffer = this._oceanAmbBuffer; src.loop = true;
         const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 280;
         const gain = ctx.createGain(); gain.gain.value = 0.035;
         src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
@@ -3935,6 +3990,11 @@
     enter() {
       this.active = true; this.cityGroup.visible = true; this.playerGroup.visible = true;
       this.playerPos.set(3.4, 0.75, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22;
+      if (this.heroLight) {
+        this.heroLight.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
+        this.heroLight.intensity = this.heroLight.userData.baseIntensity || 0.14;
+      }
+      this.setRimLightActive(true);
       const hud = document.getElementById('stationExploreHud'); if (hud) hud.hidden = false;
       this.startOceanAmbience(); this.updateExplorerHUD(); this.snapExplorerCamera();
     }
@@ -3942,6 +4002,7 @@
     exit() {
       this.active = false;
       if (this.playerGroup) this.playerGroup.visible = false;
+      if (this.heroLight) this.heroLight.intensity = 0;
       this.keys = {}; this.joyVec = { x: 0, y: 0 };
       this.stopOceanAmbience(); this.closeOverlays();
       const ids = ['stationExploreHud', 'explorePromptToast', 'btnStationInteract', 'exploreFeedbackPill', 'constellationQuotePill', 'explorerJournalDrawer'];
@@ -6069,7 +6130,9 @@
             if (fp.fireworkLight) {
               fp.fireworkLight.color.setHex(b.col);
               fp.fireworkLight.intensity = 2.6;
-              fp.fireworkLight.position.set(b.x, b.y, b.z);
+              const lb = fp.fireworkLight.userData && fp.fireworkLight.userData.libBase;
+              if (lb) fp.fireworkLight.position.set(lb.x + b.x, lb.y + b.y, lb.z + b.z);
+              else fp.fireworkLight.position.set(b.x, b.y, b.z);
             }
             fp.fwBurstIdx += 1;
           }
@@ -6853,6 +6916,9 @@
         this._vLookTarget.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
       }
 
+      if (this.heroLight) {
+        this.heroLight.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
+      }
       const damp = 1.0 - Math.exp(-9.0 * delta);
       this.camCurrentWorld.lerp(this._vCamTarget, damp); this.camLookWorld.lerp(this._vLookTarget, damp);
       this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
@@ -6969,6 +7035,7 @@
       for (const m of this.disposables.mats) m.dispose();
       for (const t of this.disposables.texs) t.dispose();
       if (this.cityGroup && this.cityGroup.parent) this.cityGroup.parent.remove(this.cityGroup);
+      if (this.cityLightsGroup && this.cityLightsGroup.parent) this.cityLightsGroup.parent.remove(this.cityLightsGroup);
     }
   }
 
