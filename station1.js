@@ -190,9 +190,10 @@
       };
       this.interactiveClickables = [];
 
-      // Location 4: The Living Coral Symphony (5 Harmonic Corals + Kelp Veil + Retracting East Bridge)
+      // Location 4: Complete Coral Reef Experience – The Living Ocean Symphony (6 Ordered Stages + Fish Heart Finale)
       this.coralState = {
-        coralsActivated: [false, false, false, false, false],
+        stage: 0, // 0: Living Coral ready -> 1: Turtle ready -> 2: Pearl Oyster ready -> 3: Fish School ready -> 4: Jellyfish ready -> 5: Ocean's Embrace Heart ready -> 6: Complete
+        coralsActivated: [false, false, false, false, false], // Legacy progress flags kept synced for HUD/Journal compatibility
         coralGroups: [],
         kelpCurtain: [],
         bridgeDeck: null,
@@ -202,8 +203,43 @@
         passageOpened: false,
         gardenBloomT: 0,
         gardenLight: null,
+        finaleLight: null,
         fishAttractTarget: null,
-        fishAttractTimer: 0
+        fishAttractTimer: 0,
+        // Stage 1: Living Coral Cluster + 10 emerging reef fish
+        heroCoral: {
+          wx: 47 - 3.6, wy: -1.20 + 0.68, wz: 28 - 4.2,
+          group: null, branches: [], polyps: [], mats: [], bloomT: 0, activated: false
+        },
+        // Stage 2: Realistic Sea Turtle Guide
+        turtle: {
+          wx: 47 - 9.8, wy: -1.20 + 2.3, wz: 28 - 1.2,
+          group: null, flippers: [], rearFlippers: [], head: null, shadow: null,
+          phase: 'hidden', // 'hidden' | 'approaching' | 'waiting' | 'guiding' | 'circling_oyster'
+          interactReady: false, guided: false, animT: 0,
+          pos: new THREE.Vector3(47 - 9.8, 1.1, 28 - 1.2), yaw: 0.4
+        },
+        // Stage 3: Pearl of Wishes Giant Fluted Oyster
+        oyster: {
+          wx: 47 + 4.4, wy: -1.20 + 0.34, wz: 28 - 3.8,
+          group: null, lidPivot: null, pearlMat: null, nacreLight: null,
+          openT: 0, opened: false
+        },
+        // Stage 4 + 1 + Companion Pool: Realistic Multi-Species Reef Fish
+        reefFish: [],
+        schoolAnchor: { wx: 47 - 4.8, wy: -1.20 + 1.4, wz: 28 + 5.2, started: false, timer: 0 },
+        // Stage 5: Synchronized Bioluminescent Jellyfish
+        jellyfishNodes: [],
+        jellyfishTriggered: false,
+        jellyfishSyncT: 0,
+        // Stage 6: The Ocean's Embrace — Manta Rays + Symmetrical Love Heart Fish Formation + Pull-Back Camera
+        mantaRays: [],
+        heartLUT: null,
+        finaleActive: false,
+        finaleTimer: 0,
+        finalePhase: 0,
+        finaleCameraActive: false,
+        bannerShown: false
       };
 
       // Location 5: The Personal Treasure (3D Seal Pillars + Dual Light Prisms + 2 Treasure Chests)
@@ -2166,67 +2202,600 @@
       return this.trackGeom(g);
     }
 
+    createCoralReefTextures() {
+      // 1. Tortoiseshell Carapace Scutes + Matching Bump Map
+      const sc = document.createElement('canvas'); sc.width = sc.height = 256;
+      const sctx = sc.getContext('2d');
+      const sb = document.createElement('canvas'); sb.width = sb.height = 256;
+      const bctx = sb.getContext('2d');
+      sctx.fillStyle = '#33401f'; sctx.fillRect(0, 0, 256, 256);
+      bctx.fillStyle = '#404040'; bctx.fillRect(0, 0, 256, 256);
+      const scutes = [
+        [128, 48, 34], [128, 128, 38], [128, 208, 34],
+        [62, 86, 30], [194, 86, 30], [62, 168, 30], [194, 168, 30]
+      ];
+      for (const [cx, cy, r] of scutes) {
+        const g = sctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        g.addColorStop(0.0, '#a67b3d');
+        g.addColorStop(0.45, '#6a4622');
+        g.addColorStop(0.85, '#3b4f24');
+        g.addColorStop(1.0, '#202b14');
+        sctx.fillStyle = g;
+        sctx.beginPath(); sctx.arc(cx, cy, r, 0, Math.PI * 2); sctx.fill();
+        sctx.strokeStyle = '#1b2411'; sctx.lineWidth = 3; sctx.stroke();
+
+        const bg = bctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        bg.addColorStop(0.0, '#d8d8d8'); bg.addColorStop(0.85, '#909090'); bg.addColorStop(1.0, '#282828');
+        bctx.fillStyle = bg; bctx.beginPath(); bctx.arc(cx, cy, r, 0, Math.PI * 2); bctx.fill();
+      }
+      const turtleShellMap = this.trackTex(new THREE.CanvasTexture(sc)); turtleShellMap.encoding = THREE.sRGBEncoding;
+      const turtleShellBump = this.trackTex(new THREE.CanvasTexture(sb));
+
+      // 2. Dappled Sea Turtle Skin (olive-sage + sandy scale spots)
+      const skC = document.createElement('canvas'); skC.width = skC.height = 128;
+      const skx = skC.getContext('2d'); skx.fillStyle = '#586e3b'; skx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 65; i++) {
+        skx.fillStyle = i % 3 === 0 ? '#849658' : '#323f20';
+        skx.beginPath(); skx.arc((i * 47) % 128, (i * 83) % 128, 3 + (i % 5), 0, Math.PI * 2); skx.fill();
+      }
+      const turtleSkinMap = this.trackTex(new THREE.CanvasTexture(skC)); turtleSkinMap.encoding = THREE.sRGBEncoding;
+
+      // 3. Fluted Limestone Exterior + Iridescent Rose-Pearl Nacre Interior
+      const oyC = document.createElement('canvas'); oyC.width = oyC.height = 256;
+      const oyx = oyC.getContext('2d'); oyx.fillStyle = '#6c7a89'; oyx.fillRect(0, 0, 256, 256);
+      for (let a = 0; a < 18; a++) {
+        const ang = -Math.PI * 0.85 + (a / 17) * Math.PI * 0.7;
+        oyx.strokeStyle = a % 2 === 0 ? 'rgba(32,46,58,0.55)' : 'rgba(205,215,224,0.38)';
+        oyx.lineWidth = 7;
+        oyx.beginPath(); oyx.moveTo(128, 240);
+        oyx.lineTo(128 + Math.cos(ang) * 230, 240 + Math.sin(ang) * 230); oyx.stroke();
+      }
+      const oysterShellMap = this.trackTex(new THREE.CanvasTexture(oyC)); oysterShellMap.encoding = THREE.sRGBEncoding;
+
+      const naC = document.createElement('canvas'); naC.width = naC.height = 256;
+      const nax = naC.getContext('2d');
+      const nGrad = nax.createRadialGradient(128, 136, 18, 128, 136, 124);
+      nGrad.addColorStop(0.0, '#fff7ed'); nGrad.addColorStop(0.45, '#e2e8f0');
+      nGrad.addColorStop(0.75, '#ddd6fe'); nGrad.addColorStop(1.0, '#94a3b8');
+      nax.fillStyle = nGrad; nax.fillRect(0, 0, 256, 256);
+      const oysterNacreMap = this.trackTex(new THREE.CanvasTexture(naC)); oysterNacreMap.encoding = THREE.sRGBEncoding;
+
+      // 4. Pelagic Manta Ray Dorsal Chevrons
+      const mnC = document.createElement('canvas'); mnC.width = mnC.height = 256;
+      const mnx = mnC.getContext('2d'); mnx.fillStyle = '#16283f'; mnx.fillRect(0, 0, 256, 256);
+      mnx.fillStyle = 'rgba(226, 238, 248, 0.72)';
+      mnx.beginPath(); mnx.ellipse(86, 98, 36, 16, -0.45, 0, Math.PI * 2); mnx.fill();
+      mnx.beginPath(); mnx.ellipse(170, 98, 36, 16, 0.45, 0, Math.PI * 2); mnx.fill();
+      for (let i = 0; i < 36; i++) {
+        mnx.fillStyle = 'rgba(186, 230, 253, 0.25)';
+        mnx.beginPath(); mnx.arc((i * 53 + 20) % 256, (i * 71 + 40) % 256, 2.2, 0, Math.PI * 2); mnx.fill();
+      }
+      const mantaMap = this.trackTex(new THREE.CanvasTexture(mnC)); mantaMap.encoding = THREE.sRGBEncoding;
+
+      // 5. Jellyfish Scalloped Bioluminescent Bell Map
+      const jfC = document.createElement('canvas'); jfC.width = 256; jfC.height = 128;
+      const jfx = jfC.getContext('2d');
+      const jg = jfx.createLinearGradient(0, 0, 0, 128);
+      jg.addColorStop(0.0, '#ffffff'); jg.addColorStop(0.65, '#bae6fd'); jg.addColorStop(1.0, '#7dd3fc');
+      jfx.fillStyle = jg; jfx.fillRect(0, 0, 256, 128);
+      jfx.strokeStyle = 'rgba(255, 255, 255, 0.45)'; jfx.lineWidth = 2;
+      for (let x = 16; x < 256; x += 24) { jfx.beginPath(); jfx.moveTo(x, 0); jfx.lineTo(x, 124); jfx.stroke(); }
+      const jellyBellMap = this.trackTex(new THREE.CanvasTexture(jfC)); jellyBellMap.encoding = THREE.sRGBEncoding;
+
+      return { turtleShellMap, turtleShellBump, turtleSkinMap, oysterShellMap, oysterNacreMap, mantaMap, jellyBellMap };
+    }
+
+    buildDetailedSeaTurtle(reefTex, mats) {
+      const grp = new THREE.Group();
+      const shellMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: reefTex.turtleShellMap, bumpMap: reefTex.turtleShellBump, bumpScale: 0.08,
+        roughness: 0.48, metalness: 0.06, emissive: 0x1a2810, emissiveIntensity: 0.14
+      }));
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: reefTex.turtleSkinMap, roughness: 0.56, metalness: 0.04, emissive: 0x1f2e15, emissiveIntensity: 0.10
+      }));
+      const bellyMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc2b280, roughness: 0.68 }));
+
+      // Curved Scutellated Carapace Dome + Plastron Belly Plate + Marginal Rim
+      const shellG = this.trackGeom(new THREE.SphereGeometry(0.95, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.55));
+      shellG.scale(0.84, 0.44, 1.18);
+      const shell = new THREE.Mesh(shellG, shellMat); shell.position.y = 0.02;
+      const rim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.80, 0.065, 8, 24)), shellMat);
+      rim.rotation.x = Math.PI * 0.5; rim.scale.set(0.96, 1.38, 0.72); rim.position.y = 0.02;
+      const belly = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.82, 16, 10)), bellyMat);
+      belly.scale.set(0.82, 0.16, 1.12); belly.position.y = -0.02;
+      grp.add(shell, rim, belly);
+
+      // Tapered Head + Neck + Recessed Glossy Eyes
+      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.14, 0.19, 0.34, 10)), skinMat);
+      neck.rotation.x = Math.PI * 0.42; neck.position.set(0, 0.05, 1.04);
+      const headGrp = new THREE.Group(); headGrp.position.set(0, 0.09, 1.24);
+      const headMesh = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.19, 12, 10)), skinMat);
+      headMesh.scale.set(0.84, 0.78, 1.32);
+      const eyeMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x090d14, roughness: 0.12, metalness: 0.3 }));
+      for (const sx of [-1, 1]) {
+        const eye = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.036, 8, 8)), eyeMat);
+        eye.position.set(sx * 0.13, 0.05, 0.10);
+        headGrp.add(eye);
+      }
+      headGrp.add(headMesh);
+      grp.add(neck, headGrp);
+
+      // Swept Crescent Fore-Flippers (Wing-Like Marine Flippers) + Rear Paddles
+      const makeFlipper = (sx, len, chord) => {
+        const fShape = new THREE.Shape();
+        fShape.moveTo(0, 0);
+        fShape.quadraticCurveTo(sx * len * 0.45, chord * 0.55, sx * len, -chord * 0.45);
+        fShape.quadraticCurveTo(sx * len * 0.55, -chord * 0.95, 0, -chord * 0.42);
+        fShape.closePath();
+        const fg = this.trackGeom(new THREE.ExtrudeGeometry(fShape, { depth: 0.055, bevelEnabled: false, curveSegments: 10 }));
+        fg.rotateX(Math.PI * 0.5);
+        return new THREE.Mesh(fg, skinMat);
+      };
+
+      const flippers = [], rearFlippers = [];
+      for (const sx of [-1, 1]) {
+        const piv = new THREE.Group(); piv.position.set(sx * 0.66, 0.02, 0.58);
+        const blade = makeFlipper(sx, 1.08, 0.34); blade.rotation.y = -sx * 0.18;
+        piv.add(blade); grp.add(piv);
+        flippers.push({ pivot: piv, side: sx });
+
+        const rpiv = new THREE.Group(); rpiv.position.set(sx * 0.42, -0.02, -0.78);
+        const rblade = makeFlipper(sx, 0.54, 0.24); rblade.rotation.y = -sx * 0.72;
+        rpiv.add(rblade); grp.add(rpiv);
+        rearFlippers.push({ pivot: rpiv, side: sx });
+      }
+
+      this.tagLibraryClickable(grp, { type: 'coral_turtle' });
+      return { group: grp, flippers, rearFlippers, head: headGrp };
+    }
+
+    buildDetailedOysterShell(reefTex, mats) {
+      const grp = new THREE.Group();
+      const extMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: reefTex.oysterShellMap, bumpMap: mats.coralBump, bumpScale: 0.14, roughness: 0.68, metalness: 0.08
+      }));
+      const nacreMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: reefTex.oysterNacreMap, roughness: 0.22, metalness: 0.26, side: THREE.DoubleSide,
+        emissive: 0xcbd5e1, emissiveIntensity: 0.12
+      }));
+
+      // Rock Cradle beneath Oyster
+      const rockG = this.trackGeom(new THREE.DodecahedronGeometry(0.92, 1));
+      const rock = new THREE.Mesh(rockG, mats.stoneDark); rock.scale.set(1.25, 0.42, 1.15); rock.position.y = 0.14;
+      grp.add(rock);
+
+      // Fluted Scalloped Valve Helper (cupped fluted fan shell)
+      const makeValve = (flipUp) => {
+        const vG = this.trackGeom(new THREE.CylinderGeometry(0.92, 0.28, 0.28, 22, 3, false));
+        const pos = vG.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+          const ang = Math.atan2(x, z), r = Math.hypot(x, z);
+          const flute = Math.sin(ang * 14.0) * 0.05 * (r / 0.92);
+          pos.setY(i, y + flute + (flipUp ? 1 : -1) * (0.14 * (1 - r / 0.95)));
+          pos.setZ(i, z + 0.65); // Shift umbo hinge to local z = 0
+        }
+        vG.computeVertexNormals();
+        return vG;
+      };
+
+      const botValve = new THREE.Mesh(makeValve(false), extMat); botValve.position.set(0, 0.42, -0.62);
+      const botNacre = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.76, 20)), nacreMat);
+      botNacre.rotation.x = -Math.PI * 0.5; botNacre.position.set(0, 0.48, 0.02);
+      grp.add(botValve, botNacre);
+
+      const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.46, -0.62);
+      const topValve = new THREE.Mesh(makeValve(true), extMat); topValve.position.set(0, 0.08, 0);
+      const topNacre = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.74, 20)), nacreMat);
+      topNacre.rotation.x = Math.PI * 0.5; topNacre.position.set(0, 0.02, 0.64);
+      lidPivot.add(topValve, topNacre);
+      grp.add(lidPivot);
+
+      // Mantle Cushion + Glowing Luminous Pearl of Wishes
+      const mantleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x314e5e, roughness: 0.78 }));
+      const mantle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.36, 0.09, 8, 20)), mantleMat);
+      mantle.rotation.x = Math.PI * 0.5; mantle.position.set(0, 0.50, 0.05);
+      const pearlMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xfffaf0, emissive: 0xfef3c7, emissiveIntensity: 0.25, roughness: 0.06, metalness: 0.18
+      }));
+      const pearl = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.24, 22, 16)), pearlMat);
+      pearl.position.set(0, 0.64, 0.06);
+      const nacreLight = new THREE.PointLight(0xfffbeb, 0.0, 8.5, 1.6);
+      nacreLight.position.set(0, 1.15, 0.12);
+      grp.add(mantle, pearl, nacreLight);
+
+      this.tagLibraryClickable(grp, { type: 'coral_oyster' });
+      return { group: grp, lidPivot, pearlMat, nacreLight };
+    }
+
+    buildDetailedMantaRay(reefTex) {
+      const ray = new THREE.Group();
+      const bodyMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: reefTex.mantaMap, roughness: 0.34, metalness: 0.14,
+        emissive: 0x0c4a6e, emissiveIntensity: 0.22, side: THREE.DoubleSide
+      }));
+      const bellyMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xdbeafe, roughness: 0.45, emissive: 0x1e3a5f, emissiveIntensity: 0.15
+      }));
+
+      const torso = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.72, 16, 12)), bodyMat);
+      torso.scale.set(0.95, 0.22, 1.75);
+      const belly = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.66, 14, 10)), bellyMat);
+      belly.scale.set(0.90, 0.14, 1.62); belly.position.y = -0.05;
+      ray.add(torso, belly);
+
+      // Characteristic Paired Cephalic Lobe Horns Flanking Head
+      const hornG = this.trackGeom(new THREE.ConeGeometry(0.11, 0.56, 7)); hornG.rotateX(Math.PI * 0.5);
+      for (const sx of [-1, 1]) {
+        const horn = new THREE.Mesh(hornG, bodyMat);
+        horn.position.set(sx * 0.34, -0.02, 1.24); horn.rotation.y = -sx * 0.16;
+        ray.add(horn);
+      }
+
+      // Swept Cambered Crescent Pectoral Wings
+      const wings = [];
+      for (const sx of [-1, 1]) {
+        const wPiv = new THREE.Group(); wPiv.position.set(sx * 0.40, 0, 0.16);
+        const sh = new THREE.Shape();
+        sh.moveTo(0, 0.95);
+        sh.quadraticCurveTo(sx * 1.45, 0.65, sx * 2.55, -0.42);
+        sh.quadraticCurveTo(sx * 1.25, -0.88, 0, -1.02);
+        sh.closePath();
+        const wg = this.trackGeom(new THREE.ShapeGeometry(sh, 10)); wg.rotateX(-Math.PI * 0.5);
+        const wMesh = new THREE.Mesh(wg, bodyMat);
+        wPiv.add(wMesh); ray.add(wPiv);
+        wings.push({ pivot: wPiv, side: sx });
+      }
+
+      const tail = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.055, 2.75, 6)), bodyMat);
+      tail.rotation.x = -Math.PI * 0.5; tail.position.set(0, -0.02, -2.35);
+      ray.add(tail);
+
+      return { group: ray, wings };
+    }
+
+    buildHeroCoralJellyfish(reefTex, hex, accentHex, idx) {
+      const jf = new THREE.Group();
+      const bPts = [
+        new THREE.Vector2(0.01, 0.62), new THREE.Vector2(0.32, 0.58),
+        new THREE.Vector2(0.64, 0.34), new THREE.Vector2(0.72, 0.05),
+        new THREE.Vector2(0.68, -0.04)
+      ];
+      const bellG = this.trackGeom(new THREE.LatheGeometry(bPts, 20));
+      const bellMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: hex, map: reefTex.jellyBellMap, emissive: hex, emissiveIntensity: 0.24,
+        roughness: 0.14, metalness: 0.10, transparent: true, opacity: 0.58, side: THREE.DoubleSide, depthWrite: false
+      }));
+      const bell = new THREE.Mesh(bellG, bellMat);
+
+      const coreMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: accentHex, emissive: accentHex, emissiveIntensity: 0.45, transparent: true, opacity: 0.65
+      }));
+      const core = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.28, 12, 10)), coreMat);
+      core.scale.set(1.0, 0.68, 1.0); core.position.y = 0.26;
+      jf.add(bell, core);
+
+      const tentacles = [];
+      const tentMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: accentHex, emissive: accentHex, emissiveIntensity: 0.30, transparent: true, opacity: 0.62
+      }));
+      for (let t = 0; t < 8; t++) {
+        const ang = (t / 8) * Math.PI * 2;
+        const r = t < 4 ? 0.22 : 0.54;
+        const len = t < 4 ? 1.05 : 1.55;
+        const tCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(Math.sin(t) * 0.09, -len * 0.35, Math.cos(t) * 0.08),
+          new THREE.Vector3(-Math.sin(t) * 0.11, -len * 0.72, Math.sin(t * 2) * 0.09),
+          new THREE.Vector3(Math.cos(t) * 0.07, -len, -Math.sin(t) * 0.08)
+        ]);
+        const tm = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(tCurve, 10, t < 4 ? 0.024 : 0.011, 5, false)), tentMat);
+        tm.position.set(Math.cos(ang) * r, 0.06, Math.sin(ang) * r);
+        jf.add(tm); tentacles.push(tm);
+      }
+      this.tagLibraryClickable(jf, { type: 'coral_jellyfish', index: idx });
+      return { group: jf, bell, coreMat, bellMat, tentMat, tentacles };
+    }
+
+    buildCoralReefFishAssets() {
+      const eng = this.engine;
+      const foreGeom = this.trackGeom(eng.createLoftedFishBodyGeometry(false));
+      const rearGeom = this.trackGeom(eng.createLoftedFishBodyGeometry(true));
+      const scaleBumpTex = this.trackTex(eng.createFishScaleBumpTexture());
+      const finRayTex = this.trackTex(eng.createFinRayTexture());
+
+      const dorsalShape = new THREE.Shape();
+      dorsalShape.moveTo(0, 0); dorsalShape.quadraticCurveTo(-0.35, 0.52, -0.92, 0.34);
+      dorsalShape.quadraticCurveTo(-0.88, 0.08, -0.78, -0.04); dorsalShape.closePath();
+      const dorsalGeom = this.trackGeom(new THREE.ShapeGeometry(dorsalShape)); dorsalGeom.rotateY(Math.PI / 2);
+
+      const analShape = new THREE.Shape();
+      analShape.moveTo(0, 0); analShape.quadraticCurveTo(-0.22, -0.26, -0.52, -0.18);
+      analShape.lineTo(-0.48, 0.02); analShape.closePath();
+      const analGeom = this.trackGeom(new THREE.ShapeGeometry(analShape)); analGeom.rotateY(Math.PI / 2);
+
+      const pecShape = new THREE.Shape();
+      pecShape.moveTo(0, 0); pecShape.quadraticCurveTo(-0.38, -0.10, -0.52, -0.32);
+      pecShape.quadraticCurveTo(-0.26, -0.44, -0.05, -0.18); pecShape.closePath();
+      const pecGeom = this.trackGeom(new THREE.ShapeGeometry(pecShape));
+
+      const tailShape = new THREE.Shape();
+      tailShape.moveTo(0, 0.08);
+      tailShape.quadraticCurveTo(-0.46, 0.58, -0.82, 0.64);
+      tailShape.quadraticCurveTo(-0.56, 0.16, -0.38, 0.0);
+      tailShape.quadraticCurveTo(-0.56, -0.16, -0.82, -0.64);
+      tailShape.quadraticCurveTo(-0.46, -0.58, 0, -0.08); tailShape.closePath();
+      const tailGeom = this.trackGeom(new THREE.ShapeGeometry(tailShape)); tailGeom.rotateY(Math.PI / 2);
+
+      const sharedFish = {
+        foreGeom, rearGeom, dorsalGeom, analGeom, pecGeom, tailGeom,
+        irisGeom: this.trackGeom(new THREE.CircleGeometry(0.068, 12)),
+        pupilGeom: this.trackGeom(new THREE.CircleGeometry(0.036, 12)),
+        eyeMat: this.trackMat(new THREE.MeshBasicMaterial({ color: 0x090d16, side: THREE.DoubleSide })),
+        irisMat: this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.65, side: THREE.DoubleSide }))
+      };
+
+      const speciesList = [
+        { hexDorsal: '#0369a1', hexBody: '#0ea5e9', hexFlank: '#bae6fd', hexBelly: '#f8fafc', hexAccent: 'rgba(15,23,42,0.72)', finColor: 0xbae6fd, emissive: 0x075985, pattern: 'tang', widthRatio: 0.92, depthRatio: 1.08, tailScale: 1.0, scale: 0.22 },
+        { hexDorsal: '#b45309', hexBody: '#f59e0b', hexFlank: '#fde68a', hexBelly: '#fffbeb', hexAccent: 'rgba(255,251,235,0.75)', finColor: 0xfef08a, emissive: 0x78350f, pattern: 'butterfly', widthRatio: 0.72, depthRatio: 1.25, tailScale: 0.95, scale: 0.19 },
+        { hexDorsal: '#9d174d', hexBody: '#f43f5e', hexFlank: '#fda4af', hexBelly: '#fff1f2', hexAccent: 'rgba(255,255,255,0.58)', finColor: 0xfecdd3, emissive: 0x881337, pattern: 'bars', widthRatio: 0.86, depthRatio: 1.12, tailScale: 0.98, scale: 0.17 },
+        { hexDorsal: '#0f766e', hexBody: '#14b8a6', hexFlank: '#99f6e4', hexBelly: '#f0fdfa', hexAccent: 'rgba(253,224,71,0.55)', finColor: 0x99f6e4, emissive: 0x115e59, pattern: 'fusilier', widthRatio: 0.98, depthRatio: 0.94, tailScale: 1.08, scale: 0.20 },
+        { hexDorsal: '#4338ca', hexBody: '#818cf8', hexFlank: '#ddd6fe', hexBelly: '#f5f3ff', hexAccent: 'rgba(255,255,255,0.48)', finColor: 0xe0e7ff, emissive: 0x3730a3, pattern: 'bars', widthRatio: 0.88, depthRatio: 1.04, tailScale: 1.02, scale: 0.18 }
+      ];
+      for (const sp of speciesList) {
+        const tex = this.trackTex(eng.createFishPatternTexture(sp));
+        sp.bodyMat = this.trackMat(new THREE.MeshStandardMaterial({
+          map: tex, bumpMap: scaleBumpTex, bumpScale: 0.036, color: 0xffffff,
+          roughness: 0.24, metalness: 0.15, emissive: sp.emissive, emissiveIntensity: 0.08
+        }));
+        sp.finMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: sp.finColor, map: finRayTex, alphaMap: finRayTex,
+          roughness: 0.34, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false
+        }));
+      }
+      return { sharedFish, speciesList };
+    }
+
+    computeHeartCurveLUT() {
+      // Uniform arc-length parametric Love Heart centered at Reef Plaza (47, 2.95, 28) facing +Z camera
+      const denseN = 240, uniN = 160;
+      const raw = [];
+      let totalLen = 0;
+      const sx = 0.24, sy = 0.215;
+      for (let i = 0; i <= denseN; i++) {
+        const t = (i / denseN) * Math.PI * 2;
+        const hx = Math.pow(Math.sin(t), 3) * 16.0 * sx;
+        const hy = (13.0 * Math.cos(t) - 5.0 * Math.cos(2 * t) - 2.0 * Math.cos(3 * t) - Math.cos(4 * t)) * sy;
+        if (i > 0) totalLen += Math.hypot(hx - raw[i - 1].x, hy - raw[i - 1].y);
+        raw.push({ x: hx, y: hy, s: totalLen });
+      }
+      const lut = [];
+      let ri = 0;
+      for (let k = 0; k < uniN; k++) {
+        const targetS = (k / uniN) * totalLen;
+        while (ri < denseN - 1 && raw[ri + 1].s < targetS) ri++;
+        const a = raw[ri], b = raw[ri + 1];
+        const segLen = Math.max(0.0001, b.s - a.s);
+        const f = Math.max(0, Math.min(1, (targetS - a.s) / segLen));
+        const px = THREE.MathUtils.lerp(a.x, b.x, f);
+        const py = THREE.MathUtils.lerp(a.y, b.y, f);
+        const dx = b.x - a.x, dy = b.y - a.y, dLen = Math.max(0.0001, Math.hypot(dx, dy));
+        lut.push({ x: 47.0 + px, y: 4.05 + py, tx: dx / dLen, ty: dy / dLen });
+      }
+      return lut;
+    }
+
     buildCoralGarden(mats) {
       const cgX = 47, cgZ = 28;
       const cg = new THREE.Group(); cg.position.set(cgX, -1.20, cgZ);
+      const reefTex = this.createCoralReefTextures();
 
-      // Continuous 3-Tier Reef Terraces
+      // Preserved 3-Tier Reef Terraces + Reef Underwater Illumination
       const tLow = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(13.0, 14.8, 0.45, 24)), mats.sand); tLow.position.y = 0.08;
       const tMid = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(7.2, 8.6, 0.55, 18)), mats.stoneDark); tMid.position.set(-2.5, 0.42, -1.5);
       const tHigh = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(4.2, 5.2, 0.50, 16)), mats.stone); tHigh.position.set(2.2, 0.72, 2.2);
       cg.add(tLow, tMid, tHigh);
 
-      const gLight = new THREE.PointLight(0x2dd4bf, 0.45, 26, 1.5); gLight.position.set(0, 6.0, 0); cg.add(gLight);
+      const gLight = new THREE.PointLight(0x2dd4bf, 0.58, 28, 1.45); gLight.position.set(0, 6.2, 0); cg.add(gLight);
       this.coralState.gardenLight = gLight;
 
-      const brainG = this.trackGeom(new THREE.SphereGeometry(1.12, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58));
-      const plateTierG = this.trackGeom(new THREE.CylinderGeometry(1.45, 0.35, 0.14, 12));
-      const coralPal = [0xd45b6d, 0x1e9e92, 0xd49635, 0x825ab8, 0xc084fc];
+      // Surrounding Organic Coral Reef Landscape (Brain Corals, Staghorn Clusters, Sea Fans & Plate Terraces)
+      const brainG = this.trackGeom(new THREE.SphereGeometry(1.05, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58));
+      const plateTierG = this.trackGeom(new THREE.CylinderGeometry(1.38, 0.32, 0.14, 14));
+      const coralPal = [0xd45b6d, 0x1e9e92, 0xd49635, 0x825ab8, 0xe879a8];
       const coralMatList = coralPal.map((hex) => this.trackMat(new THREE.MeshStandardMaterial({
-        color: hex, bumpMap: mats.coralBump, bumpScale: 0.18, roughness: 0.62, emissive: hex, emissiveIntensity: 0.10, envMapIntensity: 0.24
+        color: hex, bumpMap: mats.coralBump, bumpScale: 0.20, roughness: 0.62, emissive: hex, emissiveIntensity: 0.12
       })));
+      const spireG = this.trackGeom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.16, 0.75, 0.12), new THREE.Vector3(0.42, 1.42, -0.08)
+      ]), 10, 0.085, 7, false));
 
-      const branchA = this.trackGeom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.18, 0.95, 0.1), new THREE.Vector3(0.58, 1.85, -0.15)
-      ]), 10, 0.11, 7, false));
-      const branchB = this.trackGeom(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.08, 0.75, 0), new THREE.Vector3(-0.38, 1.45, 0.28), new THREE.Vector3(-0.68, 1.95, 0.35)
-      ]), 10, 0.09, 7, false));
-      const polypG = this.trackGeom(new THREE.SphereGeometry(0.16, 10, 8));
-
-      const ambSpots = [[-10.2, -5.8], [-9.2, 6.8], [0.5, -10.2], [7.2, -9.2], [-4.5, 10.2], [9.2, 7.0]];
+      const ambSpots = [[-10.2, -5.8], [-9.4, 6.8], [0.5, -10.2], [7.8, -9.0], [-4.5, 10.2], [9.4, 7.2], [11.2, -1.8], [-11.0, 1.4]];
       for (let i = 0; i < ambSpots.length; i++) {
         const [ax, az] = ambSpots[i], m = coralMatList[i % coralMatList.length];
-        const br = new THREE.Mesh(brainG, m); br.position.set(ax, 0.25, az); br.scale.setScalar(0.85 + (i % 3) * 0.22); cg.add(br);
-        const pl = new THREE.Mesh(plateTierG, m); pl.position.set(ax + 0.8, 0.72, az - 0.5); cg.add(pl);
+        const br = new THREE.Mesh(brainG, m); br.position.set(ax, 0.22, az); br.scale.setScalar(0.82 + (i % 3) * 0.20); cg.add(br);
+        const pl = new THREE.Mesh(plateTierG, m); pl.position.set(ax + 0.75, 0.68, az - 0.45); cg.add(pl);
+        for (let b = 0; b < 3; b++) {
+          const sp = new THREE.Mesh(spireG, coralMatList[(i + b) % coralMatList.length]);
+          sp.position.set(ax - 0.35 + b * 0.35, 0.35, az + 0.25);
+          sp.rotation.y = b * 2.1; sp.scale.setScalar(0.75 + (b % 2) * 0.35);
+          cg.add(sp);
+        }
       }
 
-      // Five Harmonic Coral Colonies (Multi-Branch + Expanding Blooming Polyps + Musical Arpeggio)
-      const coralSpots = [
-        { id: 0, dx: -7.2, dy: 0.35, dz: -2.8, name: 'Crimson Sea Fan',       hex: 0xe14964, notes: [329.6, 392.0, 493.9], msg: 'Not every bloom needs sunlight above the surface to come alive.' },
-        { id: 1, dx: -2.4, dy: 0.70, dz: -1.4, name: 'Azure Staghorn Crown',  hex: 0x26b5a5, notes: [392.0, 493.9, 587.3], msg: 'Even ocean currents seem gentler when they pass by here.' },
-        { id: 2, dx:  2.2, dy: 0.96, dz:  2.2, name: 'Golden Tide Anemone',   hex: 0xd9922b, notes: [440.0, 523.2, 659.2], msg: 'Beauty is rarely loud — sometimes it settles softly like light in water.' },
-        { id: 3, dx:  6.4, dy: 0.35, dz: -3.8, name: 'Starlight Plate Coral', hex: 0xa78bfa, notes: [493.9, 587.3, 739.9], msg: 'An ordinary place becomes extraordinary because of who walks through it.' },
-        { id: 4, dx:  0.8, dy: 0.35, dz:  7.8, name: 'Violet Organ-Pipe Reef', hex: 0xec4899, notes: [523.2, 659.2, 783.9], msg: 'Garden Symphony complete — the Living Kelp veil parts and the East Causeway extends!' }
-      ];
-      for (const cs of coralSpots) {
-        const node = new THREE.Group(); node.position.set(cs.dx, cs.dy, cs.dz);
-        const cMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: cs.hex, bumpMap: mats.coralBump, bumpScale: 0.16, roughness: 0.52, emissive: cs.hex, emissiveIntensity: 0.14, envMapIntensity: 0.24
+      // STAGE 1: THE LIVING CORAL (Rich Multi-Branch Staghorn & Blossom Polyps at dx = -3.6, dz = -4.2)
+      const hc = this.coralState.heroCoral;
+      const hcNode = new THREE.Group(); hcNode.position.set(-3.6, 0.66, -4.2);
+      const hcRock = new THREE.Mesh(this.trackGeom(new THREE.DodecahedronGeometry(1.38, 1)), mats.stoneDark);
+      hcRock.scale.set(1.32, 0.56, 1.25); hcRock.position.y = 0.20;
+      hcNode.add(hcRock);
+
+      const hcMatRose = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xe1516e, bumpMap: mats.coralBump, bumpScale: 0.18, roughness: 0.48, emissive: 0xe1516e, emissiveIntensity: 0.16
+      }));
+      const hcMatTeal = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0x26b5a5, bumpMap: mats.coralBump, bumpScale: 0.18, roughness: 0.48, emissive: 0x26b5a5, emissiveIntensity: 0.14
+      }));
+      hc.mats.push(hcMatRose, hcMatTeal);
+      const polypBudG = this.trackGeom(new THREE.SphereGeometry(0.048, 8, 6));
+      for (let b = 0; b < 7; b++) {
+        const ang = (b / 7) * Math.PI * 2;
+        const rTip = 0.62 + (b % 2) * 0.28, hTip = 1.48 + (b % 3) * 0.28;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(ang) * 0.14, 0.24, Math.sin(ang) * 0.14),
+          new THREE.Vector3(Math.cos(ang) * rTip * 0.62, hTip * 0.56, Math.sin(ang) * rTip * 0.62),
+          new THREE.Vector3(Math.cos(ang) * rTip, hTip, Math.sin(ang) * rTip)
+        ]);
+        const forkAng = ang + (b % 2 === 0 ? 0.36 : -0.36);
+        const forkCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(ang) * rTip * 0.58, hTip * 0.52, Math.sin(ang) * rTip * 0.58),
+          new THREE.Vector3(Math.cos(forkAng) * (rTip * 0.95), hTip * 0.88, Math.sin(forkAng) * (rTip * 0.95))
+        ]);
+        const brMat = b % 2 === 0 ? hcMatRose : hcMatTeal;
+        const brGrp = new THREE.Group();
+        const brMesh = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(curve, 12, 0.068 - (b % 2) * 0.014, 7, false)), brMat);
+        const forkMesh = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(forkCurve, 8, 0.042, 6, false)), brMat);
+        const budMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: b % 2 === 0 ? 0xfda4af : 0x99f6e4, emissive: b % 2 === 0 ? 0xf43f5e : 0x2dd4bf, emissiveIntensity: 0.25, roughness: 0.35
         }));
-        const baseRock = new THREE.Mesh(this.trackGeom(new THREE.DodecahedronGeometry(1.15, 1)), mats.stoneDark);
-        baseRock.scale.set(1.2, 0.52, 1.2); baseRock.position.y = 0.15;
-        const meshA = new THREE.Mesh(branchA, cMat), meshB = new THREE.Mesh(branchB, cMat);
-        const crownPolyp = new THREE.Mesh(polypG, mats.amberGlow); crownPolyp.position.set(0.58, 1.92, -0.15); crownPolyp.scale.setScalar(0.35);
-        const secondPolyp = new THREE.Mesh(polypG, mats.amberGlow); secondPolyp.position.set(-0.68, 2.02, 0.35); secondPolyp.scale.setScalar(0.35);
-        node.add(baseRock, meshA, meshB, crownPolyp, secondPolyp);
-        cg.add(node);
-        this.addCircleCollider(cgX + cs.dx, cgZ + cs.dz, 1.28);
-        this.coralState.coralGroups.push({
-          ...cs, wx: cgX + cs.dx, wz: cgZ + cs.dz, group: node, mat: cMat,
-          polypA: crownPolyp, polypB: secondPolyp, bloomT: 0
+        const bud = new THREE.Mesh(polypBudG, budMat);
+        bud.position.set(Math.cos(ang) * rTip, hTip + 0.02, Math.sin(ang) * rTip);
+        const budF = new THREE.Mesh(polypBudG, budMat);
+        budF.position.set(Math.cos(forkAng) * (rTip * 0.95), hTip * 0.88 + 0.02, Math.sin(forkAng) * (rTip * 0.95));
+        brGrp.scale.setScalar(0.82);
+        brGrp.add(brMesh, forkMesh, bud, budF);
+        hcNode.add(brGrp);
+        hc.branches.push(brGrp);
+        hc.polyps.push({ mesh: bud, mat: budMat }, { mesh: budF, mat: budMat });
+      }
+      cg.add(hcNode);
+      hc.group = hcNode;
+      this.tagLibraryClickable(hcNode, { type: 'coral_living' });
+      this.addCircleCollider(cgX - 3.6, cgZ - 4.2, 1.45);
+
+      // STAGE 2: THE GENTLE GUARDIAN (Realistic Sculpted Sea Turtle + Subtle Shadow Disc)
+      const turtleBuilt = this.buildDetailedSeaTurtle(reefTex, mats);
+      turtleBuilt.group.position.set(-9.8, 2.4, -1.2);
+      const tShadowMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x040d1a, transparent: true, opacity: 0.28, depthWrite: false }));
+      const tShadow = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(1.12, 16)), tShadowMat);
+      tShadow.rotation.x = -Math.PI * 0.5;
+      tShadow.position.set(-9.8, 0.36, -1.2);
+      cg.add(turtleBuilt.group, tShadow);
+      Object.assign(this.coralState.turtle, {
+        group: turtleBuilt.group, flippers: turtleBuilt.flippers, rearFlippers: turtleBuilt.rearFlippers,
+        head: turtleBuilt.head, shadow: tShadow,
+        pos: new THREE.Vector3(cgX - 9.8, 1.2, cgZ - 1.2)
+      });
+
+      // STAGE 3: THE PEARL OF WISHES (Fluted Hinged Oyster Shell + Soft Glowing Pearl at dx = +4.4, dz = -3.8)
+      const oysterBuilt = this.buildDetailedOysterShell(reefTex, mats);
+      oysterBuilt.group.position.set(4.4, 0.36, -3.8);
+      oysterBuilt.group.rotation.y = 0.08;
+      cg.add(oysterBuilt.group);
+      Object.assign(this.coralState.oyster, oysterBuilt);
+      this.addCircleCollider(cgX + 4.4, cgZ - 3.8, 1.15);
+
+      // STAGE 4 Anchor Arch (Follow the Fish Lagoon Coral Bed at dx = -4.8, dz = +5.2)
+      const schoolRock = new THREE.Mesh(this.trackGeom(new THREE.DodecahedronGeometry(0.95, 1)), mats.stoneDark);
+      schoolRock.scale.set(1.2, 0.45, 1.1); schoolRock.position.set(-4.8, 0.24, 5.2);
+      const schoolFan = new THREE.Mesh(spireG, coralMatList[1]); schoolFan.position.set(-4.8, 0.45, 5.2);
+      cg.add(schoolRock, schoolFan);
+      this.tagLibraryClickable(schoolRock, { type: 'coral_fish_school' });
+      this.tagLibraryClickable(schoolFan, { type: 'coral_fish_school' });
+      this.addCircleCollider(cgX - 4.8, cgZ + 5.2, 1.08);
+
+      // Build 44 Realistic Multi-Species Reef Fish (32 on Mobile): Coral Emerging (10) + Lagoon School (14) + Companions (20)
+      const { sharedFish, speciesList } = this.buildCoralReefFishAssets();
+      const totalReefFish = this.isLowPerf ? 32 : 44;
+      const coralFishCount = 10;
+      const schoolFishCount = this.isLowPerf ? 10 : 14;
+      this.coralState.heartLUT = this.computeHeartCurveLUT();
+
+      for (let i = 0; i < totalReefFish; i++) {
+        const sp = speciesList[i % speciesList.length];
+        const fishMesh = this.engine.buildSculptedFish(sp, sharedFish);
+        fishMesh.scale.multiplyScalar(1.06 + (i % 4) * 0.14);
+        let role = 'companion';
+        if (i < coralFishCount) role = 'coral_emerge';
+        else if (i < coralFishCount + schoolFishCount) role = 'school';
+
+        const startPos = new THREE.Vector3();
+        if (role === 'coral_emerge') {
+          startPos.set(hc.wx + Math.cos(i) * 0.4, -0.35 + (i % 3) * 0.22, hc.wz + Math.sin(i) * 0.4);
+          fishMesh.visible = false;
+        } else if (role === 'school') {
+          const ang = i * 0.7;
+          startPos.set(cgX - 4.8 + Math.cos(ang) * 1.9, 0.55 + (i % 4) * 0.35, cgZ + 5.2 + Math.sin(ang) * 1.9);
+          fishMesh.visible = (i - coralFishCount) < 8; // 8 visible initially; extras emerge cleanly to join!
+        } else {
+          const ang = i * 1.1;
+          startPos.set(cgX + Math.cos(ang) * 7.8, 1.1 + (i % 4) * 0.5, cgZ + Math.sin(ang) * 7.4);
+        }
+        fishMesh.position.copy(startPos);
+        if (role === 'school') this.tagLibraryClickable(fishMesh, { type: 'coral_fish_school' });
+        this.cityGroup.add(fishMesh);
+        this.coralState.reefFish.push({
+          id: i, role, mesh: fishMesh, pos: startPos.clone(), vel: new THREE.Vector3(0.6, 0, 0),
+          phase: i * 0.85, orbitAng: i * 0.62, emergT: role === 'coral_emerge' ? 0 : 1,
+          joined: role === 'school' ? (i - coralFishCount) < 8 : true,
+          joinDelay: role === 'school' ? Math.max(0, (i - coralFishCount - 7) * 0.42) : 0
         });
       }
+
+      // STAGE 5: THE DANCING JELLYFISH (5 Translucent Bioluminescent Jellyfish across East Reef)
+      const jfConfigs = [
+        { dx:  4.6, dy: 2.15, dz:  2.2, hex: 0x67e8f9, acc: 0xa5f3fc },
+        { dx:  7.8, dy: 2.45, dz:  4.6, hex: 0xc4b5fd, acc: 0xe9d5ff },
+        { dx:  8.6, dy: 1.95, dz: -0.6, hex: 0xf9a8d4, acc: 0xfce7f3 },
+        { dx:  3.2, dy: 2.35, dz:  6.4, hex: 0x99f6e4, acc: 0xccfbf1 },
+        { dx:  6.4, dy: 2.65, dz:  7.4, hex: 0xbae6fd, acc: 0xfef3c7 }
+      ];
+      jfConfigs.forEach((jc, idx) => {
+        const jfBuilt = this.buildHeroCoralJellyfish(reefTex, jc.hex, jc.acc, idx);
+        jfBuilt.group.position.set(jc.dx, jc.dy, jc.dz);
+        cg.add(jfBuilt.group);
+        this.coralState.jellyfishNodes.push({
+          id: idx, wx: cgX + jc.dx, wz: cgZ + jc.dz, baseDx: jc.dx, baseDy: jc.dy, baseDz: jc.dz,
+          active: false, riseT: 0, syncDelay: idx * 0.35, ...jfBuilt
+        });
+      });
+
+      // STAGE 6: MANTA RAYS (3 Pelagic Manta Rays sweeping gracefully in Finale!)
+      for (let m = 0; m < 3; m++) {
+        const mBuilt = this.buildDetailedMantaRay(reefTex);
+        mBuilt.group.visible = false;
+        mBuilt.group.scale.setScalar(1.15 - m * 0.12);
+        this.cityGroup.add(mBuilt.group);
+        this.coralState.mantaRays.push({
+          ...mBuilt,
+          ang: m * ((Math.PI * 2) / 3), radius: 11.8 + m * 2.2, yBase: 3.4 + (m % 2) * 1.4, fadeIn: 0
+        });
+      }
+
+      // Soft Floating Ocean Plankton / Light Dust Specifically Over the Reef (Lightweight Points)
+      const rpCount = this.isLowPerf ? 50 : 90;
+      const rpArr = new Float32Array(rpCount * 3);
+      for (let i = 0; i < rpCount; i++) {
+        rpArr[i * 3] = (Math.random() - 0.5) * 24;
+        rpArr[i * 3 + 1] = 0.6 + Math.random() * 7.5;
+        rpArr[i * 3 + 2] = (Math.random() - 0.5) * 24;
+      }
+      const rpGeo = this.trackGeom(new THREE.BufferGeometry()); rpGeo.setAttribute('position', new THREE.BufferAttribute(rpArr, 3));
+      const rpMat = this.trackMat(new THREE.PointsMaterial({ color: 0xcffafe, size: 0.11, transparent: true, opacity: 0.32, depthWrite: false }));
+      const rpPts = new THREE.Points(rpGeo, rpMat);
+      cg.add(rpPts);
+      this.coralState.reefDust = rpPts;
+
+      // Subtle Central Sanctuary Resonance Ring marking Stage 6 Finale Focal Point (completely flush)
+      const cHubMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0x2a526e, emissive: 0x0ea5e9, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.35
+      }));
+      const cHub = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.15, 0.04, 6, 32)), cHubMat);
+      cHub.rotation.x = Math.PI * 0.5; cHub.position.set(0, 0.34, 0);
+      cg.add(cHub);
+      this.tagLibraryClickable(cHub, { type: 'coral_embrace' });
+      this.coralState.centerRingMat = cHubMat;
 
       // Grotto Passage East + Living Extruded 3D Kelp Barrier + Extending East Causeway Bridge!
       const archL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.6, 8.4, 2.6)), mats.stoneDark); archL.position.set(16.0, 4.1, -5.0);
@@ -2236,9 +2805,8 @@
       this.addBoxCollider(cgX + 14.5, cgX + 17.5, cgZ - 12.0, cgZ - 3.6, true, true);
       this.addBoxCollider(cgX + 14.5, cgX + 17.5, cgZ + 3.6, cgZ + 12.0, true, true);
 
-      // Articulated Extending Stone & Bronze Causeway Bridge beyond the East Arch
       const bridgeDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(9.5, 0.45, 5.4)), mats.stone);
-      bridgeDeck.position.set(21.2, -1.85, 0); // Starts submerged; rises smoothly to y = 0.08 when all 5 corals sing!
+      bridgeDeck.position.set(21.2, -1.85, 0);
       const bTrim = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(9.6, 0.16, 5.7)), mats.bronze);
       bTrim.position.y = 0.24; bridgeDeck.add(bTrim);
       cg.add(bridgeDeck);
@@ -3124,11 +3692,11 @@
         tailPivot.add(new THREE.Mesh(fTailG, m));
         const dorsal = new THREE.Mesh(dorsalG, m); dorsal.rotation.x = -0.45; dorsal.position.set(0, 0.20, 0.02);
         fish.add(body, tailPivot, dorsal);
-        const inCoral = i < 10;
+        const inCoral = false; // Coral Reef has its own dedicated multi-species sculpted reef ecosystem!
         fish.userData = {
-          tailPivot, cx: inCoral ? 47 : 56 + (i % 5) * 10, cz: inCoral ? 28 : ((i % 4) - 1.5) * 18,
-          cy: inCoral ? 1.8 + (i % 4) * 1.1 : 4.2 + (i % 5) * 2.1,
-          rx: inCoral ? 6 + (i % 3) * 2.5 : 11 + (i % 4) * 4, rz: inCoral ? 5 + (i % 3) * 2.2 : 9 + (i % 3) * 4,
+          tailPivot, cx: 56 + (i % 5) * 10, cz: ((i % 4) - 1.5) * 18,
+          cy: 4.2 + (i % 5) * 2.1,
+          rx: 11 + (i % 4) * 4, rz: 9 + (i % 3) * 4,
           ang: i * 0.72, spd: 0.35 + (i % 4) * 0.08, phase: i * 1.1
         };
         this.cityGroup.add(fish); this.cityFish.push(fish);
@@ -3201,9 +3769,10 @@
     }
 
     closeOverlays() {
-      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay', 'mirrorReflectionOverlay', 'libraryFocusBar']) {
+      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay', 'mirrorReflectionOverlay', 'libraryFocusBar', 'coralEmbraceBanner']) {
         const el = document.getElementById(id); if (el) el.hidden = true;
       }
+      if (this.coralState) this.coralState.finaleCameraActive = false;
       if (this.libraryState) {
         this.libraryState.focusMode = null;
         this.libraryState.dragProp = null;
@@ -3302,16 +3871,49 @@
       if (mSt.glassMat) mSt.glassMat.uniforms.uReveal.value = 0.08;
 
       // Location 4 Reset
-      this.coralState.coralsActivated = [false, false, false, false, false];
-      this.coralState.passageOpened = false; this.coralState.passageOpenT = 0;
-      this.coralState.bridgeSlideT = 0; this.coralState.gardenBloomT = 0;
-      if (this.coralState.passageCollider) this.coralState.passageCollider.active = true;
-      if (this.coralState.bridgeDeck) this.coralState.bridgeDeck.position.y = -1.85;
-      for (const cg of this.coralState.coralGroups) {
-        cg.bloomT = 0; cg.mat.emissiveIntensity = 0.14;
-        if (cg.polypA) cg.polypA.scale.setScalar(0.35);
-        if (cg.polypB) cg.polypB.scale.setScalar(0.35);
+      const cs = this.coralState;
+      cs.stage = 0;
+      cs.coralsActivated = [false, false, false, false, false];
+      cs.passageOpened = false; cs.passageOpenT = 0;
+      cs.bridgeSlideT = 0; cs.gardenBloomT = 0;
+      if (cs.passageCollider) cs.passageCollider.active = true;
+      if (cs.bridgeDeck) cs.bridgeDeck.position.y = -1.85;
+      if (cs.gardenLight) { cs.gardenLight.color.setHex(0x2dd4bf); cs.gardenLight.intensity = 0.58; }
+      if (cs.centerRingMat) cs.centerRingMat.emissiveIntensity = 0.12;
+      if (cs.heroCoral && cs.heroCoral.group) {
+        const hc = cs.heroCoral;
+        hc.bloomT = 0; hc.activated = false;
+        hc.branches.forEach(br => br.scale.setScalar(0.80));
+        hc.polyps.forEach(p => { p.mesh.scale.setScalar(0.45); p.mat.emissiveIntensity = 0.22; });
+        hc.mats.forEach(m => m.emissiveIntensity = 0.15);
       }
+      if (cs.turtle && cs.turtle.group) {
+        cs.turtle.phase = 'hidden'; cs.turtle.interactReady = false; cs.turtle.guided = false; cs.turtle.animT = 0;
+        cs.turtle.pos.set(47 - 9.8, 1.2, 28 - 1.2);
+        cs.turtle.group.position.set(-9.8, 2.4, -1.2);
+        if (cs.turtle.shadow) cs.turtle.shadow.position.set(-9.8, 0.36, -1.2);
+      }
+      if (cs.oyster && cs.oyster.lidPivot) {
+        cs.oyster.openT = 0; cs.oyster.opened = false; cs.oyster.lidPivot.rotation.x = 0;
+        if (cs.oyster.pearlMat) cs.oyster.pearlMat.emissiveIntensity = 0.25;
+        if (cs.oyster.nacreLight) cs.oyster.nacreLight.intensity = 0;
+      }
+      cs.schoolAnchor.started = false; cs.schoolAnchor.timer = 0;
+      for (const rf of cs.reefFish) {
+        rf.emergT = rf.role === 'coral_emerge' ? 0 : 1;
+        rf.joined = rf.role === 'school' ? rf.joinDelay === 0 : true;
+        rf.mesh.visible = rf.role === 'companion' || (rf.role === 'school' && rf.joined);
+        if (rf.role === 'coral_emerge') rf.pos.set(cs.heroCoral.wx + Math.cos(rf.id) * 0.4, -0.35 + (rf.id % 3) * 0.22, cs.heroCoral.wz + Math.sin(rf.id) * 0.4);
+      }
+      cs.jellyfishTriggered = false; cs.jellyfishSyncT = 0;
+      for (const jn of cs.jellyfishNodes) {
+        jn.active = false; jn.riseT = 0;
+        jn.group.position.set(jn.baseDx, jn.baseDy, jn.baseDz);
+        jn.bellMat.emissiveIntensity = 0.24; jn.coreMat.emissiveIntensity = 0.45;
+      }
+      for (const mr of cs.mantaRays) { mr.group.visible = false; mr.fadeIn = 0; }
+      cs.finaleActive = false; cs.finaleTimer = 0; cs.finalePhase = 0; cs.finaleCameraActive = false; cs.bannerShown = false;
+      const cBanner = document.getElementById('coralEmbraceBanner'); if (cBanner) cBanner.hidden = true;
 
       // Location 5 Reset
       this.treasureState.sealPillars = [1, 2, 0]; this.treasureState.sealUnlocked = false;
@@ -3485,6 +4087,7 @@
       on('btnCloseMirrorX', () => this.closeMirrorReflection());
       on('btnExitLibFocus', () => this.exitLibraryFocus());
       on('btnLibFocusAction', () => this.triggerLibraryFocusAction());
+      on('btnCloseCoralEmbrace', () => this.closeCoralEmbraceBanner());
     }
 
     handleCanvasTap(clientX, clientY) {
@@ -3555,6 +4158,18 @@
         } else {
           this.showFeedback('Step into the alcove before the Antique Mirror.');
         }
+      } else if (meta.type === 'coral_living') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage1Living();
+      } else if (meta.type === 'coral_turtle') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage2Turtle();
+      } else if (meta.type === 'coral_oyster') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage3Oyster();
+      } else if (meta.type === 'coral_fish_school') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage4Fish();
+      } else if (meta.type === 'coral_jellyfish') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage5Jellyfish(meta.index);
+      } else if (meta.type === 'coral_embrace') {
+        if (Math.hypot(this.playerPos.x - 47, this.playerPos.z - 28) < 16.5) this.triggerCoralStage6Embrace();
       } else if (meta.type === 'guardian_quality') {
         const q = this.guardianState.qualityNodes[meta.index];
         if (q && Math.hypot(this.playerPos.x - q.wx, this.playerPos.z - q.wz) < 5.0) {
@@ -3806,12 +4421,37 @@
           }
         }
       }
-      // Location 4: Living Coral Symphony (5 Harmonic Coral Colonies)
-      if (!act) {
-        for (const c of this.coralState.coralGroups) {
-          if (!this.coralState.coralsActivated[c.id] && Math.hypot(px - c.wx, pz - c.wz) < 3.0) {
-            act = { type: 'coral_seal', coral: c, name: c.name, label: 'Awaken coral colony & listen to its note' };
-            break;
+      // Location 4: Living Ocean Symphony (6 Exact Sequential Interactions in Coral Reef)
+      if (!act && Math.hypot(px - 47.0, pz - 28.0) < 15.8) {
+        const cs = this.coralState;
+        const st = cs.stage;
+        if (st === 0) {
+          if (Math.hypot(px - cs.heroCoral.wx, pz - cs.heroCoral.wz) < 3.9) {
+            act = { type: 'coral_stage1', name: '1. The Living Coral', label: 'Awaken coral branches and tropical reef fish' };
+          }
+        } else if (st === 1) {
+          const td = Math.hypot(px - cs.turtle.pos.x, pz - cs.turtle.pos.z);
+          if (td < 5.5 || cs.turtle.phase === 'waiting') {
+            act = { type: 'coral_stage2', name: '2. The Gentle Guardian', label: 'Greet the sea turtle swimming beside you' };
+          }
+        } else if (st === 2) {
+          if (Math.hypot(px - cs.oyster.wx, pz - cs.oyster.wz) < 3.6) {
+            act = { type: 'coral_stage3', name: '3. The Pearl of Wishes', label: 'Open the oyster shell to reveal the pearl' };
+          }
+        } else if (st === 3) {
+          if (Math.hypot(px - cs.schoolAnchor.wx, pz - cs.schoolAnchor.wz) < 5.4) {
+            act = { type: 'coral_stage4', name: '4. Follow the Fish', label: 'Guide the tropical fish school across the reef' };
+          }
+        } else if (st === 4) {
+          for (const jn of cs.jellyfishNodes) {
+            if (Math.hypot(px - jn.wx, pz - jn.wz) < 4.5) {
+              act = { type: 'coral_stage5', index: jn.id, name: '5. The Dancing Jellyfish', label: 'Touch jellyfish to begin their synchronized rise' };
+              break;
+            }
+          }
+        } else if (st === 5 && !cs.finaleActive) {
+          if (Math.hypot(px - 47.0, pz - 28.0) < 11.5) {
+            act = { type: 'coral_stage6', name: '6. The Ocean’s Embrace', label: 'Gather the manta rays and fish at the heart of the reef' };
           }
         }
       }
@@ -3951,7 +4591,12 @@
       else if (a.type === 'lib_floor_tile') this.pressSecretFloorTile(a.index);
       else if (a.type === 'lib_floor_focus') this.enterLibraryFocus('floor');
       else if (a.type === 'lib_chandelier_focus') this.enterLibraryFocus('chandelier');
-      else if (a.type === 'coral_seal') this.activateCoralFormation(a.coral);
+      else if (a.type === 'coral_stage1') this.triggerCoralStage1Living();
+      else if (a.type === 'coral_stage2') this.triggerCoralStage2Turtle();
+      else if (a.type === 'coral_stage3') this.triggerCoralStage3Oyster();
+      else if (a.type === 'coral_stage4') this.triggerCoralStage4Fish();
+      else if (a.type === 'coral_stage5') this.triggerCoralStage5Jellyfish(a.index || 0);
+      else if (a.type === 'coral_stage6') this.triggerCoralStage6Embrace();
       else if (a.type === 'vault_seal') this.rotateVaultSeal(a.seal.id);
       else if (a.type === 'main_treasure') {
         if (!this.treasureState.sealUnlocked && !(this.puzzles && this.puzzles.mainSolved)) {
@@ -4401,25 +5046,117 @@
       if (ov) ov.hidden = true;
     }
 
-    // --- Location 4: Living Coral Symphony (5 Corals + Bridge + Kelp) ---
-    activateCoralFormation(c) {
-      if (this.coralState.coralsActivated[c.id]) return;
-      this.coralState.coralsActivated[c.id] = true;
-      c.bloomT = 0.001; c.mat.emissiveIntensity = 0.88;
-      this.startInteractAnim('inspect', 0.8);
-      this.coralState.fishAttractTarget = new THREE.Vector3(c.wx, 1.5, c.wz);
-      this.coralState.fishAttractTimer = 6.5;
-      this.playHarmonicChord(c.notes || [392, 493.9, 587.3]);
-
-      const count = this.coralState.coralsActivated.filter(Boolean).length;
-      if (count >= 5) {
-        this.coralState.passageOpened = true; this.progress.coral = true;
-        if (this.coralState.passageCollider) this.coralState.passageCollider.active = false;
-        this.showFeedback(`“${c.msg}”`);
-      } else {
-        this.showFeedback(`${c.name} (${count}/5): “${c.msg}”`);
+    // --- Location 4: The Living Ocean Symphony (6 Exact Sequential Interactions + Fish Heart Finale) ---
+    triggerCoralStage1Living() {
+      const cs = this.coralState;
+      if (cs.stage !== 0) {
+        if (cs.stage > 0) this.showFeedback('The Living Coral is already in bloom — follow the Gentle Guardian.', 3.2);
+        return;
       }
+      cs.stage = 1;
+      cs.coralsActivated[0] = true;
+      cs.heroCoral.activated = true;
+      cs.heroCoral.bloomT = 0.001;
+      for (const rf of cs.reefFish) {
+        if (rf.role === 'coral_emerge') { rf.mesh.visible = true; rf.emergT = 0.001; }
+      }
+      // Stage 2 Sea Turtle begins approaching from western reef!
+      cs.turtle.phase = 'approaching';
+      cs.turtle.animT = 0;
+      this.startInteractAnim('inspect', 0.85);
+      this.playHarmonicChord([329.63, 392.00, 493.88, 587.33]);
+      this.showFeedback('1/6 · The Living Coral blooms — tropical fish emerge and a Sea Turtle swims in from the west reef.', 5.0);
       this.updateExplorerHUD();
+    }
+
+    triggerCoralStage2Turtle() {
+      const cs = this.coralState;
+      if (cs.stage < 1) { this.showFeedback('Awaken Step 1 (The Living Coral) on the north-west terrace first.', 3.4); return; }
+      if (cs.stage !== 1) return;
+      cs.stage = 2;
+      cs.coralsActivated[1] = true;
+      cs.turtle.guided = true;
+      cs.turtle.phase = 'guiding';
+      cs.turtle.animT = 0;
+      this.startInteractAnim('hand_seal', 0.75);
+      this.playHarmonicChord([293.66, 392.00, 440.00, 587.33]);
+      this.showFeedback('2/6 · The Sea Turtle banks gracefully — follow it east toward the Giant Oyster Shell.', 5.0);
+      this.updateExplorerHUD();
+    }
+
+    triggerCoralStage3Oyster() {
+      const cs = this.coralState;
+      if (cs.stage < 2) { this.showFeedback('Greet the Sea Turtle (Step 2) before opening the Pearl of Wishes.', 3.4); return; }
+      if (cs.stage !== 2) return;
+      cs.stage = 3;
+      cs.coralsActivated[2] = true;
+      cs.oyster.opened = true;
+      cs.oyster.openT = 0.001;
+      this.startInteractAnim('inspect', 0.80);
+      this.playCrystalBellNote(783.99);
+      this.playHarmonicChord([440.00, 523.25, 659.25]);
+      this.showFeedback('3/6 · The Pearl of Wishes opens softly — seek the Tropical Fish School in the south-west lagoon.', 5.0);
+      this.updateExplorerHUD();
+    }
+
+    triggerCoralStage4Fish() {
+      const cs = this.coralState;
+      if (cs.stage < 3) { this.showFeedback('Visit the Pearl of Wishes Oyster (Step 3) first.', 3.4); return; }
+      if (cs.stage !== 3) return;
+      cs.stage = 4;
+      cs.coralsActivated[3] = true;
+      cs.schoolAnchor.started = true;
+      cs.schoolAnchor.timer = 0;
+      this.startInteractAnim('hand_seal', 0.75);
+      this.playHarmonicChord([392.00, 493.88, 587.33, 739.99]);
+      this.showFeedback('4/6 · The Tropical Fish School glides across the reef as companions join them — touch the Jellyfish east.', 5.2);
+      this.updateExplorerHUD();
+    }
+
+    triggerCoralStage5Jellyfish(idx = 0) {
+      const cs = this.coralState;
+      if (cs.stage < 4) { this.showFeedback('Gather the Tropical Fish School (Step 4) before waking the Jellyfish.', 3.4); return; }
+      if (cs.stage !== 4) return;
+      cs.stage = 5;
+      cs.coralsActivated[4] = true;
+      cs.jellyfishTriggered = true;
+      cs.jellyfishSyncT = 0;
+      const firstJ = cs.jellyfishNodes[idx];
+      if (firstJ) firstJ.syncDelay = 0; // Touched jellyfish rises first, others join progressively
+      this.startInteractAnim('hand_seal', 0.75);
+      this.playCrystalBellNote(880.0);
+      this.playHarmonicChord([493.88, 587.33, 739.99, 987.77]);
+      this.showFeedback('5/6 · Bioluminescent Jellyfish rise in harmony — step toward the reef center for The Ocean’s Embrace.', 5.4);
+      this.updateExplorerHUD();
+    }
+
+    triggerCoralStage6Embrace() {
+      const cs = this.coralState;
+      if (cs.stage < 5) { this.showFeedback('Complete the earlier Coral Reef wonders first.', 3.4); return; }
+      if (cs.finaleActive) return;
+      cs.stage = 6;
+      cs.finaleActive = true;
+      cs.finaleTimer = 0;
+      cs.finaleCameraActive = true;
+      cs.bannerShown = false;
+      cs.passageOpened = true;
+      this.progress.coral = true;
+      if (cs.passageCollider) cs.passageCollider.active = false;
+      for (const rf of cs.reefFish) {
+        rf.mesh.visible = true;
+        rf.joined = true;
+        rf.emergT = 1.0;
+      }
+      for (const mr of cs.mantaRays) { mr.group.visible = true; mr.fadeIn = 0; }
+      this.playHarmonicChord([261.63, 329.63, 392.00, 523.25, 659.25, 783.99]);
+      this.showFeedback('6/6 · Manta rays and every reef fish gather together into The Ocean’s Embrace.', 5.0);
+      this.updateExplorerHUD();
+    }
+
+    closeCoralEmbraceBanner() {
+      const ov = document.getElementById('coralEmbraceBanner');
+      if (ov) ov.hidden = true;
+      if (this.coralState) this.coralState.finaleCameraActive = false;
     }
 
     // --- Location 5: 3D Seal Pillars & Optical Crystal Prisms ---
@@ -4594,13 +5331,13 @@
       const list = document.getElementById('journalList'); if (!list) return;
       const qDone = this.guardianState.qualitiesFound.filter(Boolean).length;
       const lDone = this.libraryState.tomesRead.filter(Boolean).length;
-      const cDone = this.coralState.coralsActivated.filter(Boolean).length;
+      const cDone = this.coralState.stage || 0;
       const mDone = this.puzzles && this.puzzles.mainSolved, sDone = this.puzzles && this.puzzles.smallSolved;
       const items = [
         { done: this.progress.gate, txt: '1. The Living Gate — Open 3 hydraulic valves & wind both bronze capstans.' },
         { done: this.progress.guardian, txt: `2. The Awakening Guardian — Awaken 6 spatial shrines (${qDone}/6).` },
         { done: this.progress.library, txt: `3. The Memory Explorer — Open 6 3D books across both levels (${lDone}/6).` },
-        { done: this.progress.coral, txt: `4. Living Coral Symphony — Bloom 5 corals (${cDone}/5) to extend the East bridge.` },
+        { done: this.progress.coral, txt: `4. Living Ocean Symphony — Complete 6 Coral Reef stages (${cDone}/6).` },
         { done: this.progress.treasure, txt: `5. Personal Treasure — Letter (${mDone ? 'Opened' : '3 Seal Pillars'}) · Photo (${sDone ? 'Restored' : '2 Prisms'}).` },
         { done: this.progress.bell, txt: '6. Bell of a Thousand Stars — Free chains, turn windlass & wake ESTELLE.' }
       ];
@@ -5032,33 +5769,274 @@
         }
       }
 
-      // Location 4: Harmonic Coral Polyps Swelling + Kelp Veil Parting + Bridge Lowering
-      for (const cg of this.coralState.coralGroups) {
-        if (cg.bloomT > 0 && cg.bloomT < 1.0) {
-          cg.bloomT = Math.min(1.0, cg.bloomT + delta * 1.2);
-          const sc = 0.35 + cg.bloomT * 0.95;
-          if (cg.polypA) cg.polypA.scale.setScalar(sc);
-          if (cg.polypB) cg.polypB.scale.setScalar(sc);
+      // Location 4: The Living Ocean Symphony (Coral Reef 6-Stage Animation, Marine Ecosystem & Heart Finale)
+      const cs = this.coralState;
+      const dt = Math.min(0.05, delta);
+
+      // Reef Plankton shimmer
+      if (cs.reefDust) cs.reefDust.rotation.y += dt * 0.04;
+
+      // Stage 1: Hero Living Coral Expansion & Bioluminescence
+      if (cs.heroCoral && cs.heroCoral.activated) {
+        const hc = cs.heroCoral;
+        if (hc.bloomT < 1.0) hc.bloomT = Math.min(1.0, hc.bloomT + dt * 0.55);
+        const es = hc.bloomT * hc.bloomT * (3 - 2 * hc.bloomT);
+        for (let b = 0; b < hc.branches.length; b++) {
+          hc.branches[b].scale.setScalar(0.80 + es * 0.36 + Math.sin(elapsed * 1.4 + b) * 0.015 * es);
+        }
+        for (const p of hc.polyps) {
+          p.mesh.scale.setScalar(0.45 + es * 0.68);
+          p.mat.emissiveIntensity = 0.22 + es * 0.85;
+        }
+        for (const m of hc.mats) m.emissiveIntensity = 0.15 + es * 0.52;
+      }
+
+      // Stage 2: Realistic Sea Turtle Swimming + Shadow + Figure-8 Wing-Flipper Strokes
+      if (cs.turtle && cs.turtle.group) {
+        const tr = cs.turtle;
+        tr.animT += dt;
+        const tp = tr.pos;
+        if (!this._vTurtleGoal) this._vTurtleGoal = new THREE.Vector3();
+        const tGoal = this._vTurtleGoal;
+        let speedT = 1.6;
+        if (tr.phase === 'hidden') {
+          const ang = elapsed * 0.28;
+          tGoal.set(47.0 - 9.8 + Math.cos(ang) * 2.2, 1.35 + Math.sin(elapsed * 0.8) * 0.25, 28.0 - 1.2 + Math.sin(ang) * 2.2);
+          speedT = 1.1;
+        } else if (tr.phase === 'approaching') {
+          const toReefX = Math.max(38.0, Math.min(54.0, this.playerPos.x + Math.sin(this.playerYaw) * 2.4));
+          const toReefZ = Math.max(20.0, Math.min(35.0, this.playerPos.z + Math.cos(this.playerYaw) * 2.4));
+          tGoal.set(toReefX, 1.25 + Math.sin(elapsed * 1.1) * 0.16, toReefZ);
+          speedT = 2.6;
+          if (Math.hypot(tp.x - tGoal.x, tp.z - tGoal.z) < 1.35 || tr.animT > 5.0) {
+            tr.phase = 'waiting'; tr.interactReady = true;
+          }
+        } else if (tr.phase === 'waiting') {
+          const hoverAng = tr.animT * 0.45;
+          tGoal.set(47.0 - 1.8 + Math.cos(hoverAng) * 1.4, 1.28 + Math.sin(elapsed * 1.3) * 0.16, 28.0 - 1.4 + Math.sin(hoverAng) * 1.2);
+          speedT = 1.2;
+        } else if (tr.phase === 'guiding') {
+          tGoal.set(47.0 + 4.2, 1.15 + Math.sin(tr.animT * 1.5) * 0.22, 28.0 - 1.6);
+          speedT = 2.8;
+          if (Math.hypot(tp.x - tGoal.x, tp.z - tGoal.z) < 1.4 || tr.animT > 4.2) {
+            tr.phase = 'circling_oyster'; tr.animT = 0;
+          }
+        } else {
+          const oa = elapsed * 0.48;
+          tGoal.set(47.0 + 4.8 + Math.cos(oa) * 2.2, 2.35 + Math.sin(elapsed * 1.1) * 0.20, 28.0 - 5.2 + Math.sin(oa) * 2.0);
+          speedT = 1.5;
+        }
+        const dx = tGoal.x - tp.x, dy = tGoal.y - tp.y, dz = tGoal.z - tp.z;
+        const distT = Math.hypot(dx, dy, dz);
+        if (distT > 0.04) {
+          const stepT = Math.min(distT, speedT * dt);
+          tp.x += (dx / distT) * stepT; tp.y += (dy / distT) * stepT; tp.z += (dz / distT) * stepT;
+          const targetYaw = Math.atan2(dx, dz);
+          let df = targetYaw - tr.yaw;
+          while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2;
+          tr.yaw += df * Math.min(1, dt * 3.8);
+          tr.group.rotation.y = tr.yaw;
+          tr.group.rotation.x = THREE.MathUtils.clamp(-dy * 0.18, -0.25, 0.25);
+          tr.group.rotation.z = THREE.MathUtils.clamp(-df * 0.28, -0.26, 0.26);
+        }
+        tr.group.position.set(tp.x - 47.0, tp.y + 1.20, tp.z - 28.0);
+        if (tr.shadow) {
+          tr.shadow.position.set(tp.x - 47.0, 0.36, tp.z - 28.0);
+          tr.shadow.scale.setScalar(Math.max(0.55, 1.15 - (tp.y + 0.5) * 0.14));
+        }
+        const flRate = 2.6 + speedT * 0.65;
+        for (const fl of tr.flippers) {
+          fl.pivot.rotation.z = fl.side * Math.sin(elapsed * flRate) * 0.46;
+          fl.pivot.rotation.y = -fl.side * Math.cos(elapsed * flRate) * 0.22;
+        }
+        for (const rf of tr.rearFlippers) {
+          rf.pivot.rotation.z = rf.side * Math.sin(elapsed * flRate - 0.8) * 0.24;
+        }
+        if (tr.head) tr.head.rotation.y = Math.sin(elapsed * 0.9) * 0.10;
+      }
+
+      // Stage 3: Giant Fluted Oyster Shell Slow Hinged Opening & Luminous Pearl
+      if (cs.oyster && cs.oyster.opened && cs.oyster.lidPivot) {
+        const oy = cs.oyster;
+        if (oy.openT < 1.0) oy.openT = Math.min(1.0, oy.openT + dt * 0.52);
+        const s = oy.openT * oy.openT * (3 - 2 * oy.openT);
+        oy.lidPivot.rotation.x = -s * 1.18;
+        if (oy.pearlMat) oy.pearlMat.emissiveIntensity = 0.25 + s * (0.92 + Math.sin(elapsed * 2.2) * 0.12);
+        if (oy.nacreLight) oy.nacreLight.intensity = s * 1.15;
+      }
+
+      // Stage 4 School Timer + Extra Coral Joiners
+      if (cs.schoolAnchor.started) {
+        cs.schoolAnchor.timer += dt;
+        for (const rf of cs.reefFish) {
+          if (rf.role === 'school' && !rf.joined && cs.schoolAnchor.timer >= rf.joinDelay) {
+            rf.joined = true;
+            rf.mesh.visible = true;
+            rf.emergT = 0.001;
+          }
         }
       }
-      if (this.coralState.passageOpened) {
-        if (this.coralState.passageOpenT < 1.0) {
-          this.coralState.passageOpenT = Math.min(1.0, this.coralState.passageOpenT + delta * 0.65);
-          this.coralState.gardenBloomT = Math.min(1.0, this.coralState.gardenBloomT + delta * 0.5);
-          if (this.coralState.gardenLight) this.coralState.gardenLight.intensity = 0.45 + this.coralState.gardenBloomT * 1.5;
+
+      // Stage 5: Synchronized Bioluminescent Dancing Jellyfish
+      if (cs.jellyfishTriggered) cs.jellyfishSyncT += dt;
+      for (let i = 0; i < cs.jellyfishNodes.length; i++) {
+        const jn = cs.jellyfishNodes[i];
+        if (cs.jellyfishTriggered && !jn.active && cs.jellyfishSyncT >= jn.syncDelay) {
+          jn.active = true;
         }
-        if (this.coralState.bridgeSlideT < 1.0 && this.coralState.bridgeDeck) {
-          this.coralState.bridgeSlideT = Math.min(1.0, this.coralState.bridgeSlideT + delta * 0.75);
-          const bs = this.coralState.bridgeSlideT * this.coralState.bridgeSlideT * (3 - 2 * this.coralState.bridgeSlideT);
-          this.coralState.bridgeDeck.position.y = -1.85 + bs * 1.85;
+        if (jn.active && jn.riseT < 1.0) jn.riseT = Math.min(1.0, jn.riseT + dt * 0.42);
+        const syncPhase = cs.jellyfishTriggered ? elapsed * 2.3 : elapsed * 1.5 + i * 1.1;
+        const pulse = Math.max(0, Math.sin(syncPhase));
+        jn.bell.scale.set(1.0 - pulse * 0.14, 1.0 + pulse * 0.18, 1.0 - pulse * 0.14);
+        const riseY = jn.riseT * jn.riseT * (3 - 2 * jn.riseT) * 2.25;
+        const driftX = jn.active ? Math.sin(elapsed * 0.55 + i) * 0.45 : Math.sin(elapsed * 0.4 + i) * 0.18;
+        const driftZ = jn.active ? Math.cos(elapsed * 0.48 + i) * 0.45 : Math.cos(elapsed * 0.35 + i) * 0.18;
+        jn.group.position.set(jn.baseDx + driftX, jn.baseDy + riseY + pulse * 0.22, jn.baseDz + driftZ);
+        jn.bellMat.emissiveIntensity = 0.24 + jn.riseT * 0.42 + pulse * 0.14;
+        jn.coreMat.emissiveIntensity = 0.45 + jn.riseT * 0.55;
+        for (let t = 0; t < jn.tentacles.length; t++) {
+          jn.tentacles[t].rotation.x = Math.sin(syncPhase - t * 0.4) * 0.12;
+          jn.tentacles[t].rotation.z = Math.cos(syncPhase - t * 0.3) * 0.10;
         }
       }
-      for (const kb of this.coralState.kelpCurtain) {
-        const s = this.coralState.passageOpenT;
+
+      // Stage 6 Finale Timer, 3 Sweeping Manta Rays (circling rear/upper lagoon behind Heart), White-Golden Light & Symmetrical Fish Heart Stream!
+      if (cs.finaleActive) {
+        cs.finaleTimer += dt;
+        for (let m = 0; m < cs.mantaRays.length; m++) {
+          const mr = cs.mantaRays[m];
+          mr.fadeIn = Math.min(1.0, mr.fadeIn + dt * 0.65);
+          mr.ang += dt * (0.30 + m * 0.04);
+          // Elliptical orbit kept north/high of camera lens (z <= 29.5) so Manta Rays frame the Heart cleanly!
+          const mx = 47.0 + Math.cos(mr.ang) * (10.5 + m * 1.6);
+          const mz = 22.8 + Math.sin(mr.ang) * (5.8 + m * 0.8);
+          const my = 5.4 + m * 1.15 + Math.sin(elapsed * 0.75 + m * 2.1) * 0.65;
+          const vx = -Math.sin(mr.ang) * (10.5 + m * 1.6);
+          const vz = Math.cos(mr.ang) * (5.8 + m * 0.8);
+          mr.group.position.set(mx, my, mz);
+          mr.group.rotation.y = Math.atan2(vx, vz);
+          mr.group.rotation.z = -0.18;
+          mr.group.scale.setScalar((1.08 - m * 0.10) * mr.fadeIn);
+          for (const w of mr.wings) {
+            w.pivot.rotation.z = w.side * Math.sin(elapsed * 1.9 + m * 1.4) * 0.38;
+          }
+        }
+        if (cs.gardenLight) {
+          const glowT = Math.min(1.0, cs.finaleTimer * 0.35);
+          if (!this._coralWhiteGold) this._coralWhiteGold = new THREE.Color(0xfff7d6);
+          if (!this._coralTeal) this._coralTeal = new THREE.Color(0x2dd4bf);
+          cs.gardenLight.color.copy(this._coralTeal).lerp(this._coralWhiteGold, glowT);
+          cs.gardenLight.intensity = 0.65 + glowT * 1.65;
+        }
+        if (cs.centerRingMat) cs.centerRingMat.emissiveIntensity = 0.92;
+        if (cs.finaleTimer >= 5.0 && !cs.bannerShown) {
+          cs.bannerShown = true;
+          const banner = document.getElementById('coralEmbraceBanner');
+          if (banner) banner.hidden = false;
+        }
+      }
+
+      // Sculpted Multi-Species Reef Fish Swimming & Stage 6 Love Heart Formation Steering
+      const lut = cs.heartLUT;
+      const totalF = cs.reefFish.length;
+      for (let i = 0; i < totalF; i++) {
+        const rf = cs.reefFish[i];
+        if (!rf.mesh.visible) continue;
+        if (rf.emergT < 1.0) rf.emergT = Math.min(1.0, rf.emergT + dt * 0.85);
+
+        let tx, ty, tz, blendRate = 2.8, tailHz = 6.5;
+        if (cs.finaleActive && lut && lut.length) {
+          // Uniform arc-length travel along crisp upright Love Heart silhouette
+          const lutN = lut.length;
+          const rawIdx = ((i / totalF) * lutN + cs.finaleTimer * 4.2) % lutN;
+          const idx0 = Math.floor(rawIdx) % lutN;
+          const idx1 = (idx0 + 1) % lutN;
+          const frac = rawIdx - Math.floor(rawIdx);
+          const p0 = lut[idx0], p1 = lut[idx1];
+          tx = THREE.MathUtils.lerp(p0.x, p1.x, frac);
+          ty = THREE.MathUtils.lerp(p0.y, p1.y, frac);
+          tz = 28.0 + Math.sin(rf.phase + cs.finaleTimer * 0.9) * 0.42;
+          blendRate = cs.finaleTimer < 3.6 ? 2.1 : 5.4;
+          tailHz = 7.4;
+
+          const prevX = rf.pos.x, prevY = rf.pos.y, prevZ = rf.pos.z;
+          rf.pos.x += (tx - rf.pos.x) * Math.min(1, dt * blendRate);
+          rf.pos.y += (ty - rf.pos.y) * Math.min(1, dt * blendRate);
+          rf.pos.z += (tz - rf.pos.z) * Math.min(1, dt * blendRate);
+          const moveDx = rf.pos.x - prevX, moveDy = rf.pos.y - prevY, moveDz = rf.pos.z - prevZ;
+          const tWeight = Math.min(1, Math.max(0, (cs.finaleTimer - 2.6) * 0.45));
+          const aimX = THREE.MathUtils.lerp(moveDx, p0.tx * 0.2, tWeight);
+          const aimY = THREE.MathUtils.lerp(moveDy, p0.ty * 0.2, tWeight);
+          const aimZ = THREE.MathUtils.lerp(moveDz, 0.0, tWeight);
+          rf.mesh.position.copy(rf.pos);
+          if (aimX * aimX + aimY * aimY + aimZ * aimZ > 0.00001) {
+            rf.mesh.lookAt(rf.pos.x + aimX, rf.pos.y + aimY, rf.pos.z + aimZ);
+          }
+        } else {
+          if (rf.role === 'coral_emerge') {
+            rf.orbitAng += dt * 0.72;
+            const rad = 1.6 + (rf.id % 4) * 0.75;
+            tx = cs.heroCoral.wx + Math.cos(rf.orbitAng) * rad;
+            ty = 0.25 + (rf.id % 4) * 0.35 + Math.sin(elapsed * 1.4 + rf.phase) * 0.22;
+            tz = cs.heroCoral.wz + Math.sin(rf.orbitAng) * rad;
+            blendRate = 2.2;
+          } else if (rf.role === 'school') {
+            if (!cs.schoolAnchor.started) {
+              rf.orbitAng += dt * 0.65;
+              tx = 42.2 + Math.cos(rf.orbitAng) * 2.2;
+              ty = 0.65 + (rf.id % 3) * 0.32 + Math.sin(elapsed * 1.3 + rf.phase) * 0.16;
+              tz = 33.2 + Math.sin(rf.orbitAng) * 2.0;
+            } else {
+              const pAng = cs.schoolAnchor.timer * 0.52 - (rf.id % 14) * 0.18;
+              tx = 47.0 + Math.sin(pAng) * 7.6;
+              ty = 1.45 + Math.sin(pAng * 2.0) * 0.75 + (rf.id % 3) * 0.24;
+              tz = 28.0 + Math.cos(pAng * 0.85) * 6.8;
+              tailHz = 8.4;
+            }
+            blendRate = 2.6;
+          } else {
+            rf.orbitAng += dt * 0.38;
+            const radX = 7.4 + (rf.id % 4) * 1.3, radZ = 6.8 + (rf.id % 3) * 1.4;
+            tx = 47.0 + Math.cos(rf.orbitAng) * radX;
+            ty = 1.15 + (rf.id % 4) * 0.45 + Math.sin(elapsed * 1.0 + rf.phase) * 0.26;
+            tz = 28.0 + Math.sin(rf.orbitAng) * radZ;
+            blendRate = 1.8;
+          }
+          const prevX = rf.pos.x, prevY = rf.pos.y, prevZ = rf.pos.z;
+          rf.pos.x += (tx - rf.pos.x) * Math.min(1, dt * blendRate);
+          rf.pos.y += (ty - rf.pos.y) * Math.min(1, dt * blendRate);
+          rf.pos.z += (tz - rf.pos.z) * Math.min(1, dt * blendRate);
+          rf.mesh.position.copy(rf.pos);
+          const dx = rf.pos.x - prevX, dy = rf.pos.y - prevY, dz = rf.pos.z - prevZ;
+          if (dx * dx + dy * dy + dz * dz > 0.00001) {
+            rf.mesh.lookAt(rf.pos.x + dx, rf.pos.y + dy, rf.pos.z + dz);
+          }
+        }
+
+        const sw = elapsed * tailHz + rf.phase;
+        if (rf.mesh.userData.spinePivot) rf.mesh.userData.spinePivot.rotation.y = Math.sin(sw) * 0.20;
+        if (rf.mesh.userData.tailPivot) rf.mesh.userData.tailPivot.rotation.y = Math.sin(sw - 0.65) * 0.34;
+        if (rf.mesh.userData.pecPivots) {
+          for (const pc of rf.mesh.userData.pecPivots) pc.pivot.rotation.z = pc.side * Math.sin(sw * 1.1) * 0.26;
+        }
+      }
+
+      if (cs.passageOpened) {
+        if (cs.passageOpenT < 1.0) {
+          cs.passageOpenT = Math.min(1.0, cs.passageOpenT + dt * 0.65);
+          cs.gardenBloomT = Math.min(1.0, cs.gardenBloomT + dt * 0.5);
+        }
+        if (cs.bridgeSlideT < 1.0 && cs.bridgeDeck) {
+          cs.bridgeSlideT = Math.min(1.0, cs.bridgeSlideT + dt * 0.75);
+          const bs = cs.bridgeSlideT * cs.bridgeSlideT * (3 - 2 * cs.bridgeSlideT);
+          cs.bridgeDeck.position.y = -1.85 + bs * 1.85;
+        }
+      }
+      for (const kb of cs.kelpCurtain) {
+        const s = cs.passageOpenT;
         kb.position.z = kb.userData.baseZ + kb.userData.side * s * 3.4;
         kb.rotation.x = kb.userData.side * s * 0.5 + Math.sin(elapsed * 1.4 + kb.userData.phase) * 0.08;
       }
-      if (this.coralState.fishAttractTimer > 0) this.coralState.fishAttractTimer -= delta;
       if (this.bellState.fishScatterTimer > 0) this.bellState.fishScatterTimer -= delta;
 
       // Location 5: 3D Stone Seal Drums + Crystal Prism Aim + Clasp Slide + Lid Opening
@@ -5260,6 +6238,19 @@
         const d = 1.0 - Math.exp(-2.8 * delta);
         this.camCurrentWorld.lerp(this._vCamTarget, d); this.camLookWorld.lerp(this._vLookTarget, d);
         this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
+        this.evaluateNearbyInteraction();
+        return;
+      }
+
+      // Cinematic Pull-Back Reveal for Coral Reef Finale ("The Ocean's Embrace")
+      if (this.coralState && this.coralState.finaleCameraActive) {
+        this._vCamTarget.set(47.0, 2.55, 38.8).applyMatrix4(this.cityMatrix);
+        this._vLookTarget.set(47.0, 3.85, 27.6).applyMatrix4(this.cityMatrix);
+        const dC = 1.0 - Math.exp(-1.8 * delta);
+        this.camCurrentWorld.lerp(this._vCamTarget, dC);
+        this.camLookWorld.lerp(this._vLookTarget, dC);
+        this.camera.position.copy(this.camCurrentWorld);
+        this.camera.lookAt(this.camLookWorld);
         this.evaluateNearbyInteraction();
         return;
       }
