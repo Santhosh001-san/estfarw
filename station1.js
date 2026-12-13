@@ -146,13 +146,47 @@
         awakened: false
       };
 
-      // Location 3: The Memory Explorer (Multi-Level Library + 6 Hinged 3D Openable Tomes + Floating Crystals)
+      // Location 3: The Memory Explorer (Multi-Level Library + 6 Hinged 3D Openable Tomes + 6 Interactive Library Wonders)
       this.libraryState = {
         tomesRead: [false, false, false, false, false, false],
         crystalsRaised: [false, false, false, false, false, false],
         tomeNodes: [],
         activeTomeIdx: -1,
-        clueUnlocked: false
+        clueUnlocked: false,
+        libGroup: null,
+        libLight: null,
+        focusMode: null,
+        focusWindowIdx: 0,
+        dragProp: null,
+        globe: {
+          wx: 86 - 5.2, wy: -0.72, wz: -30 + 5.4,
+          root: null, pivot: null, meridian: null, outerRing: null, sphereMat: null, ringMat: null,
+          yaw: 0.4, tilt: 0.12, velYaw: 0.06, velTilt: 0, starPulse: 0, spunTotal: 0, lastTickPhase: 0, unlocked: false
+        },
+        chandelier: {
+          wx: 86, wy: -0.72, wz: -30 - 1.2,
+          root: null, light: null, crystals: [], activated: [false, false, false, false, false, false, false],
+          melodyPlaying: false, melodyStep: 0, melodyTimer: 0, melodyDone: false, swayPhase: 0
+        },
+        floorPuzzle: {
+          wx: 86, wy: -0.72, wz: -30 - 1.6,
+          tiles: [], rings: [], centerMat: null,
+          sequences: [[0, 3], [1, 4, 2], [5, 0, 2, 4]],
+          round: 0, step: 0, phase: 'idle',
+          showIdx: 0, showTimer: 0, completed: false, completeGlow: 0
+        },
+        orrery: {
+          wx: 86 + 5.2, wy: -0.72, wz: -30 + 5.4,
+          root: null, crankGroup: null, driveGear: null, bevelGear: null, planets: [], ringMats: [], sunMat: null,
+          phase: 0.6, angularVel: 0.08, drivenTotal: 0, lastTickPhase: 0, unlocked: false
+        },
+        windows: {
+          nodes: [], sceneIdx: 0, prevIdx: 0, blend: 1.0, unlocked: false, seenMask: [true, false, false, false]
+        },
+        mirror: {
+          wx: 86 - 5.2, wy: -0.72, wz: -30 - 5.75,
+          glassMat: null, alcoveLight: null, frameMat: null, reveal: 0, nearActive: false, modalShown: false, unlocked: false
+        }
       };
       this.interactiveClickables = [];
 
@@ -1281,21 +1315,31 @@
       libGrp.add(bookInst);
 
       const libLight = new THREE.PointLight(0xfbbf24, 1.15, 25, 1.5); libLight.position.set(-1.0, 6.6, -3.0); libGrp.add(libLight);
+      this.libraryState.libGroup = libGrp;
+      this.libraryState.libLight = libLight;
+
+      // Six Interactive Library Instruments & Architectural Wonders
+      this.buildLibraryCelestialGlobe(libGrp, lx, lz, mats);
+      this.buildLibraryMusicalChandelier(libGrp, lx, lz, mats);
+      this.buildLibrarySecretFloor(libGrp, lx, lz, mats);
+      this.buildLibraryMechanicalOrrery(libGrp, lx, lz, mats);
+      this.buildLibraryEnchantedWindows(libGrp, lx, lz, mats);
+      this.buildLibraryHiddenMirror(libGrp, lx, lz, mats);
 
       // Six Interactive Physical 3D Openable Memory Books (3 Ground Floor + 3 Upper Mezzanine/West Gallery) + Floating Memory Crystals
       const tomeSpecs = [
-        { id: 0, dx: -7.6, dy: 0.48, dz:  2.2, col: 0x7c2d12, crystCol: 0xf472b6, title: 'Tome I · Strictly Scientific Research',
-          sub: 'Unexplained mystery: how does one person get called “Commander” with full military seriousness and still make someone completely lose their train of thought just by smiling? Purely asking for science.' },
-        { id: 1, dx: -2.0, dy: 0.48, dz:  3.0, col: 0x1e3a5f, crystCol: 0x38bdf8, title: 'Tome II · The Comedy Hall of Fame',
-          sub: 'Official archive verdict: every random story and silly little joke you share somehow beats an entire bookshelf of grand epics—yes, someone who acts very calm still laughs way too hard at them.' },
-        { id: 2, dx:  3.2, dy: 0.48, dz:  2.0, col: 0x14532d, crystCol: 0x34d399, title: 'Tome III · Subtle Daylight Anomaly',
-          sub: 'Funny thing about quiet hearts: someone can pretend they just happened to check their phone—yet the whole rest of their day magically brightens the second your name pops up.' },
-        { id: 3, dx: -9.1, dy: 3.85, dz:  1.8, col: 0x581c87, crystCol: 0xc084fc, title: 'Tome IV · No Labels Needed',
-          sub: 'The best kind of closeness never needs flashy titles. It just quietly roots for you louder than anyone else, celebrates your tiniest wins, and treats your peace like treasure.' },
-        { id: 4, dx: -2.0, dy: 3.85, dz: -5.4, col: 0x831843, crystCol: 0xfb7185, title: 'Tome V · Overprotective Prescription',
-          sub: 'Cosmic doctor’s orders: heavy doses of carefree smiles, good health for you and your whole family, and zero room for gloomy days—side effects include someone miles away feeling endlessly happy for you.' },
-        { id: 5, dx:  3.5, dy: 3.85, dz: -5.4, col: 0x78350f, crystCol: 0xfbbf24, title: 'Tome VI · My Favorite Overachiever & Vault Clue',
-          sub: 'A tiny note tucked inside: “Wait—you actually opened every single floating crystal? Clearly the cutest detective around!” Vault Seal Clue for Location 5: Align Moon (☽) · Star (✦) · Tide (〰).' }
+        { id: 0, dx: -7.6, dy: 0.48, dz:  2.2, col: 0x7c2d12, crystCol: 0xf472b6, title: 'Tome I · Called “Commander”',
+          sub: 'It always amused me how easily a serious nickname like “Commander” suited you, even though one genuine smile from you could soften the longest day. That quiet warmth you carry leaves a deeper impression than you probably realize.' },
+        { id: 1, dx: -2.0, dy: 0.48, dz:  3.0, col: 0x1e3a5f, crystCol: 0x38bdf8, title: 'Tome II · Stories Worth Keeping',
+          sub: 'The ordinary stories and small jokes you shared meant more than grand speeches ever could. Long after a busy day ended, remembering how effortlessly you made me laugh was always enough to lift my spirits.' },
+        { id: 2, dx:  3.2, dy: 0.48, dz:  2.0, col: 0x14532d, crystCol: 0x34d399, title: 'Tome III · When Your Name Appeared',
+          sub: 'There is a quiet kind of joy in seeing someone’s name light up a screen on an ordinary afternoon. Without trying at all, your messages had a way of turning simple, passing hours into the best part of the day.' },
+        { id: 3, dx: -9.1, dy: 3.85, dz:  1.8, col: 0x581c87, crystCol: 0xc084fc, title: 'Tome IV · Without Any Labels',
+          sub: 'Some bonds do not need complicated titles to matter deeply. Caring about your peace of mind, noticing your small victories, and silently wishing you well from afar have always come naturally.' },
+        { id: 4, dx: -2.0, dy: 3.85, dz: -5.4, col: 0x831843, crystCol: 0xfb7185, title: 'Tome V · A Sincere Wish',
+          sub: 'Above everything else, I hope your days stay gentle, your laughter comes easily, and good health stays close to both you and your family. Knowing that you are genuinely happy is its own quiet comfort.' },
+        { id: 5, dx:  3.5, dy: 3.85, dz: -5.4, col: 0x78350f, crystCol: 0xfbbf24, title: 'Tome VI · For the Careful Reader',
+          sub: 'Thank you for taking the time to read every single volume here with such patience. Keep this tucked safely for the Treasure Vault ahead — Vault Seal Clue: Align Moon (☽) · Star (✦) · Tide (〰).' }
       ];
       const lectG = this.trackGeom(new THREE.CylinderGeometry(0.38, 0.52, 1.18, 8));
       const crystG = this.trackGeom(new THREE.OctahedronGeometry(0.22, 0));
@@ -1349,6 +1393,759 @@
         });
       }
       this.cityGroup.add(libGrp);
+    }
+
+    tagLibraryClickable(obj, meta) {
+      if (!obj) return;
+      obj.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.clickAction = meta;
+          this.interactiveClickables.push(child);
+        }
+      });
+    }
+
+    createCelestialGlobeTextures() {
+      // Equirectangular antique astronomical star chart + gold-leaf constellations
+      const w = 512, h = 256;
+      const colC = document.createElement('canvas'); colC.width = w; colC.height = h;
+      const ctx = colC.getContext('2d');
+      const emC = document.createElement('canvas'); emC.width = w; emC.height = h;
+      const ectx = emC.getContext('2d');
+
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, '#071326'); bg.addColorStop(0.5, '#0f2747'); bg.addColorStop(1, '#071326');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+      ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
+
+      // Soft Milky Way band & faint nebular parchment wash
+      for (let i = 0; i < 65; i++) {
+        const mx = (i / 65) * w;
+        const my = h * 0.5 + Math.sin((i / 65) * Math.PI * 2 + 0.6) * 44;
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.045)';
+        ctx.beginPath(); ctx.arc(mx, my, 24 + (i % 5) * 6, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Celestial graticule (parallels & meridians)
+      ctx.strokeStyle = 'rgba(212, 168, 83, 0.24)'; ctx.lineWidth = 0.8;
+      for (let lat = 1; lat < 6; lat++) {
+        const y = (lat / 6) * h;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+      for (let lon = 0; lon < 12; lon++) {
+        const x = (lon / 12) * w;
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+
+      // Sinusoidal Ecliptic band
+      const drawEcliptic = (c, style, lw) => {
+        c.strokeStyle = style; c.lineWidth = lw; c.beginPath();
+        for (let x = 0; x <= w; x += 6) {
+          const y = h * 0.5 - Math.sin((x / w) * Math.PI * 2) * (h * 0.24);
+          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+      };
+      drawEcliptic(ctx, 'rgba(243, 208, 122, 0.72)', 1.5);
+      drawEcliptic(ectx, 'rgba(217, 155, 38, 0.55)', 1.4);
+
+      // Scattered crisp stars (map + emissiveMap)
+      for (let s = 0; s < 260; s++) {
+        const sx = ((s * 173 + 29) % w);
+        const sy = 14 + ((s * 97 + 11) % (h - 28));
+        const r = s % 9 === 0 ? 1.7 : (s % 3 === 0 ? 1.15 : 0.75);
+        const col = s % 7 === 0 ? '#bae6fd' : '#fef3c7';
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+        if (s % 2 === 0) {
+          ectx.fillStyle = s % 7 === 0 ? '#7dd3fc' : '#fde68a';
+          ectx.beginPath(); ectx.arc(sx, sy, r * 1.1, 0, Math.PI * 2); ectx.fill();
+        }
+      }
+
+      // Five Golden Constellation Figures across hemispheres
+      const constellations = [
+        [[48, 86], [74, 70], [98, 92], [116, 62], [142, 74]], // Cassiopeia
+        [[186, 134], [214, 118], [242, 138], [268, 106], [220, 154]], // Cygnus
+        [[306, 66], [336, 84], [354, 64], [372, 92], [330, 108]], // Northern Crown (Estelle Crown)
+        [[398, 146], [424, 128], [438, 152], [462, 132], [430, 178]], // Lyra
+        [[86, 172], [112, 192], [138, 176], [164, 198]] // Southern Arc
+      ];
+      for (const pts of constellations) {
+        for (const c of [ctx, ectx]) {
+          c.strokeStyle = c === ctx ? 'rgba(253, 230, 138, 0.85)' : 'rgba(251, 191, 36, 0.92)';
+          c.lineWidth = c === ctx ? 1.25 : 1.5;
+          c.beginPath();
+          pts.forEach((p, idx) => { if (idx === 0) c.moveTo(p[0], p[1]); else c.lineTo(p[0], p[1]); });
+          c.stroke();
+          for (const [px, py] of pts) {
+            c.fillStyle = '#fffbeb'; c.beginPath(); c.arc(px, py, 2.3, 0, Math.PI * 2); c.fill();
+          }
+        }
+      }
+
+      // Brushed Bronze Horizon Dial Ring Texture
+      const dC = document.createElement('canvas'); dC.width = 256; dC.height = 256;
+      const dctx = dC.getContext('2d');
+      dctx.fillStyle = '#332414'; dctx.fillRect(0, 0, 256, 256);
+      dctx.strokeStyle = '#d4a853'; dctx.lineWidth = 2;
+      dctx.beginPath(); dctx.arc(128, 128, 116, 0, Math.PI * 2); dctx.stroke();
+      dctx.beginPath(); dctx.arc(128, 128, 92, 0, Math.PI * 2); dctx.stroke();
+      for (let t = 0; t < 36; t++) {
+        const a = (t / 36) * Math.PI * 2;
+        const r0 = t % 3 === 0 ? 94 : 102;
+        dctx.beginPath();
+        dctx.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0);
+        dctx.lineTo(128 + Math.cos(a) * 114, 128 + Math.sin(a) * 114);
+        dctx.stroke();
+      }
+
+      const map = this.trackTex(new THREE.CanvasTexture(colC));
+      map.encoding = THREE.sRGBEncoding;
+      const emissiveMap = this.trackTex(new THREE.CanvasTexture(emC));
+      emissiveMap.encoding = THREE.sRGBEncoding;
+      const horizonMap = this.trackTex(new THREE.CanvasTexture(dC));
+      horizonMap.encoding = THREE.sRGBEncoding;
+      return { map, emissiveMap, horizonMap };
+    }
+
+    buildLibraryCelestialGlobe(libGrp, lx, lz, mats) {
+      const gx = -5.2, gz = 5.4;
+      const root = new THREE.Group();
+      root.position.set(gx, 0.48, gz);
+
+      // Carved Octagon Limestone & Mahogany Stand
+      const plinth = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.76, 0.92, 0.56, 8)), mats.stoneDark);
+      plinth.position.y = 0.28;
+      const collar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.54, 0.66, 0.22, 12)), mats.wood);
+      collar.position.y = 0.66;
+      const stem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.14, 0.24, 0.58, 12)), mats.bronze);
+      stem.position.y = 0.96;
+
+      // 4 Curved Bronze Cradle Arms Supporting the Horizon Ring
+      const armCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.14, 0.78, 0), new THREE.Vector3(0.68, 1.02, 0), new THREE.Vector3(0.96, 1.44, 0)
+      ]);
+      const armG = this.trackGeom(new THREE.TubeGeometry(armCurve, 10, 0.036, 6, false));
+      for (let i = 0; i < 4; i++) {
+        const arm = new THREE.Mesh(armG, mats.bronze);
+        arm.rotation.y = (i * Math.PI) * 0.5 + Math.PI * 0.25;
+        root.add(arm);
+      }
+
+      const globeTex = this.createCelestialGlobeTextures();
+      const horizonMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: globeTex.horizonMap, roughness: 0.36, metalness: 0.72, side: THREE.DoubleSide
+      }));
+      const horizonRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.84, 1.04, 36)), horizonMat);
+      horizonRing.rotation.x = -Math.PI * 0.5; horizonRing.position.y = 1.46;
+      const horizonRim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.04, 0.038, 8, 36)), mats.bronze);
+      horizonRim.rotation.x = Math.PI * 0.5; horizonRim.position.y = 1.46;
+
+      // Gimbal Meridian Ring (23.4 deg natural tilt)
+      const gimbal = new THREE.Group(); gimbal.position.y = 1.48;
+      const meridian = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.84, 0.032, 8, 36)), mats.gold);
+      const axisPin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.022, 0.022, 1.78, 8)), mats.gold);
+      axisPin.rotation.z = 0.408;
+
+      const sphereTilt = new THREE.Group(); sphereTilt.rotation.z = 0.408;
+      const globePivot = new THREE.Group();
+      const sphereMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: globeTex.map, emissive: 0xfde68a, emissiveMap: globeTex.emissiveMap,
+        emissiveIntensity: 0.42, roughness: 0.28, metalness: 0.18
+      }));
+      const sphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.74, 28, 20)), sphereMat);
+      const glassCoat = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.765, 22, 16)), mats.glass);
+      const eqMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xe6b655, emissive: 0xd97706, emissiveIntensity: 0.22, roughness: 0.28, metalness: 0.84
+      }));
+      const outerEq = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.79, 0.016, 6, 36)), eqMat);
+      outerEq.rotation.x = Math.PI * 0.5;
+
+      globePivot.add(sphere, glassCoat, outerEq);
+      sphereTilt.add(globePivot);
+      gimbal.add(meridian, axisPin, sphereTilt);
+      root.add(plinth, collar, stem, horizonRing, horizonRim, gimbal);
+      libGrp.add(root);
+
+      const gState = this.libraryState.globe;
+      gState.wx = lx + gx; gState.wz = lz + gz; gState.wy = -1.20 + 0.48;
+      gState.root = root; gState.pivot = globePivot; gState.meridian = gimbal; gState.outerRing = outerEq;
+      gState.sphereMat = sphereMat; gState.ringMat = eqMat;
+
+      this.tagLibraryClickable(root, { type: 'lib_globe' });
+      this.addCircleCollider(lx + gx, lz + gz, 1.15);
+    }
+
+    buildLibraryMechanicalOrrery(libGrp, lx, lz, mats) {
+      const ox = 5.2, oz = 5.4;
+      const root = new THREE.Group();
+      root.position.set(ox, 0.48, oz);
+
+      // Octagonal Stone & Brushed Bronze Instrument Pedestal
+      const plinth = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.92, 1.06, 0.72, 8)), mats.stoneDark);
+      plinth.position.y = 0.36;
+      const table = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(1.12, 1.02, 0.14, 16)), mats.bronze);
+      table.position.y = 0.79;
+      const rimTrim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.12, 0.032, 8, 32)), mats.gold);
+      rimTrim.rotation.x = Math.PI * 0.5; rimTrim.position.y = 0.86;
+      root.add(plinth, table, rimTrim);
+
+      // Open Brass Gearwork Housing + Turning Hand Crank
+      const driveGear = this.buildToothedGearMesh(0.46, 0.09, 14, mats.gold);
+      driveGear.rotation.x = Math.PI * 0.5; driveGear.position.y = 0.94;
+      const bevelGear = this.buildToothedGearMesh(0.24, 0.08, 10, mats.bronze);
+      bevelGear.position.set(-0.56, 0.98, 0); bevelGear.rotation.z = Math.PI * 0.5;
+
+      const crankGrp = new THREE.Group(); crankGrp.position.set(-0.92, 0.98, 0);
+      const crankShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.032, 0.72, 8)), mats.bronze);
+      crankShaft.rotation.z = Math.PI * 0.5; crankShaft.position.x = 0.36;
+      const crankArm = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.05, 0.34, 0.06)), mats.gold);
+      crankArm.position.y = 0.16;
+      const crankGrip = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 0.20, 10)), mats.wood);
+      crankGrip.rotation.z = Math.PI * 0.5; crankGrip.position.set(-0.10, 0.31, 0);
+      crankGrp.add(crankShaft, crankArm, crankGrip);
+
+      // Central Brass Spindle & Illuminated Brass Sun Core
+      const col = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.065, 0.095, 0.92, 12)), mats.gold);
+      col.position.y = 1.38;
+      const sunMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xfef3c7, emissive: 0xf59e0b, emissiveIntensity: 0.95, roughness: 0.20, metalness: 0.35
+      }));
+      const sunOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.22, 18, 14)), sunMat);
+      sunOrb.position.y = 1.92;
+      const sunRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.30, 0.014, 6, 28)), mats.gold);
+      sunRing.rotation.x = Math.PI * 0.36; sunOrb.add(sunRing);
+      root.add(driveGear, bevelGear, crankGrp, col, sunOrb);
+
+      // Five Machined Brass Orbital Rings & Physically Proportioned Planets
+      const planetCfgs = [
+        { radius: 0.44, size: 0.052, col: 0xd97745, speed: 4.8, tilt: 0.06, hasMoon: false, hasRing: false },
+        { radius: 0.64, size: 0.072, col: 0xf2d091, speed: 3.1, tilt: -0.05, hasMoon: false, hasRing: false },
+        { radius: 0.86, size: 0.084, col: 0x38bdf8, speed: 2.0, tilt: 0.04, hasMoon: true, hasRing: false },
+        { radius: 1.08, size: 0.066, col: 0xc2410c, speed: 1.35, tilt: -0.07, hasMoon: false, hasRing: false },
+        { radius: 1.30, size: 0.105, col: 0xeab308, speed: 0.82, tilt: 0.08, hasMoon: false, hasRing: true }
+      ];
+      const oState = this.libraryState.orrery;
+      planetCfgs.forEach((pc, idx) => {
+        const ringY = 1.48 + idx * 0.095;
+        const tiltGrp = new THREE.Group();
+        tiltGrp.position.y = 1.92;
+        tiltGrp.rotation.x = pc.tilt;
+
+        const rMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: 0xb48a3e, emissive: 0x78350f, emissiveIntensity: 0.14, roughness: 0.32, metalness: 0.82
+        }));
+        const trackRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(pc.radius, 0.013, 6, 36)), rMat);
+        trackRing.rotation.x = Math.PI * 0.5;
+        tiltGrp.add(trackRing);
+
+        const armPivot = new THREE.Group();
+        const spoke = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(pc.radius, 0.018, 0.022)), mats.bronze);
+        spoke.position.set(pc.radius * 0.5, -(1.92 - ringY), 0);
+        const riser = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.012, 0.012, 1.92 - ringY, 6)), mats.bronze);
+        riser.position.set(pc.radius, -(1.92 - ringY) * 0.5, 0);
+
+        const pMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: pc.col, roughness: 0.38, metalness: 0.25, emissive: pc.col, emissiveIntensity: 0.16
+        }));
+        const pMesh = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(pc.size, 14, 10)), pMat);
+        pMesh.position.set(pc.radius, 0, 0);
+        armPivot.add(spoke, riser, pMesh);
+
+        let moonPivot = null;
+        if (pc.hasMoon) {
+          moonPivot = new THREE.Group(); moonPivot.position.copy(pMesh.position);
+          const moonArm = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.15, 0.008, 0.01)), mats.bronze);
+          moonArm.position.x = 0.075;
+          const moonOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.026, 8, 8)),
+            this.trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, emissive: 0x94a3b8, emissiveIntensity: 0.15 })));
+          moonOrb.position.x = 0.15;
+          moonPivot.add(moonArm, moonOrb);
+          armPivot.add(moonPivot);
+        }
+        if (pc.hasRing) {
+          const satRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.145, 0.22, 22)),
+            this.trackMat(new THREE.MeshStandardMaterial({ color: 0xfde68a, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.65 })));
+          satRing.rotation.x = Math.PI * 0.42; satRing.position.copy(pMesh.position);
+          armPivot.add(satRing);
+        }
+
+        tiltGrp.add(armPivot);
+        root.add(tiltGrp);
+        oState.ringMats.push(rMat);
+        oState.planets.push({ armPivot, moonPivot, speed: pc.speed });
+      });
+
+      libGrp.add(root);
+      oState.wx = lx + ox; oState.wz = lz + oz; oState.wy = -1.20 + 0.48;
+      oState.root = root; oState.crankGroup = crankGrp; oState.driveGear = driveGear; oState.bevelGear = bevelGear; oState.sunMat = sunMat;
+
+      this.tagLibraryClickable(root, { type: 'lib_orrery' });
+      this.addCircleCollider(lx + ox, lz + oz, 1.24);
+    }
+
+    buildLibraryMusicalChandelier(libGrp, lx, lz, mats) {
+      const cz = -1.2;
+      // Physical Architectural Transverse Stone & Bronze Ceiling Arch supporting the Chandelier
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-11.4, 5.2, 0),
+        new THREE.Vector3(-6.2, 8.3, 0),
+        new THREE.Vector3(0, 9.1, 0),
+        new THREE.Vector3(6.2, 8.3, 0),
+        new THREE.Vector3(11.4, 5.2, 0)
+      ]);
+      const archRib = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(archCurve, 26, 0.24, 8, false)), mats.stoneDark);
+      archRib.position.z = cz;
+      const keyBoss = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.46, 0.34, 0.36, 12)), mats.bronze);
+      keyBoss.position.set(0, 8.95, cz);
+      libGrp.add(archRib, keyBoss);
+
+      const root = new THREE.Group();
+      root.position.set(0, 8.85, cz);
+
+      // Central Forged Brass Drop Rod + Double Tier Bronze Crown Frames
+      const rod = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 2.75, 10)), mats.bronze);
+      rod.position.y = -1.38;
+      const upperRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.88, 0.036, 8, 28)), mats.gold);
+      upperRing.rotation.x = Math.PI * 0.5; upperRing.position.y = -1.95;
+      const mainHoop = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.76, 0.052, 8, 36)), mats.bronze);
+      mainHoop.rotation.x = Math.PI * 0.5; mainHoop.position.y = -2.65;
+      const lowerFilial = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.18, 0.42, 8)), mats.gold);
+      lowerFilial.rotation.x = Math.PI; lowerFilial.position.y = -2.92;
+      root.add(rod, upperRing, mainHoop, lowerFilial);
+
+      // 6 Radial Bronze Struts + Soft Warm Candle Sconces (single shared PointLight for mobile efficiency)
+      const candleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.72 }));
+      const flameMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xfffbeb, emissive: 0xf59e0b, emissiveIntensity: 1.35, roughness: 0.25
+      }));
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const sx = Math.cos(ang) * 1.72, sz = Math.sin(ang) * 1.72;
+        const spoke = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.016, 0.016, 1.72, 6)), mats.bronze);
+        spoke.rotation.z = Math.PI * 0.5; spoke.rotation.y = -ang;
+        spoke.position.set(sx * 0.5, -2.65, sz * 0.5);
+        const candle = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.036, 0.042, 0.22, 8)), candleMat);
+        candle.position.set(sx, -2.48, sz);
+        const flame = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.028, 0.09, 6)), flameMat);
+        flame.position.set(sx, -2.32, sz);
+        root.add(spoke, candle, flame);
+      }
+
+      const chandLight = new THREE.PointLight(0xfde68a, 0.68, 15, 1.5);
+      chandLight.position.set(0, -2.8, 0);
+      root.add(chandLight);
+
+      // 7 Faceted Hanging Harmonic Crystals (Individually Touch/Click Interactive -> Distinct Musical Notes)
+      const crystalConfigs = [
+        { hex: 0xbae6fd, note: 523.25, label: 'Crystal I · C5' },
+        { hex: 0xa5f3fc, note: 587.33, label: 'Crystal II · D5' },
+        { hex: 0xfde68a, note: 659.25, label: 'Crystal III · E5' },
+        { hex: 0xfbcfe8, note: 783.99, label: 'Crystal IV · G5' },
+        { hex: 0xddd6fe, note: 880.00, label: 'Crystal V · A5' },
+        { hex: 0xa7f3d0, note: 987.77, label: 'Crystal VI · B5' },
+        { hex: 0xfed7aa, note: 1174.66, label: 'Crystal VII · D6' }
+      ];
+      const prismTopG = this.trackGeom(new THREE.CylinderGeometry(0.04, 0.14, 0.22, 6));
+      const prismBodyG = this.trackGeom(new THREE.CylinderGeometry(0.14, 0.015, 0.44, 6));
+      const wireG = this.trackGeom(new THREE.CylinderGeometry(0.01, 0.01, 1.18, 6));
+      const hitCapG = this.trackGeom(new THREE.CylinderGeometry(0.24, 0.24, 0.72, 8));
+      const hitCapMat = this.trackMat(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.001, depthWrite: false }));
+
+      const cState = this.libraryState.chandelier;
+      crystalConfigs.forEach((cc, i) => {
+        const ang = (i / 7) * Math.PI * 2 + 0.25;
+        const rad = 1.48;
+        const dropLen = 1.05 + (i % 2) * 0.26;
+        const hangPivot = new THREE.Group();
+        hangPivot.position.set(Math.cos(ang) * rad, -2.65, Math.sin(ang) * rad);
+
+        const stem = new THREE.Mesh(wireG, mats.gold);
+        stem.scale.y = dropLen / 1.18;
+        stem.position.y = -dropLen * 0.5;
+
+        const cMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: cc.hex, emissive: cc.hex, emissiveIntensity: 0.22,
+          roughness: 0.10, metalness: 0.22, transparent: true, opacity: 0.90
+        }));
+        const topCut = new THREE.Mesh(prismTopG, cMat);
+        topCut.position.y = -dropLen - 0.11;
+        const botCut = new THREE.Mesh(prismBodyG, cMat);
+        botCut.position.y = -dropLen - 0.44;
+        const ringCap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.145, 0.012, 6, 16)), mats.gold);
+        ringCap.rotation.x = Math.PI * 0.5; ringCap.position.y = -dropLen - 0.22;
+
+        // Generous mobile-friendly raycast target closely enveloping only this crystal drop
+        const hitCap = new THREE.Mesh(hitCapG, hitCapMat);
+        hitCap.position.y = -dropLen - 0.28;
+
+        hangPivot.add(stem, topCut, botCut, ringCap, hitCap);
+        root.add(hangPivot);
+
+        this.tagLibraryClickable(hangPivot, { type: 'lib_chandelier_crystal', index: i });
+        cState.crystals.push({
+          id: i, hangPivot, mat: cMat, baseColor: cc.hex, note: cc.note, label: cc.label,
+          flash: 0, swayX: 0, swayZ: 0, velX: 0, velZ: 0
+        });
+      });
+
+      libGrp.add(root);
+      cState.wx = lx; cState.wz = lz + cz; cState.wy = -1.20 + 0.48;
+      cState.root = root; cState.light = chandLight;
+    }
+
+    createFloorRuneTexture(symIdx, isEmissive) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = isEmissive ? '#000000' : '#1b2a38';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = isEmissive ? '#fde68a' : '#8b6c39';
+      ctx.lineWidth = isEmissive ? 5 : 4;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+
+      ctx.beginPath(); ctx.arc(64, 64, 48, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = isEmissive ? '#fffbeb' : '#d4a853';
+      ctx.lineWidth = isEmissive ? 4.5 : 3.5;
+      if (symIdx === 0) {
+        // Hexagon
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 - Math.PI * 0.5;
+          const x = 64 + Math.cos(a) * 30, y = 64 + Math.sin(a) * 30;
+          if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.stroke();
+      } else if (symIdx === 1) {
+        // Crescent
+        ctx.beginPath(); ctx.arc(58, 64, 24, 0.4, Math.PI * 1.6); ctx.stroke();
+        ctx.beginPath(); ctx.arc(70, 64, 18, 0.55, Math.PI * 1.45); ctx.stroke();
+      } else if (symIdx === 2) {
+        // 4-point Compass Star
+        ctx.beginPath();
+        ctx.moveTo(64, 28); ctx.lineTo(73, 55); ctx.lineTo(100, 64); ctx.lineTo(73, 73);
+        ctx.lineTo(64, 100); ctx.lineTo(55, 73); ctx.lineTo(28, 64); ctx.lineTo(55, 55);
+        ctx.closePath(); ctx.stroke();
+      } else if (symIdx === 3) {
+        // Twin Tide Waves
+        for (const oy of [-10, 10]) {
+          ctx.beginPath();
+          for (let sx = 34; sx <= 94; sx += 4) {
+            const wy = 64 + oy + Math.sin((sx - 34) * 0.14) * 6;
+            if (sx === 34) ctx.moveTo(sx, wy); else ctx.lineTo(sx, wy);
+          }
+          ctx.stroke();
+        }
+      } else if (symIdx === 4) {
+        // Nested Diamond
+        for (const r of [30, 16]) {
+          ctx.beginPath();
+          ctx.moveTo(64, 64 - r); ctx.lineTo(64 + r, 64); ctx.lineTo(64, 64 + r); ctx.lineTo(64 - r, 64);
+          ctx.closePath(); ctx.stroke();
+        }
+      } else {
+        // Sunburst
+        ctx.beginPath(); ctx.arc(64, 64, 14, 0, Math.PI * 2); ctx.stroke();
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(64 + Math.cos(ang) * 20, 64 + Math.sin(ang) * 20);
+          ctx.lineTo(64 + Math.cos(ang) * 32, 64 + Math.sin(ang) * 32);
+          ctx.stroke();
+        }
+      }
+      const tex = this.trackTex(new THREE.CanvasTexture(c));
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    buildLibrarySecretFloor(libGrp, lx, lz, mats) {
+      const fx = 0.0, fz = -1.6;
+      const root = new THREE.Group();
+      root.position.set(fx, 0.484, fz); // Flush inlaid slightly proud of Library floor (0.48) with zero collider
+
+      // Concentric Dark Slate Medallion & Bronze Astrolabe Rings
+      const baseDisc = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(2.65, 2.72, 0.02, 24)), mats.stoneDark);
+      root.add(baseDisc);
+
+      for (const rRing of [2.58, 1.12, 0.68]) {
+        const ringM = this.trackMat(new THREE.MeshStandardMaterial({
+          color: 0x9b793e, emissive: 0xd97706, emissiveIntensity: 0.10, roughness: 0.34, metalness: 0.80
+        }));
+        const ring = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(rRing, 0.032, 6, 36)), ringM);
+        ring.rotation.x = Math.PI * 0.5; ring.position.y = 0.018;
+        root.add(ring);
+        this.libraryState.floorPuzzle.rings.push(ringM);
+      }
+
+      const centerMat = this.trackMat(new THREE.MeshStandardMaterial({
+        map: this.createFloorRuneTexture(2, false),
+        emissive: 0xfbbf24,
+        emissiveMap: this.createFloorRuneTexture(2, true),
+        emissiveIntensity: 0.22,
+        roughness: 0.45, metalness: 0.35
+      }));
+      const centerPad = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.64, 0.66, 0.026, 16)), centerMat);
+      centerPad.position.y = 0.012;
+      root.add(centerPad);
+      this.tagLibraryClickable(centerPad, { type: 'lib_floor_start' });
+
+      // 6 Geometric Floor Symbol Tiles Arranged Symmetrically Around the Ring
+      const fNotes = [329.63, 392.00, 440.00, 493.88, 587.33, 659.25];
+      const padG = this.trackGeom(new THREE.CylinderGeometry(0.42, 0.46, 0.028, 8));
+      const padRimG = this.trackGeom(new THREE.TorusGeometry(0.45, 0.022, 6, 8));
+      const fpState = this.libraryState.floorPuzzle;
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 - Math.PI * 0.5;
+        const tx = Math.cos(ang) * 1.84, tz = Math.sin(ang) * 1.84;
+        const fMap = this.createFloorRuneTexture(i, false);
+        const fEmMap = this.createFloorRuneTexture(i, true);
+        const tMat = this.trackMat(new THREE.MeshStandardMaterial({
+          map: fMap, emissive: 0x38bdf8, emissiveMap: fEmMap,
+          emissiveIntensity: 0.14, roughness: 0.48, metalness: 0.28
+        }));
+        const pad = new THREE.Mesh(padG, tMat);
+        pad.position.set(tx, 0.014, tz);
+        pad.rotation.y = -ang + Math.PI * 0.5;
+        const rim = new THREE.Mesh(padRimG, mats.bronze);
+        rim.rotation.x = Math.PI * 0.5; rim.position.set(tx, 0.024, tz);
+        root.add(pad, rim);
+
+        this.tagLibraryClickable(pad, { type: 'lib_floor_tile', index: i });
+        fpState.tiles.push({
+          id: i, wx: lx + fx + tx, wz: lz + fz + tz, mat: tMat, pad, flash: 0, lockedLit: false, note: fNotes[i]
+        });
+      }
+
+      libGrp.add(root);
+      fpState.wx = lx + fx; fpState.wz = lz + fz; fpState.wy = -1.20 + 0.48;
+      fpState.centerMat = centerMat;
+    }
+
+    buildLibraryEnchantedWindows(libGrp, lx, lz, mats) {
+      const winShader = this.trackMat(new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uPrevScene: { value: 0 },
+          uCurrScene: { value: 0 },
+          uBlend: { value: 1.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform float uTime;
+          uniform float uPrevScene;
+          uniform float uCurrScene;
+          uniform float uBlend;
+
+          float starGrid(vec2 p, float scale) {
+            vec2 g = p * scale;
+            vec2 id = floor(g);
+            vec2 f = fract(g) - 0.5;
+            float n = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453);
+            if (n < 0.84) return 0.0;
+            float tw = 0.55 + 0.45 * sin(uTime * (1.8 + n * 3.0) + n * 18.0);
+            float d = length(f - vec2(fract(n * 19.3) - 0.5, fract(n * 47.1) - 0.5) * 0.45);
+            return smoothstep(0.11, 0.0, d) * tw;
+          }
+
+          vec3 evalVista(vec2 uv, float sid) {
+            // 0: Deep Ocean Twilight
+            vec3 cOcean = mix(vec3(0.03, 0.14, 0.27), vec3(0.08, 0.34, 0.52), uv.y);
+            float shaft1 = exp(-pow((uv.x - (0.34 + sin(uTime * 0.25) * 0.06)) * 5.0, 2.0)) * uv.y;
+            float shaft2 = exp(-pow((uv.x - (0.70 - cos(uTime * 0.22) * 0.05)) * 6.0, 2.0)) * uv.y;
+            cOcean += vec3(0.28, 0.70, 0.88) * (shaft1 * 0.42 + shaft2 * 0.30);
+            cOcean += vec3(0.55, 0.88, 0.96) * starGrid(vec2(uv.x, uv.y - uTime * 0.03), 10.0) * 0.45;
+
+            // 1: Golden Harbour Sunset
+            vec3 cSunset = mix(vec3(0.95, 0.56, 0.30), vec3(0.26, 0.19, 0.42), smoothstep(0.26, 0.96, uv.y));
+            cSunset = mix(vec3(0.16, 0.14, 0.28), cSunset, smoothstep(0.22, 0.34, uv.y));
+            float sunD = length((uv - vec2(0.52, 0.38)) * vec2(0.85, 1.0));
+            cSunset += vec3(1.0, 0.84, 0.52) * exp(-sunD * 8.5) * 0.95;
+            cSunset += vec3(1.0, 0.92, 0.72) * smoothstep(0.085, 0.065, sunD);
+            if (uv.y < 0.28) {
+              float rip = sin(uv.x * 26.0 + uTime * 2.2) * 0.025;
+              float spec = exp(-abs(uv.x - 0.52 + rip) * 14.0);
+              cSunset += vec3(0.98, 0.68, 0.36) * spec * 0.55;
+            }
+
+            // 2: Velvet Starry Night + Crescent Moon
+            vec3 cNight = mix(vec3(0.04, 0.08, 0.19), vec3(0.02, 0.04, 0.11), uv.y);
+            float stars = starGrid(uv, 14.0) + starGrid(uv + 0.37, 22.0) * 0.7;
+            cNight += vec3(0.88, 0.94, 1.0) * stars * smoothstep(0.22, 0.45, uv.y);
+            float mOuter = smoothstep(0.095, 0.082, length((uv - vec2(0.68, 0.72)) * vec2(0.85, 1.0)));
+            float mCut = smoothstep(0.084, 0.072, length((uv - vec2(0.715, 0.745)) * vec2(0.85, 1.0)));
+            float moonMask = max(0.0, mOuter - mCut);
+            cNight += vec3(0.99, 0.96, 0.82) * moonMask * 1.15;
+            if (uv.y < 0.24) {
+              float mSpec = exp(-abs(uv.x - 0.68 + sin(uv.x * 22.0 + uTime * 1.8) * 0.02) * 16.0);
+              cNight += vec3(0.58, 0.76, 0.96) * mSpec * 0.40;
+            }
+
+            // 3: Northern Aurora Veil
+            vec3 cAurora = mix(vec3(0.02, 0.07, 0.14), vec3(0.03, 0.05, 0.12), uv.y);
+            cAurora += vec3(0.80, 0.92, 1.0) * starGrid(uv, 16.0) * 0.65;
+            float w1 = sin(uv.x * 5.2 + uTime * 0.55 + sin(uv.y * 3.0) * 0.9) * 0.5 + 0.5;
+            float w2 = cos(uv.x * 7.5 - uTime * 0.42 + cos(uv.y * 4.0) * 0.7) * 0.5 + 0.5;
+            float bandV = smoothstep(0.20, 0.52, uv.y) * (1.0 - smoothstep(0.68, 0.98, uv.y));
+            cAurora += vec3(0.16, 0.86, 0.64) * w1 * bandV * 0.72;
+            cAurora += vec3(0.46, 0.34, 0.88) * w2 * bandV * 0.52;
+
+            float w0 = 1.0 - min(1.0, abs(sid - 0.0));
+            float w1m = 1.0 - min(1.0, abs(sid - 1.0));
+            float w2m = 1.0 - min(1.0, abs(sid - 2.0));
+            float w3m = 1.0 - min(1.0, abs(sid - 3.0));
+            return cOcean * w0 + cSunset * w1m + cNight * w2m + cAurora * w3m;
+          }
+
+          void main() {
+            vec3 colPrev = evalVista(vUv, uPrevScene);
+            vec3 colCurr = evalVista(vUv, uCurrScene);
+            vec3 col = mix(colPrev, colCurr, smoothstep(0.0, 1.0, uBlend));
+            float vignette = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x) * smoothstep(0.0, 0.06, vUv.y);
+            col *= (0.76 + 0.24 * vignette);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      }));
+
+      const winSpecs = [
+        { id: 0, dx: -10.98, dy: 2.20, dz: -1.6, rotY: Math.PI * 0.5, label: 'West Alcove Window' },
+        { id: 1, dx:  10.98, dy: 2.20, dz:  1.8, rotY: -Math.PI * 0.5, label: 'East Atrium Window' },
+        { id: 2, dx: -10.98, dy: 5.85, dz:  0.4, rotY: Math.PI * 0.5, label: 'Upper West Gallery Window' }
+      ];
+
+      const sideJambG = this.trackGeom(new THREE.BoxGeometry(0.18, 2.55, 0.22));
+      const sillG = this.trackGeom(new THREE.BoxGeometry(2.38, 0.18, 0.32));
+      const paneRectG = this.trackGeom(new THREE.PlaneGeometry(1.90, 2.50));
+      const archFanG = this.trackGeom(new THREE.CircleGeometry(0.95, 20, 0, Math.PI));
+      const archStoneG = this.trackGeom(new THREE.TorusGeometry(1.04, 0.12, 8, 22, Math.PI));
+      const vMullionG = this.trackGeom(new THREE.BoxGeometry(0.045, 3.40, 0.05));
+      const hMullionG = this.trackGeom(new THREE.BoxGeometry(1.92, 0.045, 0.05));
+
+      for (const ws of winSpecs) {
+        const wGrp = new THREE.Group();
+        wGrp.position.set(ws.dx, ws.dy, ws.dz);
+        wGrp.rotation.y = ws.rotY;
+
+        const jL = new THREE.Mesh(sideJambG, mats.stoneDark); jL.position.set(-1.04, 0, 0.04);
+        const jR = new THREE.Mesh(sideJambG, mats.stoneDark); jR.position.set(1.04, 0, 0.04);
+        const sill = new THREE.Mesh(sillG, mats.bronze); sill.position.set(0, -1.32, 0.06);
+        const archRim = new THREE.Mesh(archStoneG, mats.stoneDark); archRim.position.set(0, 1.24, 0.04);
+
+        const pane = new THREE.Mesh(paneRectG, winShader); pane.position.set(0, -0.02, 0.04);
+        const archPane = new THREE.Mesh(archFanG, winShader); archPane.position.set(0, 1.23, 0.04);
+
+        // Wrought-bronze leaded mullions neatly proud of glass plane (+0.08 vs +0.04)
+        const mv1 = new THREE.Mesh(vMullionG, mats.bronze); mv1.position.set(-0.34, 0.25, 0.08);
+        const mv2 = new THREE.Mesh(vMullionG, mats.bronze); mv2.position.set(0.34, 0.25, 0.08);
+        const mh1 = new THREE.Mesh(hMullionG, mats.bronze); mh1.position.set(0, -0.40, 0.08);
+        const mh2 = new THREE.Mesh(hMullionG, mats.bronze); mh2.position.set(0, 0.44, 0.08);
+        const mh3 = new THREE.Mesh(hMullionG, mats.bronze); mh3.position.set(0, 1.23, 0.08);
+
+        wGrp.add(jL, jR, sill, archRim, pane, archPane, mv1, mv2, mh1, mh2, mh3);
+        libGrp.add(wGrp);
+
+        this.tagLibraryClickable(wGrp, { type: 'lib_window', index: ws.id });
+        this.libraryState.windows.nodes.push({
+          id: ws.id, wx: lx + ws.dx, wy: -1.20 + ws.dy - 1.72, wz: lz + ws.dz,
+          rotY: ws.rotY, label: ws.label, mat: winShader
+        });
+      }
+      this.libraryState.windows.shaderMat = winShader;
+    }
+
+    buildLibraryHiddenMirror(libGrp, lx, lz, mats) {
+      const mx = -5.2, mz = -5.75;
+      const root = new THREE.Group();
+      root.position.set(mx, 0.48, mz); // Ground floor under Mezzanine facing south (+Z)
+
+      // Carved Plinth, Backboard & Ornate Arch Bronze Mirror Frame
+      const plinth = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.56, 0.24, 0.56)), mats.stoneDark);
+      plinth.position.y = 0.12;
+      const backBoard = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.22, 1.72, 0.08)), mats.wood);
+      backBoard.position.set(0, 1.06, -0.02);
+      const backArchShape = new THREE.Shape();
+      backArchShape.moveTo(-0.61, 0);
+      backArchShape.absarc(0, 0, 0.61, Math.PI, 0, true);
+      backArchShape.closePath();
+      const backArchG = this.trackGeom(new THREE.ExtrudeGeometry(backArchShape, { depth: 0.08, bevelEnabled: false, curveSegments: 20 }));
+      backArchG.translate(0, 0, -0.04);
+      const backArch = new THREE.Mesh(backArchG, mats.wood);
+      backArch.position.set(0, 1.92, -0.02);
+
+      const postL = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.065, 0.075, 1.76, 10)), mats.bronze);
+      postL.position.set(-0.62, 1.12, 0.04);
+      const postR = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.065, 0.075, 1.76, 10)), mats.bronze);
+      postR.position.set(0.62, 1.12, 0.04);
+      const archFrame = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.62, 0.062, 8, 24, Math.PI)), mats.bronze);
+      archFrame.position.set(0, 1.96, 0.04);
+      const crest = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.11, 0)), mats.gold);
+      crest.scale.set(0.8, 1.35, 0.6); crest.position.set(0, 2.68, 0.04);
+
+      // Subtle Silvered Glass Shader with Abstract Flowing Light Ribbons on Approach (Zero fake character)
+      const mirrorGlassMat = this.trackMat(new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uReveal: { value: 0.08 }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          varying vec2 vUv;
+          uniform float uTime;
+          uniform float uReveal;
+          void main() {
+            vec3 base = mix(vec3(0.07, 0.13, 0.21), vec3(0.18, 0.28, 0.39), vUv.y * 0.75 + 0.15);
+            float bevel = smoothstep(0.0, 0.10, vUv.x) * smoothstep(1.0, 0.90, vUv.x) * smoothstep(0.0, 0.07, vUv.y);
+            float waveA = sin(vUv.y * 9.0 - uTime * 1.15 + sin(vUv.x * 6.0 + uTime * 0.5) * 1.4);
+            float waveB = cos(vUv.x * 8.0 + uTime * 0.85 - vUv.y * 5.0);
+            float ribbon = smoothstep(0.45, 0.96, 0.5 + 0.5 * waveA) * 0.65 + smoothstep(0.55, 0.98, 0.5 + 0.5 * waveB) * 0.45;
+            vec2 ctr = vUv - vec2(0.5, 0.56);
+            float halo = exp(-dot(ctr, ctr) * 5.5);
+            vec3 lightTint = mix(vec3(0.42, 0.82, 0.96), vec3(0.98, 0.84, 0.48), 0.5 + 0.5 * sin(uTime * 0.4 + vUv.y * 2.5));
+            vec3 col = base + lightTint * (ribbon * 0.55 + halo * 0.45) * uReveal;
+            col += vec3(0.68, 0.86, 0.98) * (1.0 - bevel) * 0.22;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      }));
+
+      const glassRect = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(1.12, 1.70)), mirrorGlassMat);
+      glassRect.position.set(0, 1.11, 0.045);
+      const glassArch = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.56, 20, 0, Math.PI)), mirrorGlassMat);
+      glassArch.position.set(0, 1.96, 0.045);
+
+      // Cozy Flanking Brass Wall Sconces Illuminating the Alcove Cleanly
+      for (const sx of [-0.95, 0.95]) {
+        const scStem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.025, 0.035, 0.42, 8)), mats.bronze);
+        scStem.position.set(sx, 1.38, 0.06);
+        const scOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.068, 10, 8)), mats.amberGlow);
+        scOrb.position.set(sx, 1.62, 0.06);
+        root.add(scStem, scOrb);
+      }
+      const alcoveLight = new THREE.PointLight(0xfde68a, 0.48, 9.5, 1.6);
+      alcoveLight.position.set(0, 2.05, 1.15);
+
+      root.add(plinth, backBoard, backArch, postL, postR, archFrame, crest, glassRect, glassArch, alcoveLight);
+      libGrp.add(root);
+
+      const mState = this.libraryState.mirror;
+      mState.wx = lx + mx; mState.wz = lz + mz; mState.wy = -1.20 + 0.48;
+      mState.glassMat = mirrorGlassMat; mState.alcoveLight = alcoveLight;
+
+      this.tagLibraryClickable(root, { type: 'lib_mirror' });
+      this.addBoxCollider(lx + mx - 0.92, lx + mx + 0.92, lz + mz - 0.45, lz + mz + 0.45, true, true);
     }
 
     // ------------------------------------------------------------------------
@@ -1647,11 +2444,30 @@
       group.add(lockPlate, claspSlide, padlock);
 
       const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.92, -0.66);
-      const lidCylG = this.trackGeom(new THREE.CylinderGeometry(0.66, 0.66, 2.12, 14, 1, false, 0, Math.PI)); lidCylG.rotateZ(Math.PI * 0.5);
-      const lidMesh = new THREE.Mesh(lidCylG, mats.wood); lidMesh.position.set(0, 0, 0.66); lidPivot.add(lidMesh);
+      // Solid manifold D-shaped extruded vaulted wood lid (top arch, solid ends, and solid underside with zero Z-fighting)
+      const lidShape = new THREE.Shape();
+      lidShape.moveTo(-0.655, 0);
+      lidShape.absarc(0, 0, 0.655, Math.PI, 0, true);
+      lidShape.closePath();
+      const lidSolidG = this.trackGeom(new THREE.ExtrudeGeometry(lidShape, {
+        depth: 2.08, bevelEnabled: false, curveSegments: 18
+      }));
+      lidSolidG.translate(0, 0, -1.04);
+      lidSolidG.rotateY(Math.PI * 0.5);
+      const lidWoodMat = this.trackMat(mats.wood.clone());
+      lidWoodMat.side = THREE.DoubleSide;
+      const lidMesh = new THREE.Mesh(lidSolidG, lidWoodMat); lidMesh.position.set(0, 0.032, 0.66);
+      const lidUnderLiner = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.00, 0.024, 1.20)), lidWoodMat);
+      lidUnderLiner.position.set(0, 0.014, 0.66);
+      // 4-bar perimeter bronze trim frame (avoids planar overlap with underside liner)
+      const rimF = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.16, 0.08, 0.08)), mats.bronze); rimF.position.set(0, 0.04, 1.30);
+      const rimB = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.16, 0.08, 0.08)), mats.bronze); rimB.position.set(0, 0.04, 0.02);
+      const rimL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.08, 0.08, 1.20)), mats.bronze); rimL.position.set(-1.04, 0.04, 0.66);
+      const rimR = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.08, 0.08, 1.20)), mats.bronze); rimR.position.set(1.04, 0.04, 0.66);
+      lidPivot.add(lidMesh, lidUnderLiner, rimF, rimB, rimL, rimR);
       for (const sx of [-0.95, 0, 0.95]) {
-        const bArc = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.67, 0.055, 8, 16, Math.PI)), mats.bronze);
-        bArc.rotation.y = Math.PI * 0.5; bArc.position.set(sx, 0, 0.66); lidPivot.add(bArc);
+        const bArc = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.68, 0.055, 8, 18, Math.PI)), mats.bronze);
+        bArc.rotation.y = Math.PI * 0.5; bArc.position.set(sx, 0.032, 0.66); lidPivot.add(bArc);
       }
       group.add(lidPivot);
       return { group, lidPivot, claspSlide, padlock };
@@ -2385,12 +3201,16 @@
     }
 
     closeOverlays() {
-      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay']) {
+      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay', 'mirrorReflectionOverlay', 'libraryFocusBar']) {
         const el = document.getElementById(id); if (el) el.hidden = true;
       }
-      if (this.libraryState && this.libraryState.tomeNodes) {
-        for (const tn of this.libraryState.tomeNodes) tn.isOpen = false;
-        this.libraryState.activeTomeIdx = -1;
+      if (this.libraryState) {
+        this.libraryState.focusMode = null;
+        this.libraryState.dragProp = null;
+        if (this.libraryState.tomeNodes) {
+          for (const tn of this.libraryState.tomeNodes) tn.isOpen = false;
+          this.libraryState.activeTomeIdx = -1;
+        }
       }
     }
 
@@ -2451,6 +3271,7 @@
       this.libraryState.tomesRead = [false, false, false, false, false, false];
       this.libraryState.crystalsRaised = [false, false, false, false, false, false];
       this.libraryState.clueUnlocked = false; this.libraryState.activeTomeIdx = -1;
+      this.libraryState.focusMode = null; this.libraryState.dragProp = null;
       for (const tn of this.libraryState.tomeNodes) {
         tn.isOpen = false; tn.openT = 0; tn.crystalActive = false; tn.crystalT = 0;
         if (tn.crystalGrp) { tn.crystalGrp.visible = false; tn.crystalGrp.position.y = tn.crystalBaseY; }
@@ -2458,6 +3279,27 @@
         tn.book.frontPivot.rotation.z = 0; tn.book.leafPivot.rotation.z = 0;
         tn.book.grp.position.y = tn.baseY;
       }
+      const gSt = this.libraryState.globe;
+      gSt.yaw = 0.4; gSt.tilt = 0.12; gSt.velYaw = 0.06; gSt.velTilt = 0; gSt.starPulse = 0; gSt.spunTotal = 0; gSt.unlocked = false;
+      const cSt = this.libraryState.chandelier;
+      cSt.activated = [false, false, false, false, false, false, false];
+      cSt.melodyPlaying = false; cSt.melodyStep = 0; cSt.melodyTimer = 0; cSt.melodyDone = false;
+      for (const cr of cSt.crystals) { cr.flash = 0; cr.swayX = 0; cr.swayZ = 0; cr.velX = 0; cr.velZ = 0; cr.mat.emissiveIntensity = 0.22; }
+      const fSt = this.libraryState.floorPuzzle;
+      fSt.round = 0; fSt.step = 0; fSt.phase = 'idle'; fSt.showIdx = 0; fSt.showTimer = 0; fSt.completed = false; fSt.completeGlow = 0;
+      for (const ft of fSt.tiles) { ft.flash = 0; ft.lockedLit = false; ft.mat.emissiveIntensity = 0.14; }
+      for (const fr of fSt.rings) fr.emissiveIntensity = 0.10;
+      const oSt = this.libraryState.orrery;
+      oSt.phase = 0.6; oSt.angularVel = 0.08; oSt.drivenTotal = 0; oSt.unlocked = false;
+      const wSt = this.libraryState.windows;
+      wSt.sceneIdx = 0; wSt.prevIdx = 0; wSt.blend = 1.0; wSt.unlocked = false; wSt.seenMask = [true, false, false, false];
+      if (wSt.shaderMat) {
+        wSt.shaderMat.uniforms.uPrevScene.value = 0; wSt.shaderMat.uniforms.uCurrScene.value = 0; wSt.shaderMat.uniforms.uBlend.value = 1.0;
+      }
+      if (this.libraryState.libLight) this.libraryState.libLight.color.setHex(0xfbbf24);
+      const mSt = this.libraryState.mirror;
+      mSt.reveal = 0; mSt.nearActive = false; mSt.modalShown = false; mSt.unlocked = false;
+      if (mSt.glassMat) mSt.glassMat.uniforms.uReveal.value = 0.08;
 
       // Location 4 Reset
       this.coralState.coralsActivated = [false, false, false, false, false];
@@ -2523,10 +3365,14 @@
     }
 
     bindControls() {
-      this._onKeyDown = (e) => {
+        this._onKeyDown = (e) => {
         if (!this.active) return;
         const code = e.code || e.key;
         this.keys[code] = true;
+        if (this.libraryState && this.libraryState.focusMode === 'chandelier' && /^Digit[1-7]$/.test(code)) {
+          this.triggerChandelierCrystal(Number(code.slice(-1)) - 1);
+          return;
+        }
         if (code === 'KeyE' || code === 'Enter') this.triggerNearbyAction();
         else if (code === 'Escape') this.closeOverlays();
       };
@@ -2540,17 +3386,58 @@
         this._downPos = { x: 0, y: 0 };
         this._onCanvasDown = (e) => {
           if (!this.active) return;
-          this.isDraggingLook = true; this.lookPointerId = e.pointerId;
           this.lastLook = { x: e.clientX, y: e.clientY };
           this._downPos = { x: e.clientX, y: e.clientY };
+
+          const fm = this.libraryState && this.libraryState.focusMode;
+          if (fm === 'globe' || fm === 'orrery') {
+            this.libraryState.dragProp = { type: fm, pointerId: e.pointerId, moved: 0 };
+            return;
+          }
+          if (!fm && this._raycaster && this.interactiveClickables && this.interactiveClickables.length) {
+            const rect = canvas.getBoundingClientRect();
+            this._ptrNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            this._ptrNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            this._raycaster.setFromCamera(this._ptrNdc, this.camera);
+            const hits = this._raycaster.intersectObjects(this.interactiveClickables, false);
+            const meta = hits && hits[0] && hits[0].object && hits[0].object.userData && hits[0].object.userData.clickAction;
+            if (meta && (meta.type === 'lib_globe' || meta.type === 'lib_orrery')) {
+              const target = meta.type === 'lib_globe' ? this.libraryState.globe : this.libraryState.orrery;
+              if (Math.hypot(this.playerPos.x - target.wx, this.playerPos.z - target.wz) < 9.0) {
+                this.libraryState.dragProp = { type: meta.type === 'lib_globe' ? 'globe' : 'orrery', pointerId: e.pointerId, moved: 0 };
+                return;
+              }
+            }
+          }
+          this.isDraggingLook = true; this.lookPointerId = e.pointerId;
         };
         this._onCanvasMove = (e) => {
-          if (!this.active || !this.isDraggingLook) return;
+          if (!this.active) return;
+          const dp = this.libraryState && this.libraryState.dragProp;
+          if (dp && dp.pointerId === e.pointerId) {
+            const dx = e.clientX - this.lastLook.x, dy = e.clientY - this.lastLook.y;
+            this.lastLook = { x: e.clientX, y: e.clientY };
+            dp.moved += Math.hypot(dx, dy);
+            if (dp.type === 'globe') this.rotateGlobeDelta(dx, dy);
+            else if (dp.type === 'orrery') this.crankOrreryDelta(dx, dy);
+            return;
+          }
+          if (!this.isDraggingLook) return;
           if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
           const dx = e.clientX - this.lastLook.x, dy = e.clientY - this.lastLook.y; this.lastLook = { x: e.clientX, y: e.clientY };
           this.camYaw -= dx * 0.0062; this.camPitch = Math.max(-0.08, Math.min(0.65, this.camPitch + dy * 0.0048));
         };
         this._onCanvasUp = (e) => {
+          const dp = this.libraryState && this.libraryState.dragProp;
+          if (dp && dp.pointerId === e.pointerId) {
+            const moved = dp.moved;
+            const dType = dp.type;
+            this.libraryState.dragProp = null;
+            if (moved < 7 && !this.libraryState.focusMode) {
+              this.enterLibraryFocus(dType);
+            }
+            return;
+          }
           if (this.lookPointerId === e.pointerId) {
             this.isDraggingLook = false; this.lookPointerId = null;
             if (this.active && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
@@ -2594,6 +3481,10 @@
       on('btnCloseHubNoteX', () => this.closeHubPersonalNote());
       on('btnCloseGuardianBlessing', () => this.closeGuardianBlessing());
       on('btnCloseGuardianBlessingX', () => this.closeGuardianBlessing());
+      on('btnCloseMirror', () => this.closeMirrorReflection());
+      on('btnCloseMirrorX', () => this.closeMirrorReflection());
+      on('btnExitLibFocus', () => this.exitLibraryFocus());
+      on('btnLibFocusAction', () => this.triggerLibraryFocusAction());
     }
 
     handleCanvasTap(clientX, clientY) {
@@ -2617,6 +3508,52 @@
         const tome = this.libraryState.tomeNodes[meta.index];
         if (tome && tome.crystalActive && Math.hypot(this.playerPos.x - tome.wx, this.playerPos.z - tome.wz) < 5.8 && Math.abs(this.playerPos.y - tome.wy) < 2.8) {
           this.touchLibraryCrystal(tome);
+        }
+      } else if (meta.type === 'lib_globe') {
+        const g = this.libraryState.globe;
+        if (Math.hypot(this.playerPos.x - g.wx, this.playerPos.z - g.wz) < 8.5) {
+          this.enterLibraryFocus('globe');
+        } else {
+          this.showFeedback('Walk closer to the Celestial Globe to inspect and turn it.');
+        }
+      } else if (meta.type === 'lib_orrery') {
+        const o = this.libraryState.orrery;
+        if (Math.hypot(this.playerPos.x - o.wx, this.playerPos.z - o.wz) < 8.5) {
+          this.enterLibraryFocus('orrery');
+        } else {
+          this.showFeedback('Walk closer to the Mechanical Orrery to turn its crank.');
+        }
+      } else if (meta.type === 'lib_chandelier_crystal') {
+        if (Math.hypot(this.playerPos.x - 86, this.playerPos.z - (-30)) < 16.5) {
+          this.triggerChandelierCrystal(meta.index);
+        } else {
+          this.showFeedback('Step inside the Library atrium to touch the Chandelier crystals.');
+        }
+      } else if (meta.type === 'lib_floor_start') {
+        const fp = this.libraryState.floorPuzzle;
+        if (Math.hypot(this.playerPos.x - fp.wx, this.playerPos.z - fp.wz) < 7.5 && Math.abs(this.playerPos.y - fp.wy) < 2.0) {
+          this.startSecretFloorSequence();
+        }
+      } else if (meta.type === 'lib_floor_tile') {
+        const fp = this.libraryState.floorPuzzle;
+        if (Math.hypot(this.playerPos.x - fp.wx, this.playerPos.z - fp.wz) < 7.5 && Math.abs(this.playerPos.y - fp.wy) < 2.0) {
+          if (fp.phase === 'idle') this.startSecretFloorSequence();
+          else if (fp.phase === 'input') this.pressSecretFloorTile(meta.index);
+          else if (fp.completed) this.pressSecretFloorTile(meta.index);
+        }
+      } else if (meta.type === 'lib_window') {
+        const wn = this.libraryState.windows.nodes[meta.index];
+        if (wn && Math.hypot(this.playerPos.x - wn.wx, this.playerPos.z - wn.wz) < 11.5) {
+          this.cycleLibraryWindowVista(meta.index);
+        } else {
+          this.showFeedback('Walk closer to the Library window to gaze outside.');
+        }
+      } else if (meta.type === 'lib_mirror') {
+        const ms = this.libraryState.mirror;
+        if (Math.hypot(this.playerPos.x - ms.wx, this.playerPos.z - ms.wz) < 7.5 && Math.abs(this.playerPos.y - ms.wy) < 2.2) {
+          this.openMirrorReflection();
+        } else {
+          this.showFeedback('Step into the alcove before the Antique Mirror.');
         }
       } else if (meta.type === 'guardian_quality') {
         const q = this.guardianState.qualityNodes[meta.index];
@@ -2814,16 +3751,58 @@
           act = { type: 'guardian_blessing', name: 'Six Connected Lights · Guardian Promise', label: 'Read the Light Man’s message again' };
         }
       }
-      // Location 3: Library 6 Floating Memory Crystals (Priority if crystal risen) + 6 Physical 3D Openable Tomes
+      // Location 3: Library 6 Floating Memory Crystals + 6 Physical 3D Tomes + 6 Grand Interactive Library Wonders
       if (!act) {
         for (const t of this.libraryState.tomeNodes) {
-          if (Math.hypot(px - t.wx, pz - t.wz) < 2.65 && Math.abs(py - t.wy) < 2.2) {
+          if (Math.hypot(px - t.wx, pz - t.wz) < 2.55 && Math.abs(py - t.wy) < 2.2) {
             if (t.crystalActive && !this.libraryState.tomesRead[t.id]) {
               act = { type: 'library_crystal', tome: t, name: `✦ Floating Crystal · Tome ${t.id + 1}`, label: 'Touch glowing crystal to read what it whispers' };
             } else {
               act = { type: 'library_tome', tome: t, name: t.title, label: t.crystalActive ? 'Touch floating crystal / tome again' : 'Open book to summon its floating crystal' };
             }
             break;
+          }
+        }
+      }
+      if (!act && px >= 72.5 && px <= 99.5 && pz >= -41.0 && pz <= -18.5) {
+        const ls = this.libraryState;
+        if (Math.hypot(px - ls.mirror.wx, pz - ls.mirror.wz) < 3.4 && Math.abs(py - ls.mirror.wy) < 1.8) {
+          act = { type: 'lib_mirror', name: 'Antique Mirror · Hidden Reflection', label: 'Look into the softly lit glass' };
+        } else if (Math.hypot(px - ls.globe.wx, pz - ls.globe.wz) < 2.85 && Math.abs(py - ls.globe.wy) < 1.8) {
+          act = { type: 'lib_globe', name: 'Celestial Globe', label: 'Inspect and drag to rotate the star sphere' };
+        } else if (Math.hypot(px - ls.orrery.wx, pz - ls.orrery.wz) < 2.95 && Math.abs(py - ls.orrery.wy) < 1.8) {
+          act = { type: 'lib_orrery', name: 'Mechanical Orrery', label: 'Inspect and turn the planetary brass mechanism' };
+        } else {
+          // Enchanted Windows (works on both Ground Floor and Upper Gallery!)
+          for (const wn of ls.windows.nodes) {
+            if (Math.hypot(px - wn.wx, pz - wn.wz) < 3.4 && Math.abs(py - wn.wy) < 2.2) {
+              act = { type: 'lib_window', index: wn.id, name: wn.label, label: 'Gaze out and shift the horizon sky' };
+              break;
+            }
+          }
+          // Secret Floor Pad (when standing over a tile or near center medallion) or Musical Chandelier Focus
+          if (!act && Math.abs(py - ls.floorPuzzle.wy) < 1.8) {
+            const fp = ls.floorPuzzle;
+            const dFloor = Math.hypot(px - fp.wx, pz - fp.wz);
+            if (dFloor < 2.85) {
+              if (fp.phase === 'input') {
+                let nearestTile = null, bestD = 1.05;
+                for (const ft of fp.tiles) {
+                  const dt = Math.hypot(px - ft.wx, pz - ft.wz);
+                  if (dt < bestD) { bestD = dt; nearestTile = ft; }
+                }
+                if (nearestTile) {
+                  act = { type: 'lib_floor_tile', index: nearestTile.id, name: `Floor Seal ${nearestTile.id + 1}`, label: 'Tap or press E to step onto this glowing symbol' };
+                } else {
+                  act = { type: 'lib_floor_focus', name: 'Geometric Floor Pattern', label: 'Focus on the floor runes to tap the sequence' };
+                }
+              } else {
+                act = { type: 'lib_floor_focus', name: 'Geometric Floor Pattern', label: fp.completed ? 'View illuminated sanctuary floor mosaic' : 'Begin the illuminated floor sequence' };
+              }
+            } else if (Math.hypot(px - 86.0, pz - (-28.6)) < 2.35) {
+              const lit = ls.chandelier.activated.filter(Boolean).length;
+              act = { type: 'lib_chandelier_focus', name: `Crystal Chandelier (${lit}/7)`, label: 'Look upward and touch the singing crystals' };
+            }
           }
         }
       }
@@ -2965,6 +3944,13 @@
         if (a.tome.crystalActive && this.libraryState.tomesRead[a.tome.id]) this.touchLibraryCrystal(a.tome);
         else this.inspectLibraryTome(a.tome);
       }
+      else if (a.type === 'lib_mirror') this.openMirrorReflection();
+      else if (a.type === 'lib_globe') this.enterLibraryFocus('globe');
+      else if (a.type === 'lib_orrery') this.enterLibraryFocus('orrery');
+      else if (a.type === 'lib_window') this.cycleLibraryWindowVista(a.index);
+      else if (a.type === 'lib_floor_tile') this.pressSecretFloorTile(a.index);
+      else if (a.type === 'lib_floor_focus') this.enterLibraryFocus('floor');
+      else if (a.type === 'lib_chandelier_focus') this.enterLibraryFocus('chandelier');
       else if (a.type === 'coral_seal') this.activateCoralFormation(a.coral);
       else if (a.type === 'vault_seal') this.rotateVaultSeal(a.seal.id);
       else if (a.type === 'main_treasure') {
@@ -3093,7 +4079,7 @@
         this.libraryState.crystalsRaised[tome.id] = true;
         if (tome.crystalGrp) tome.crystalGrp.visible = true;
         this.playHarmonicChord([523.25, 659.25, 783.99]);
-        this.showFeedback(`✦ A floating crystal rises above ${tome.title.split('·')[0].trim()} — click it or press E to read its whisper!`, 4.8);
+        this.showFeedback(`✦ A floating crystal rises above Volume ${tome.id + 1} — touch it or press E to read its message.`, 4.8);
       } else {
         this.touchLibraryCrystal(tome);
       }
@@ -3114,7 +4100,7 @@
       if (tome.crystalMat) tome.crystalMat.emissiveIntensity = 1.85;
       if (this.libraryState.tomesRead.every(Boolean) && !this.progress.library) {
         this.libraryState.clueUnlocked = true; this.progress.library = true;
-        this.showFeedback('All 6 Floating Crystals Awakened — Vault Seal Clue: ☽ · ✦ · 〰', 5.5);
+        this.showFeedback('All six books opened — Vault Seal Clue discovered: ☽ · ✦ · 〰', 5.5);
       }
       this.renderMuralCard(tome);
       this.updateExplorerHUD();
@@ -3129,20 +4115,290 @@
       card.hidden = false;
 
       const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height;
-      const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a192f'); g.addColorStop(1, '#102a43');
+      const g = ctx.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#091528'); g.addColorStop(0.55, '#102740'); g.addColorStop(1, '#0b192c');
       ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = 'rgba(251, 191, 36, 0.22)'; ctx.lineWidth = 2;
+      // Fine ornamental gold border
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.32)'; ctx.lineWidth = 1.25;
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+      ctx.strokeStyle = '#fbbf24'; ctx.fillStyle = 'rgba(251, 191, 36, 0.16)'; ctx.lineWidth = 1.8;
+
       if (tome.id === 5) {
         const labels = ['I. ☽', 'II. ✦', 'III. 〰'];
         ctx.font = '600 22px serif'; ctx.textAlign = 'center';
         for (let k = 0; k < 3; k++) {
-          const cx = 86 + k * 104; ctx.beginPath(); ctx.arc(cx, 68, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#fef3c7'; ctx.fillText(labels[k], cx, 76); ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+          const cx = 86 + k * 104; ctx.beginPath(); ctx.arc(cx, 73, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#fef3c7'; ctx.fillText(labels[k], cx, 81); ctx.fillStyle = 'rgba(251, 191, 36, 0.16)';
+        }
+      } else if (tome.id === 0) {
+        // Compass & gentle crescent
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 36, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(w * 0.5 + 8, h * 0.5, 22, 0.45, Math.PI * 1.55); ctx.stroke();
+        for (let a = 0; a < 4; a++) {
+          const ang = a * Math.PI * 0.5;
+          ctx.beginPath(); ctx.moveTo(w * 0.5 + Math.cos(ang) * 40, h * 0.5 + Math.sin(ang) * 40);
+          ctx.lineTo(w * 0.5 + Math.cos(ang) * 52, h * 0.5 + Math.sin(ang) * 52); ctx.stroke();
+        }
+      } else if (tome.id === 1) {
+        // Acoustic story ripples
+        for (let r = 14; r <= 44; r += 14) { ctx.beginPath(); ctx.arc(w * 0.5, h * 0.52, r, 0, Math.PI * 2); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(74, h * 0.52); ctx.quadraticCurveTo(w * 0.5, h * 0.20, w - 74, h * 0.52); ctx.stroke();
+      } else if (tome.id === 2) {
+        // Shining horizon flare
+        ctx.beginPath(); ctx.moveTo(58, h * 0.68); ctx.lineTo(w - 58, h * 0.68); ctx.stroke();
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.68, 32, Math.PI, 0); ctx.fill(); ctx.stroke();
+      } else if (tome.id === 3) {
+        // Twin orbiting stars
+        ctx.beginPath(); ctx.ellipse(w * 0.5, h * 0.5, 68, 26, -0.18, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.arc(w * 0.5 - 42, h * 0.5 + 8, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(w * 0.5 + 42, h * 0.5 - 8, 6.5, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Peaceful lantern & laurel curve
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 42, -0.9, 0.9); ctx.stroke();
+        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.5, 42, Math.PI - 0.9, Math.PI + 0.9); ctx.stroke();
+      }
+    }
+
+    // --- Grand Library Interactive Wonders (Globe, Chandelier, Secret Floor, Orrery, Windows, Mirror) ---
+    enterLibraryFocus(mode, windowIdx = 0) {
+      if (!this.libraryState) return;
+      this.libraryState.focusMode = mode;
+      if (mode === 'window') this.libraryState.focusWindowIdx = windowIdx;
+      this.libraryState.dragProp = null;
+      this.moveSpeedCurrent = 0;
+      if (mode === 'floor' && this.libraryState.floorPuzzle.phase === 'idle') {
+        this.startSecretFloorSequence();
+      }
+      this.updateLibraryFocusBar();
+    }
+
+    exitLibraryFocus() {
+      if (!this.libraryState) return;
+      this.libraryState.focusMode = null;
+      this.libraryState.dragProp = null;
+      const bar = document.getElementById('libraryFocusBar');
+      if (bar) bar.hidden = true;
+    }
+
+    updateLibraryFocusBar() {
+      const bar = document.getElementById('libraryFocusBar');
+      if (!bar || !this.libraryState) return;
+      const mode = this.libraryState.focusMode;
+      if (!mode) { bar.hidden = true; return; }
+      const titleEl = document.getElementById('libFocusTitle');
+      const hintEl = document.getElementById('libFocusHint');
+      const actBtn = document.getElementById('btnLibFocusAction');
+      bar.hidden = false;
+
+      if (mode === 'globe') {
+        if (titleEl) titleEl.textContent = 'Celestial Globe';
+        if (hintEl) hintEl.textContent = 'Drag across the sphere (or use A/D keys) to turn the constellations';
+        if (actBtn) { actBtn.hidden = false; actBtn.textContent = 'Give Gentle Spin'; }
+      } else if (mode === 'orrery') {
+        if (titleEl) titleEl.textContent = 'Mechanical Orrery';
+        if (hintEl) hintEl.textContent = 'Drag horizontally (or hold A/D) to drive the brass gearwork';
+        if (actBtn) { actBtn.hidden = false; actBtn.textContent = 'Turn Crank'; }
+      } else if (mode === 'chandelier') {
+        const lit = this.libraryState.chandelier.activated.filter(Boolean).length;
+        if (titleEl) titleEl.textContent = `Musical Chandelier (${lit}/7)`;
+        if (hintEl) hintEl.textContent = lit >= 7 ? 'All seven crystals tuned — touch any crystal to chime again' : 'Tap or click individual hanging crystals to play each note';
+        if (actBtn) { actBtn.hidden = false; actBtn.textContent = lit >= 7 ? 'Replay Melody' : 'Chime Next Crystal'; }
+      } else if (mode === 'floor') {
+        const fp = this.libraryState.floorPuzzle;
+        if (titleEl) titleEl.textContent = fp.completed ? 'Secret Floor (Complete)' : `Secret Floor · Round ${fp.round + 1}/3`;
+        if (hintEl) {
+          if (fp.completed) hintEl.textContent = 'All geometric floor seals illuminated in harmony';
+          else if (fp.phase === 'showing') hintEl.textContent = 'Watch the sequence of illuminated floor symbols...';
+          else hintEl.textContent = `Click the floor runes in order (${fp.step}/${fp.sequences[fp.round].length})`;
+        }
+        if (actBtn) { actBtn.hidden = false; actBtn.textContent = fp.completed ? 'Replay Pattern Glow' : 'Replay Sequence'; }
+      } else if (mode === 'window') {
+        const names = ['Ocean Twilight', 'Golden Sunset', 'Starry Night', 'Northern Aurora'];
+        const ws = this.libraryState.windows;
+        if (titleEl) titleEl.textContent = `Enchanted Window · ${names[ws.sceneIdx]}`;
+        if (hintEl) hintEl.textContent = 'Tap the window glass or button to shift the outside vista';
+        if (actBtn) { actBtn.hidden = false; actBtn.textContent = 'Shift Outside View'; }
+      }
+    }
+
+    triggerLibraryFocusAction() {
+      const mode = this.libraryState && this.libraryState.focusMode;
+      if (!mode) return;
+      if (mode === 'globe') {
+        this.rotateGlobeDelta(55, -8);
+        this.playHarmonicChord([523.25, 659.25, 783.99]);
+      } else if (mode === 'orrery') {
+        this.crankOrreryDelta(65, 0);
+        this.playAstronomicalTick(360);
+      } else if (mode === 'chandelier') {
+        const ch = this.libraryState.chandelier;
+        const nextIdx = ch.activated.findIndex(v => !v);
+        if (nextIdx >= 0) this.triggerChandelierCrystal(nextIdx);
+        else {
+          ch.melodyPlaying = true; ch.melodyStep = 0; ch.melodyTimer = 0.05;
+        }
+      } else if (mode === 'floor') {
+        this.startSecretFloorSequence();
+      } else if (mode === 'window') {
+        this.cycleLibraryWindowVista(this.libraryState.focusWindowIdx || 0);
+      }
+    }
+
+    rotateGlobeDelta(dx, dy) {
+      const g = this.libraryState.globe;
+      g.velYaw = Math.max(-5.5, Math.min(5.5, g.velYaw + dx * 0.022));
+      g.velTilt = Math.max(-2.5, Math.min(2.5, g.velTilt + dy * 0.014));
+      g.starPulse = Math.min(1.0, g.starPulse + Math.hypot(dx, dy) * 0.012);
+      g.spunTotal += Math.hypot(dx, dy) * 0.01;
+      if (Math.abs(g.yaw - g.lastTickPhase) >= 0.45) {
+        g.lastTickPhase = g.yaw;
+        this.playAstronomicalTick(420 + (Math.abs(g.yaw) % 1.0) * 140);
+      }
+      if (!g.unlocked && g.spunTotal >= 1.2) {
+        g.unlocked = true;
+        this.showFeedback('Celestial Globe calibrated — star constellations gleam warmly.', 3.8);
+      }
+    }
+
+    crankOrreryDelta(dx, _dy) {
+      const o = this.libraryState.orrery;
+      const step = dx * 0.014;
+      o.phase += step;
+      o.angularVel = Math.max(-4.5, Math.min(4.5, o.angularVel + dx * 0.032));
+      o.drivenTotal += Math.abs(step);
+      if (Math.abs(o.phase - o.lastTickPhase) >= 0.36) {
+        o.lastTickPhase = o.phase;
+        this.playAstronomicalTick(260 + (Math.abs(o.phase) % 1.2) * 80);
+      }
+      if (!o.unlocked && o.drivenTotal >= 1.4) {
+        o.unlocked = true;
+        this.showFeedback('Brass Orrery aligned — every orbital ring turns in quiet cadence.', 3.8);
+      }
+    }
+
+    triggerChandelierCrystal(idx) {
+      const ch = this.libraryState.chandelier;
+      const c = ch.crystals[idx];
+      if (!c) return;
+      this.startInteractAnim('hand_seal', 0.55);
+      c.flash = 1.0;
+      c.velX += ((idx % 2 === 0 ? 1 : -1) * 0.42);
+      c.velZ += 0.34;
+      this.playCrystalBellNote(c.note);
+
+      if (!ch.activated[idx]) {
+        ch.activated[idx] = true;
+      }
+      const lit = ch.activated.filter(Boolean).length;
+      if (lit >= 7 && !ch.melodyDone) {
+        ch.melodyDone = true;
+        ch.melodyPlaying = true;
+        ch.melodyStep = 0;
+        ch.melodyTimer = 0.48;
+        this.showFeedback('All 7 crystals awakened — listen to the Chandelier’s melody.', 5.0);
+      } else {
+        this.showFeedback(`${c.label} (${lit}/7 crystals resonating)`, 2.8);
+      }
+      this.updateLibraryFocusBar();
+    }
+
+    startSecretFloorSequence() {
+      const fp = this.libraryState.floorPuzzle;
+      if (fp.completed) {
+        for (const ft of fp.tiles) ft.flash = 1.0;
+        this.playHarmonicChord([329.63, 440.0, 523.25, 659.25]);
+        this.showFeedback('The illuminated floor geometry shimmers softly beneath the atrium.', 3.6);
+        this.updateLibraryFocusBar();
+        return;
+      }
+      fp.phase = 'showing';
+      fp.showIdx = 0;
+      fp.showTimer = 0.25;
+      fp.step = 0;
+      for (const ft of fp.tiles) ft.flash = 0;
+      this.updateLibraryFocusBar();
+    }
+
+    pressSecretFloorTile(idx) {
+      const fp = this.libraryState.floorPuzzle;
+      const tile = fp.tiles[idx];
+      if (!tile) return;
+      tile.flash = 1.0;
+      this.playCrystalBellNote(tile.note);
+
+      if (fp.completed || fp.phase !== 'input') return;
+      const seq = fp.sequences[fp.round];
+      if (seq[fp.step] === idx) {
+        fp.step += 1;
+        if (fp.step >= seq.length) {
+          if (fp.round < fp.sequences.length - 1) {
+            fp.round += 1;
+            fp.step = 0;
+            this.playHarmonicChord([440.0, 554.37, 659.25]);
+            this.showFeedback(`Floor sequence ${fp.round} complete — watch the next pattern (${fp.round + 1}/3).`, 3.4);
+            this.startSecretFloorSequence();
+          } else {
+            fp.completed = true;
+            fp.phase = 'solved';
+            for (const ft of fp.tiles) { ft.lockedLit = true; ft.flash = 1.0; }
+            this.playHarmonicChord([329.63, 440.0, 523.25, 659.25, 783.99]);
+            this.showFeedback('The Secret Floor awakens — its complete geometric mandala shines across the Library.', 5.0);
+          }
         }
       } else {
-        ctx.beginPath(); ctx.arc(w * 0.5, h * 0.48, 30 + tome.id * 4, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(60, h * 0.72); ctx.quadraticCurveTo(w * 0.5, h * 0.22, w - 60, h * 0.72); ctx.stroke();
+        fp.step = 0;
+        this.playStoneTurnSound(165);
+        this.showFeedback('Misaligned step — watch the illuminated sequence again.', 3.0);
+        this.startSecretFloorSequence();
       }
+      this.updateLibraryFocusBar();
+    }
+
+    cycleLibraryWindowVista(winIdx = 0) {
+      const ws = this.libraryState.windows;
+      ws.prevIdx = ws.sceneIdx;
+      ws.sceneIdx = (ws.sceneIdx + 1) % 4;
+      ws.seenMask[ws.sceneIdx] = true;
+      ws.blend = 0.0;
+      this.libraryState.focusWindowIdx = winIdx;
+      if (ws.shaderMat) {
+        ws.shaderMat.uniforms.uPrevScene.value = ws.prevIdx;
+        ws.shaderMat.uniforms.uCurrScene.value = ws.sceneIdx;
+        ws.shaderMat.uniforms.uBlend.value = 0.0;
+      }
+      const vistaInfo = [
+        { name: 'Deep Ocean Twilight', chord: [293.66, 392.00, 493.88] },
+        { name: 'Golden Harbour Sunset', chord: [329.63, 415.30, 523.25] },
+        { name: 'Velvet Starry Night', chord: [349.23, 440.00, 587.33] },
+        { name: 'Northern Aurora Veil', chord: [392.00, 493.88, 659.25] }
+      ];
+      const info = vistaInfo[ws.sceneIdx];
+      this.startInteractAnim('inspect', 0.65);
+      this.playHarmonicChord(info.chord);
+      if (ws.seenMask.every(Boolean) && !ws.unlocked) {
+        ws.unlocked = true;
+        this.showFeedback(`Window Vista · ${info.name} — every sky across the sanctuary seen.`, 4.2);
+      } else {
+        this.showFeedback(`Window Vista · ${info.name}`, 3.2);
+      }
+      this.updateLibraryFocusBar();
+    }
+
+    openMirrorReflection() {
+      const m = this.libraryState.mirror;
+      m.unlocked = true;
+      m.modalShown = true;
+      this.moveSpeedCurrent = 0;
+      this.startInteractAnim('inspect', 0.65);
+      this.playCrystalBellNote(659.25);
+      const ov = document.getElementById('mirrorReflectionOverlay');
+      if (ov) ov.hidden = false;
+    }
+
+    closeMirrorReflection() {
+      const ov = document.getElementById('mirrorReflectionOverlay');
+      if (ov) ov.hidden = true;
     }
 
     // --- Location 4: Living Coral Symphony (5 Corals + Bridge + Kelp) ---
@@ -3634,6 +4890,148 @@
         }
       }
 
+      // Grand Library 6 Interactive Wonders Animation & Physics
+      const ls = this.libraryState;
+      if (ls && ls.globe && ls.globe.pivot) {
+        const g = ls.globe;
+        g.velYaw *= Math.exp(-delta * 1.4);
+        g.velTilt *= Math.exp(-delta * 2.2);
+        const idleSpin = ls.dragProp && ls.dragProp.type === 'globe' ? 0 : 0.06;
+        g.yaw += (g.velYaw + idleSpin) * delta;
+        g.tilt = Math.max(-0.42, Math.min(0.42, g.tilt + g.velTilt * delta));
+        g.tilt += (0.12 - g.tilt) * Math.min(1, delta * 0.45);
+        g.pivot.rotation.y = g.yaw;
+        g.meridian.rotation.x = g.tilt;
+        if (g.outerRing) g.outerRing.rotation.z = elapsed * 0.18;
+        g.starPulse = Math.max(0, g.starPulse - delta * 0.65);
+        if (g.sphereMat) g.sphereMat.emissiveIntensity = 0.42 + g.starPulse * 0.72 + Math.sin(elapsed * 1.6) * 0.04;
+      }
+
+      if (ls && ls.orrery && ls.orrery.planets.length) {
+        const o = ls.orrery;
+        o.angularVel += (0.08 - o.angularVel) * Math.min(1, delta * 1.6);
+        const driving = ls.dragProp && ls.dragProp.type === 'orrery';
+        if (!driving) o.phase += o.angularVel * delta;
+        if (o.crankGroup) o.crankGroup.rotation.x = o.phase * 4.0;
+        if (o.driveGear) o.driveGear.rotation.z = -o.phase * 1.6;
+        if (o.bevelGear) o.bevelGear.rotation.x = o.phase * 4.0;
+        for (let i = 0; i < o.planets.length; i++) {
+          const pl = o.planets[i];
+          pl.armPivot.rotation.y = o.phase * pl.speed + i * 1.15;
+          if (pl.moonPivot) pl.moonPivot.rotation.y = o.phase * 8.5;
+        }
+        const crankBoost = Math.min(1.0, Math.abs(o.angularVel - 0.08) * 0.45);
+        if (o.sunMat) o.sunMat.emissiveIntensity = 0.88 + Math.sin(elapsed * 2.2) * 0.08 + crankBoost * 0.45;
+      }
+
+      if (ls && ls.chandelier && ls.chandelier.crystals.length) {
+        const ch = ls.chandelier;
+        let litTotal = 0;
+        for (let i = 0; i < ch.crystals.length; i++) {
+          const cr = ch.crystals[i];
+          const isLit = ch.activated[i];
+          if (isLit) litTotal += 1;
+          // Natural damped pendulum spring sway
+          cr.velX += (-cr.swayX * 14.0 - cr.velX * 2.2) * delta;
+          cr.velZ += (-cr.swayZ * 14.0 - cr.velZ * 2.2) * delta;
+          cr.swayX += cr.velX * delta;
+          cr.swayZ += cr.velZ * delta;
+          cr.hangPivot.rotation.x = cr.swayX + Math.sin(elapsed * 0.9 + i) * 0.015;
+          cr.hangPivot.rotation.z = cr.swayZ + Math.cos(elapsed * 0.8 + i) * 0.015;
+          cr.flash = Math.max(0, cr.flash - delta * 1.35);
+          cr.mat.emissiveIntensity = (isLit ? 0.62 : 0.20) + cr.flash * 1.35;
+        }
+        if (ch.light) ch.light.intensity = 0.65 + (litTotal / 7) * 0.42 + Math.sin(elapsed * 2.4) * 0.04;
+        if (ch.melodyPlaying) {
+          ch.melodyTimer -= delta;
+          if (ch.melodyTimer <= 0) {
+            const seq = [0, 2, 4, 6, 5, 3, 4, 2, 0];
+            if (ch.melodyStep < seq.length) {
+              const ci = seq[ch.melodyStep];
+              const cr = ch.crystals[ci];
+              if (cr) {
+                cr.flash = 1.0;
+                cr.velZ += 0.28;
+                this.playCrystalBellNote(cr.note);
+              }
+              ch.melodyStep += 1;
+              ch.melodyTimer = 0.34;
+            } else {
+              ch.melodyPlaying = false;
+            }
+          }
+        }
+      }
+
+      if (ls && ls.floorPuzzle && ls.floorPuzzle.tiles.length) {
+        const fp = ls.floorPuzzle;
+        if (fp.phase === 'showing') {
+          fp.showTimer -= delta;
+          if (fp.showTimer <= 0) {
+            const seq = fp.sequences[fp.round];
+            if (fp.showIdx < seq.length) {
+              const tid = seq[fp.showIdx];
+              const tObj = fp.tiles[tid];
+              if (tObj) {
+                tObj.flash = 1.0;
+                this.playCrystalBellNote(tObj.note);
+              }
+              fp.showIdx += 1;
+              fp.showTimer = 0.68;
+            } else {
+              fp.phase = 'input';
+              fp.step = 0;
+              this.updateLibraryFocusBar();
+            }
+          }
+        }
+        if (fp.completed) fp.completeGlow = Math.min(1.0, fp.completeGlow + delta * 0.85);
+        for (const ft of fp.tiles) {
+          ft.flash = Math.max(0, ft.flash - delta * 1.35);
+          const baseI = fp.completed ? (0.55 + Math.sin(elapsed * 2.1 + ft.id * 0.8) * 0.14) : 0.14;
+          ft.mat.emissive.setHex(ft.flash > 0.15 || fp.completed ? 0xfbbf24 : 0x38bdf8);
+          ft.mat.emissiveIntensity = baseI + ft.flash * 1.25;
+        }
+        for (const rm of fp.rings) {
+          rm.emissiveIntensity = 0.10 + fp.completeGlow * (0.48 + Math.sin(elapsed * 1.9) * 0.08);
+        }
+        if (fp.centerMat) fp.centerMat.emissiveIntensity = 0.22 + fp.completeGlow * 0.65;
+      }
+
+      if (ls && ls.windows && ls.windows.shaderMat) {
+        const ws = ls.windows;
+        ws.shaderMat.uniforms.uTime.value = elapsed;
+        if (ws.blend < 1.0) {
+          ws.blend = Math.min(1.0, ws.blend + delta * 0.72);
+          ws.shaderMat.uniforms.uBlend.value = ws.blend;
+        }
+        if (ls.libLight) {
+          if (!this._vistaColors) {
+            this._vistaColors = [new THREE.Color(0xfbbf24), new THREE.Color(0xfb923c), new THREE.Color(0x93c5fd), new THREE.Color(0x6ee7b7)];
+            this._vistaMix = new THREE.Color();
+          }
+          const cA = this._vistaColors[ws.prevIdx] || this._vistaColors[0];
+          const cB = this._vistaColors[ws.sceneIdx] || this._vistaColors[0];
+          this._vistaMix.copy(cA).lerp(cB, ws.blend);
+          ls.libLight.color.copy(this._vistaMix);
+        }
+      }
+
+      if (ls && ls.mirror && ls.mirror.glassMat) {
+        const m = ls.mirror;
+        m.glassMat.uniforms.uTime.value = elapsed;
+        const distM = this.active ? Math.hypot(this.playerPos.x - m.wx, this.playerPos.z - m.wz) : 99;
+        const onGround = this.active && Math.abs(this.playerPos.y - m.wy) < 1.5;
+        const nearNow = onGround && distM < 4.0;
+        const tgtRev = nearNow ? 1.0 : 0.08;
+        m.reveal += (tgtRev - m.reveal) * Math.min(1, delta * 2.8);
+        m.glassMat.uniforms.uReveal.value = m.reveal;
+        if (m.alcoveLight) m.alcoveLight.intensity = 0.42 + m.reveal * 0.85;
+        if (onGround && distM < 2.35 && !m.modalShown) {
+          this.openMirrorReflection();
+        }
+      }
+
       // Location 4: Harmonic Coral Polyps Swelling + Kelp Veil Parting + Bridge Lowering
       for (const cg of this.coralState.coralGroups) {
         if (cg.bloomT > 0 && cg.bloomT < 1.0) {
@@ -3866,6 +5264,55 @@
         return;
       }
 
+      // Grand Library Interactive Instrument Focus Camera + Direct Keyboard Instrument Control
+      if (this.libraryState && this.libraryState.focusMode) {
+        const fm = this.libraryState.focusMode;
+        const ls = this.libraryState;
+        if (fm === 'globe' || fm === 'orrery') {
+          let kd = 0, kt = 0;
+          if (this.keys['KeyD'] || this.keys['ArrowRight']) kd += 1;
+          if (this.keys['KeyA'] || this.keys['ArrowLeft']) kd -= 1;
+          if (this.keys['KeyW'] || this.keys['ArrowUp']) kt -= 1;
+          if (this.keys['KeyS'] || this.keys['ArrowDown']) kt += 1;
+          if (kd !== 0 || kt !== 0) {
+            if (fm === 'globe') this.rotateGlobeDelta(kd * 28 * delta, kt * 20 * delta);
+            else if (fm === 'orrery') this.crankOrreryDelta(kd * 38 * delta, 0);
+          }
+          if (fm === 'globe') {
+            this._vCamTarget.set(ls.globe.wx + 2.15, ls.globe.wy + 2.05, ls.globe.wz + 2.05).applyMatrix4(this.cityMatrix);
+            this._vLookTarget.set(ls.globe.wx, ls.globe.wy + 1.48, ls.globe.wz).applyMatrix4(this.cityMatrix);
+          } else {
+            this._vCamTarget.set(ls.orrery.wx - 2.45, ls.orrery.wy + 2.25, ls.orrery.wz + 2.05).applyMatrix4(this.cityMatrix);
+            this._vLookTarget.set(ls.orrery.wx, ls.orrery.wy + 1.55, ls.orrery.wz).applyMatrix4(this.cityMatrix);
+          }
+        } else {
+          // Moving with WASD or joystick smoothly leaves chandelier/floor/window view
+          if (this.keys['KeyW'] || this.keys['KeyS'] || this.keys['KeyA'] || this.keys['KeyD'] || Math.hypot(this.joyVec.x, this.joyVec.y) > 0.25) {
+            this.exitLibraryFocus();
+          } else if (fm === 'chandelier') {
+            this._vCamTarget.set(86.0, 1.35, -26.8).applyMatrix4(this.cityMatrix);
+            this._vLookTarget.set(86.0, 4.95, -31.2).applyMatrix4(this.cityMatrix);
+          } else if (fm === 'floor') {
+            this._vCamTarget.set(86.0, 3.85, -27.2).applyMatrix4(this.cityMatrix);
+            this._vLookTarget.set(86.0, -0.70, -31.6).applyMatrix4(this.cityMatrix);
+          } else if (fm === 'window') {
+            const wn = ls.windows.nodes[ls.focusWindowIdx || 0] || ls.windows.nodes[0];
+            const nx = Math.sin(wn.rotY), nz = Math.cos(wn.rotY);
+            this._vCamTarget.set(wn.wx + nx * 4.6, wn.wy + 2.15, wn.wz + nz * 4.6).applyMatrix4(this.cityMatrix);
+            this._vLookTarget.set(wn.wx, wn.wy + 2.10, wn.wz).applyMatrix4(this.cityMatrix);
+          }
+        }
+        if (this.libraryState.focusMode) {
+          const dampF = 1.0 - Math.exp(-6.5 * delta);
+          this.camCurrentWorld.lerp(this._vCamTarget, dampF);
+          this.camLookWorld.lerp(this._vLookTarget, dampF);
+          this.camera.position.copy(this.camCurrentWorld);
+          this.camera.lookAt(this.camLookWorld);
+          this.evaluateNearbyInteraction();
+          return;
+        }
+      }
+
       let inFwd = 0, inStrafe = 0;
       if (this.keys['KeyW'] || this.keys['ArrowUp']) inFwd += 1;
       if (this.keys['KeyS'] || this.keys['ArrowDown']) inFwd -= 1;
@@ -4060,6 +5507,39 @@
           g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
           osc.connect(g); g.connect(ctx.destination); osc.start(now + i * 0.09); osc.stop(now + 2.7);
         });
+      } catch {}
+    }
+
+    playCrystalBellNote(freq = 659.25) {
+      if (this.audioMuted) return;
+      try {
+        const ctx = this.engine.getAudioContext(); if (!ctx) return;
+        const now = ctx.currentTime;
+        for (const [mult, amp, dur] of [[1.0, 0.085, 2.2], [2.0, 0.032, 1.4], [3.0, 0.014, 0.85]]) {
+          const osc = ctx.createOscillator(), g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * mult, now);
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(amp, now + 0.014);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(now); osc.stop(now + dur + 0.04);
+        }
+      } catch {}
+    }
+
+    playAstronomicalTick(freq = 320) {
+      if (this.audioMuted) return;
+      try {
+        const ctx = this.engine.getAudioContext(); if (!ctx) return;
+        const now = ctx.currentTime, osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.55, now + 0.06);
+        g.gain.setValueAtTime(0.038, now);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
+        osc.connect(g); g.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 0.08);
       } catch {}
     }
 

@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=23.0">
+  <link rel="stylesheet" href="shared.css?v=24.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -46,7 +46,7 @@
 
   <!-- Coordinated Underwater Fish Farewell Message Overlay -->
   <div class="fish-farewell-overlay" id="fishFarewellOverlay" hidden aria-live="polite">
-    <p class="farewell-line farewell-line-lead" id="farewellLine1">Thank you, my Commander.</p>
+    <p class="farewell-line farewell-line-lead" id="farewellLine1">Thank you for everything you did for me, my Commander.</p>
     <p class="farewell-line farewell-line-body" id="farewellLine2">I hope your life and your family's journey will always be filled with happiness, success, and countless beautiful moments.</p>
     <p class="farewell-line farewell-line-close" id="farewellLine3">Please don't forget me, Commander Estelle.</p>
   </div>
@@ -221,6 +221,32 @@
       </article>
     </div>
 
+    <!-- Antique Mirror · Hidden Reflection Appreciation Modal -->
+    <div class="universe-modal mirror-reflection-backdrop" id="mirrorReflectionOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="mirrorReflectionTitle">
+      <article class="mirror-reflection-card" aria-live="polite">
+        <div class="mirror-caustic-sheen" aria-hidden="true"></div>
+        <button type="button" class="parchment-close-btn mirror-close-x" id="btnCloseMirrorX" aria-label="Close Mirror Reflection">✕</button>
+        <div class="mirror-crest" aria-hidden="true">◇</div>
+        <span class="mirror-reflection-era" id="mirrorReflectionTitle">Antique Mirror · A Quiet Reflection</span>
+        <div class="mirror-reflection-body" id="mirrorReflectionBody">
+          <p>You never had to try to stand out, Estelle.</p>
+          <p>Your honesty, the warmth in your voice, and the calm strength you carry into ordinary days made every moment spent talking with you genuinely memorable.</p>
+          <p>Wherever life leads you next, I hope you always see in yourself the same quiet grace that made knowing you such a rare gift.</p>
+        </div>
+        <div class="hub-note-actions">
+          <button type="button" class="hub-note-continue-btn mirror-continue-btn" id="btnCloseMirror">Step Back ✦</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- Grand Library Interactive Instrument Focus Pill (Zero clutter, 3D stays primary) -->
+    <div class="library-focus-bar" id="libraryFocusBar" hidden>
+      <span class="lib-focus-title" id="libFocusTitle">Celestial Globe</span>
+      <span class="lib-focus-hint" id="libFocusHint">Drag across globe to rotate constellations</span>
+      <button type="button" class="lib-focus-action-btn" id="btnLibFocusAction" hidden>Action</button>
+      <button type="button" class="lib-focus-exit-btn" id="btnExitLibFocus">Step Back</button>
+    </div>
+
     <!-- Compact Proximity Prompt -->
     <div class="explore-prompt-toast" id="explorePromptToast" hidden>
       <span class="prompt-key" id="explorePromptKey">E</span>
@@ -270,8 +296,8 @@
   <script src="assets/three.min.js?v=128"></script>
   <script src="shared.js?v=13.0"></script>
   <script src="station1_puzzles.js?v=4.0"></script>
-  <script src="station1.js?v=6.0"></script>
-  <script src="milkyway.js?v=16.0"></script>
+  <script src="station1.js?v=7.0"></script>
+  <script src="milkyway.js?v=16.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize only the 3D Milky Way & Cinematic Train Journey

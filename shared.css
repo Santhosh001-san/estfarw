@@ -3803,6 +3803,191 @@ a:focus-visible, button:focus-visible {
 }
 
 /* ==========================================================================
+   GRAND LIBRARY INTERACTIVE INSTRUMENTS & HIDDEN MIRROR REFLECTION
+   ========================================================================== */
+.mirror-reflection-backdrop[hidden],
+.library-focus-bar[hidden],
+.lib-focus-action-btn[hidden] {
+  display: none !important;
+}
+
+.mirror-reflection-backdrop {
+  background: rgba(3, 9, 22, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.mirror-reflection-card {
+  position: relative;
+  overflow: hidden;
+  width: min(90vw, 560px);
+  padding: clamp(1.8rem, 4vw, 2.7rem) clamp(1.4rem, 4vw, 2.4rem);
+  border-radius: 24px 24px 18px 18px;
+  border: 1.5px solid rgba(186, 230, 253, 0.38);
+  background: radial-gradient(ellipse at 50% 18%, rgba(28, 55, 84, 0.88) 0%, rgba(9, 20, 40, 0.94) 68%, rgba(5, 11, 24, 0.98) 100%);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), inset 0 0 42px rgba(125, 211, 252, 0.14);
+  text-align: center;
+  animation: mirrorSurfaceReveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes mirrorSurfaceReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mirror-caustic-sheen {
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg at 50% 42%, transparent 0deg, rgba(125, 211, 252, 0.08) 48deg, transparent 105deg, rgba(253, 230, 138, 0.07) 185deg, transparent 255deg, rgba(167, 243, 208, 0.06) 310deg, transparent 360deg);
+  animation: mirrorLightDrift 14s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes mirrorLightDrift {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.mirror-crest {
+  position: relative;
+  font-size: 1.45rem;
+  color: #bae6fd;
+  letter-spacing: 0.2em;
+  margin-bottom: 0.35rem;
+  text-shadow: 0 0 18px rgba(186, 230, 253, 0.45);
+}
+
+.mirror-reflection-era {
+  position: relative;
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: #fde68a;
+  margin-bottom: 1.25rem;
+}
+
+.mirror-reflection-body {
+  position: relative;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.02rem, 1.85vw, 1.18rem);
+  line-height: 1.84;
+  color: #eef6ff;
+}
+
+.mirror-reflection-body p {
+  margin: 0 0 1.05rem;
+  opacity: 0;
+  animation: mirrorTextFade 0.85s ease forwards;
+}
+
+.mirror-reflection-body p:nth-child(1) { animation-delay: 0.18s; }
+.mirror-reflection-body p:nth-child(2) { animation-delay: 0.48s; }
+.mirror-reflection-body p:nth-child(3) {
+  animation-delay: 0.78s;
+  margin-bottom: 0;
+  color: #fde68a;
+  font-style: italic;
+}
+
+@keyframes mirrorTextFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.mirror-close-x {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 6;
+  background: rgba(186, 230, 253, 0.12);
+  color: #e0f2fe;
+  border-color: rgba(186, 230, 253, 0.32);
+}
+
+.mirror-continue-btn {
+  position: relative;
+  background: linear-gradient(135deg, rgba(30, 64, 104, 0.92) 0%, rgba(15, 34, 62, 0.95) 100%);
+  border-color: rgba(186, 230, 253, 0.48);
+  color: #e0f2fe;
+}
+
+.library-focus-bar {
+  position: fixed;
+  bottom: 92px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 41;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  max-width: min(94vw, 660px);
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: rgba(8, 17, 36, 0.86);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
+  pointer-events: auto;
+}
+
+.lib-focus-title {
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #fde68a;
+  font-weight: 600;
+}
+
+.lib-focus-hint {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  color: #dbeafe;
+}
+
+.lib-focus-action-btn,
+.lib-focus-exit-btn {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0.36rem 0.88rem;
+  border-radius: 999px;
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease;
+}
+
+.lib-focus-action-btn {
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  border: 1px solid rgba(253, 230, 138, 0.62);
+  color: #fffbeb;
+}
+
+.lib-focus-exit-btn {
+  background: rgba(15, 32, 60, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  color: #e2e8f0;
+}
+
+.lib-focus-action-btn:hover,
+.lib-focus-exit-btn:hover {
+  transform: translateY(-1px);
+  border-color: rgba(253, 230, 138, 0.85);
+}
+
+/* ==========================================================================
    FINAL UNDERWATER FISH FAREWELL & WHITE-GOLDEN LIGHT REVEAL
    ========================================================================== */
 .fish-farewell-overlay[hidden],

@@ -1836,21 +1836,29 @@
       }
 
       if (!isObservationTail) {
-        // Articulated Vestibule Passenger Door on Platform Side (+X) of Coach 0
-        const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 1.18), mats.brass);
-        doorFrame.position.set(1.47, 2.25, 4.15);
-        const innerStepLight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.96), mats.warmGlass);
-        innerStepLight.position.set(1.42, 2.22, 4.15);
+        // Articulated Vestibule Passenger Door on Left Side (+X) of Coach 0 — non-coplanar layers eliminate Z-fighting flicker
+        const doorFrameGrp = new THREE.Group();
+        const stileG = new THREE.BoxGeometry(0.06, 2.12, 0.11);
+        const railG = new THREE.BoxGeometry(0.06, 0.10, 1.18);
+        const stileF = new THREE.Mesh(stileG, mats.brass); stileF.position.set(1.48, 2.24, 4.68);
+        const stileR = new THREE.Mesh(stileG, mats.brass); stileR.position.set(1.48, 2.24, 3.62);
+        const railT = new THREE.Mesh(railG, mats.brass); railT.position.set(1.48, 3.26, 4.15);
+        const railB = new THREE.Mesh(railG, mats.brass); railB.position.set(1.48, 1.22, 4.15);
+        doorFrameGrp.add(stileF, stileR, railT, railB);
+
+        const innerStepLight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 1.94, 0.94), mats.warmGlass);
+        innerStepLight.position.set(1.462, 2.24, 4.15);
+
         const doorPivot = new THREE.Group();
-        doorPivot.position.set(1.49, 2.22, 4.63);
-        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.98, 0.96), mats.navyEnamel);
+        doorPivot.position.set(1.495, 2.24, 4.63);
+        const doorLeaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.96, 0.96), mats.navyEnamel);
         doorLeaf.position.set(0, 0, -0.48);
-        const doorWin = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.72, 0.56), mats.warmGlass);
-        doorWin.position.set(0.01, 0.32, -0.48);
-        const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.96), mats.brass);
-        doorTrim.position.set(0.01, -0.42, -0.48);
+        const doorWin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.72, 0.56), mats.warmGlass);
+        doorWin.position.set(0.022, 0.32, -0.48);
+        const doorTrim = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.08, 0.94), mats.brass);
+        doorTrim.position.set(0.024, -0.42, -0.48);
         doorPivot.add(doorLeaf, doorWin, doorTrim);
-        coach.add(doorFrame, innerStepLight, doorPivot);
+        coach.add(doorFrameGrp, innerStepLight, doorPivot);
         this.station1Door = doorPivot;
       }
 
