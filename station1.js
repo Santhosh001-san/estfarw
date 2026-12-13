@@ -701,6 +701,7 @@
       for (let i = 0; i < colCoords.length; i++) {
         const [cx, cz] = colCoords[i];
         const broken = (i % 5 === 2) ? 0.58 : (i % 7 === 4 ? 0.76 : 1.0);
+        d.rotation.set(0, 0, 0);
         d.position.set(cx, -0.75, cz); d.scale.set(1, 1, 1); d.updateMatrix(); plInst.setMatrixAt(i, d.matrix);
         d.position.set(cx, -0.3 + (9.6 * broken) * 0.5, cz); d.scale.set(1, broken, 1); d.updateMatrix(); shaftInst.setMatrixAt(i, d.matrix);
         d.position.set(cx, -0.3 + 9.6 * broken + 0.4, cz); d.scale.set(1, broken >= 0.99 ? 1 : 0, 1); d.updateMatrix(); capInst.setMatrixAt(i, d.matrix);
@@ -709,14 +710,94 @@
       shaftInst.instanceMatrix.needsUpdate = plInst.instanceMatrix.needsUpdate = capInst.instanceMatrix.needsUpdate = true;
       this.cityGroup.add(plInst, shaftInst, capInst);
 
-      // Distant Viaduct Silhouettes
-      const distPierG = this.trackGeom(new THREE.BoxGeometry(3.8, 28, 3.8)), distArchG = this.trackGeom(new THREE.BoxGeometry(3.5, 3.4, 24));
-      for (let i = 0; i < 8; i++) {
-        const dx = 126 + (i % 3) * 18, dz = -76 + i * 22;
-        const pier = new THREE.Mesh(distPierG, mats.stoneDark); pier.position.set(dx, 10, dz);
-        this.cityGroup.add(pier);
-        if (i < 7 && i % 2 === 0) { const arch = new THREE.Mesh(distArchG, mats.stoneDark); arch.position.set(dx, 22.0, dz + 11); this.cityGroup.add(arch); }
+      // Grand Avenue Portico Stone Arches framing non-interactive promenades (InstancedMesh = only 3 draw calls!)
+      const portSpecs = [
+        [64, -18.5, 0], [64, -10.5, 0],
+        [64,  10.5, 0], [64,  19.5, 0],
+        [75.5, 0.0, Math.PI * 0.5], [90.5, 0.0, Math.PI * 0.5],
+        [36.5, -6.3, Math.PI * 0.5 - 0.58]
+      ];
+      const portPierG = this.trackGeom(new THREE.BoxGeometry(0.95, 6.2, 0.95));
+      const portArchG = this.trackGeom(new THREE.TorusGeometry(2.65, 0.36, 8, 20, Math.PI));
+      const portKeyG = this.trackGeom(new THREE.OctahedronGeometry(0.42, 0));
+      const portPierInst = new THREE.InstancedMesh(portPierG, mats.stone, portSpecs.length * 2);
+      const portArchInst = new THREE.InstancedMesh(portArchG, mats.stoneDark, portSpecs.length);
+      const portKeyInst = new THREE.InstancedMesh(portKeyG, mats.gold, portSpecs.length);
+      for (let i = 0; i < portSpecs.length; i++) {
+        const [ax, az, rotY] = portSpecs[i];
+        const cos = Math.cos(rotY), sin = Math.sin(rotY), halfW = 2.65;
+        d.rotation.set(0, rotY, 0); d.scale.set(1, 1, 1);
+        d.position.set(ax - cos * halfW, 1.9, az + sin * halfW); d.updateMatrix();
+        portPierInst.setMatrixAt(i * 2, d.matrix);
+        this.addCircleCollider(d.position.x, d.position.z, 0.55);
+        d.position.set(ax + cos * halfW, 1.9, az - sin * halfW); d.updateMatrix();
+        portPierInst.setMatrixAt(i * 2 + 1, d.matrix);
+        this.addCircleCollider(d.position.x, d.position.z, 0.55);
+        d.position.set(ax, 4.95, az); d.updateMatrix();
+        portArchInst.setMatrixAt(i, d.matrix);
+        d.position.set(ax, 7.62, az); d.updateMatrix();
+        portKeyInst.setMatrixAt(i, d.matrix);
       }
+      portPierInst.instanceMatrix.needsUpdate = portArchInst.instanceMatrix.needsUpdate = portKeyInst.instanceMatrix.needsUpdate = true;
+      this.cityGroup.add(portPierInst, portArchInst, portKeyInst);
+
+      // Decorative Bronze Plaza Lantern Bollards & Carved Curbstones around central avenues (InstancedMesh)
+      const bollardCoords = [
+        [56.5, -7.2], [71.5, -7.2], [56.5, 7.2], [71.5, 7.2],
+        [43.0, -11.5], [43.0, 6.8], [76.0, -3.4], [83.5, -3.4], [91.0, -3.4],
+        [76.0, 3.4], [83.5, 3.4], [91.0, 3.4], [60.2, -16.0], [67.8, -16.0], [60.2, 16.0], [67.8, 16.0]
+      ];
+      const bolPostG = this.trackGeom(new THREE.CylinderGeometry(0.18, 0.28, 1.45, 8));
+      const bolCapG = this.trackGeom(new THREE.SphereGeometry(0.20, 10, 8));
+      const bolPostInst = new THREE.InstancedMesh(bolPostG, mats.bronze, bollardCoords.length);
+      const bolOrbInst = new THREE.InstancedMesh(bolCapG, mats.amberGlow, bollardCoords.length);
+      for (let i = 0; i < bollardCoords.length; i++) {
+        const [bx, bz] = bollardCoords[i];
+        d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1);
+        d.position.set(bx, -0.46, bz); d.updateMatrix(); bolPostInst.setMatrixAt(i, d.matrix);
+        d.position.set(bx, 0.34, bz); d.updateMatrix(); bolOrbInst.setMatrixAt(i, d.matrix);
+        this.addCircleCollider(bx, bz, 0.38);
+      }
+      bolPostInst.instanceMatrix.needsUpdate = bolOrbInst.instanceMatrix.needsUpdate = true;
+      this.cityGroup.add(bolPostInst, bolOrbInst);
+
+      // Outer Sunken Temple Retaining Walls, Stepped Ruins & Distant Viaducts (InstancedMesh -> minimal draw calls!)
+      const vPiers = [], vArches = [], rRocks = [];
+      for (let i = 0; i < 12; i++) {
+        const dx = 122 + (i % 3) * 16, dz = -86 + i * 16;
+        vPiers.push([dx, 9.5, dz, 1.0]);
+        if (i < 11 && i % 2 === 0) vArches.push([dx, 20.5, dz + 8.0, 0]);
+      }
+      for (const [rx, rz, ry] of [[52, -52, 0.3], [74, -54, -0.25], [96, -50, 0.5], [54, 52, -0.4], [78, 54, 0.2], [102, 50, -0.35]]) {
+        vPiers.push([rx, 6.0, rz, 0.65]);
+        vArches.push([rx + 4.0, 11.8, rz, ry]);
+      }
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2;
+        const rx = 68 + Math.cos(ang) * (54 + (i % 3) * 7), rz = Math.sin(ang) * (46 + (i % 2) * 8);
+        rRocks.push([rx, -1.65, rz, 1.1 + (i % 4) * 0.45, ang]);
+      }
+      const distPierG = this.trackGeom(new THREE.BoxGeometry(3.6, 26, 3.6));
+      const distArchG = this.trackGeom(new THREE.BoxGeometry(3.2, 3.2, 18));
+      const rockG = this.trackGeom(new THREE.DodecahedronGeometry(2.2, 0));
+      const vPierInst = new THREE.InstancedMesh(distPierG, mats.stoneDark, vPiers.length);
+      const vArchInst = new THREE.InstancedMesh(distArchG, mats.stoneDark, vArches.length);
+      const rRockInst = new THREE.InstancedMesh(rockG, mats.sculptStone, rRocks.length);
+      for (let i = 0; i < vPiers.length; i++) {
+        d.position.set(vPiers[i][0], vPiers[i][1], vPiers[i][2]); d.rotation.set(0, 0, 0); d.scale.set(1, vPiers[i][3], 1); d.updateMatrix();
+        vPierInst.setMatrixAt(i, d.matrix);
+      }
+      for (let i = 0; i < vArches.length; i++) {
+        d.position.set(vArches[i][0], vArches[i][1], vArches[i][2]); d.rotation.set(0, vArches[i][3], 0); d.scale.set(1, 1, 1); d.updateMatrix();
+        vArchInst.setMatrixAt(i, d.matrix);
+      }
+      for (let i = 0; i < rRocks.length; i++) {
+        const [rx, ry, rz, sc, ang] = rRocks[i];
+        d.position.set(rx, ry, rz); d.rotation.set(0.2, ang, 0.15); d.scale.set(sc * 1.4, sc * 0.65, sc); d.updateMatrix();
+        rRockInst.setMatrixAt(i, d.matrix);
+      }
+      vPierInst.instanceMatrix.needsUpdate = vArchInst.instanceMatrix.needsUpdate = rRockInst.instanceMatrix.needsUpdate = true;
+      this.cityGroup.add(vPierInst, vArchInst, rRockInst);
 
       // Soft Underwater Sun Rays
       const rayMat = this.trackMat(new THREE.ShaderMaterial({
@@ -3289,32 +3370,135 @@
         }
       }
 
-      // 2-Level Walkable Galleries: Mid-Landing Windlass Deck (y = 0.85) + Upper Bell Deck (y = 2.85)
-      const midDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.8, 0.45, 3.6)), mats.stone);
-      midDeck.position.set(1.6, 1.85, -2.4); bt.add(midDeck);
-      const upperDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(8.8, 0.52, 4.8)), mats.stone);
-      upperDeck.position.set(-0.4, 3.80, 1.8); bt.add(upperDeck);
+      // 2-Level Walkable Galleries: Clean Non-Overlapping Mid-Landing (y = +0.875) & Upper Bell Deck (y = +2.86)
+      // MidDeck spans local x in [-0.40, +3.30], z in [-3.80, -1.70], top y = 2.075 (zero intersection with piers or Flight 1/2!)
+      const midDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(3.70, 0.38, 2.10)), mats.stone);
+      midDeck.position.set(1.45, 1.885, -2.75); bt.add(midDeck);
+      const midTrim = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(3.74, 0.08, 2.14)), mats.stoneDark);
+      midTrim.position.set(1.45, 1.72, -2.75); bt.add(midTrim);
+      // MidDeck structural under-columns anchored to tBase (0.72)
+      const colSupportG = this.trackGeom(new THREE.CylinderGeometry(0.24, 0.30, 0.98, 10));
+      for (const [sx, sz] of [[-0.08, -3.50], [2.95, -3.50], [2.95, -1.98]]) {
+        const sc = new THREE.Mesh(colSupportG, mats.stoneDark);
+        sc.position.set(sx, 1.21, sz); bt.add(sc);
+      }
 
-      // Flight 1 Solid Steps: tBase (0.72) -> midDeck (2.075)
-      for (let s = 0; s < 5; s++) {
-        const topLocal = 0.72 + ((s + 1) / 5) * (2.075 - 0.72);
-        const hStep = topLocal - 0.72;
-        const st = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.92, hStep, 2.4)), mats.stoneDark);
-        st.position.set(-3.8 + s * 0.88, 0.72 + hStep * 0.5, -2.4); bt.add(st);
+      // UpperDeck spans local x in [-3.30, +3.30], z in [-0.10, +3.30], top y = 4.06 (zero intersection with Flight 2!)
+      const upperDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(6.60, 0.42, 3.40)), mats.stone);
+      upperDeck.position.set(0.0, 3.85, 1.60); bt.add(upperDeck);
+      const upperTrim = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(6.66, 0.09, 3.46)), mats.bronze);
+      upperTrim.position.set(0.0, 3.66, 1.60); bt.add(upperTrim);
+      const corbelG = this.trackGeom(new THREE.BoxGeometry(0.48, 0.95, 0.65));
+      for (const [cx, cz] of [[-2.90, 0.25], [2.90, 0.25], [-2.90, 2.95], [2.90, 2.95]]) {
+        const cb = new THREE.Mesh(corbelG, mats.stoneDark);
+        cb.position.set(cx, 3.16, cz); bt.add(cb);
       }
-      // Flight 2 Solid Steps: midDeck (2.075) -> upperDeck (4.06)
-      for (let s = 0; s < 5; s++) {
-        const topLocal = 2.075 + ((s + 1) / 5) * (4.06 - 2.075);
-        const hStep = topLocal - 2.075;
-        const st = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.6, hStep, 0.68)), mats.stoneDark);
-        st.position.set(1.8, 2.075 + hStep * 0.5, -0.7 + s * 0.56); bt.add(st);
+
+      // Flight 1 Solid Stone Staircase: strictly x in [-3.20, -0.40], z in [-3.30, -2.10], 5 distinct steps rising cleanly to midDeck (2.075)
+      const f1BaseY = 0.72, f1TopY = 2.075, f1Steps = 5, f1Run = 0.56;
+      const f1TreadG = this.trackGeom(new THREE.BoxGeometry(f1Run + 0.02, 0.055, 1.24));
+      const f1PostG = this.trackGeom(new THREE.CylinderGeometry(0.04, 0.048, 0.76, 8));
+      for (let s = 0; s < f1Steps; s++) {
+        const topLocal = f1BaseY + ((s + 1) / (f1Steps + 1)) * (f1TopY - f1BaseY);
+        const riserBot = f1BaseY;
+        const bodyH = Math.max(0.08, (topLocal - 0.05) - riserBot);
+        const sx = -3.20 + (s + 0.5) * f1Run;
+        const riser = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(f1Run - 0.005, bodyH, 1.18)), mats.stoneDark);
+        riser.position.set(sx, riserBot + bodyH * 0.5, -2.70);
+        const tread = new THREE.Mesh(f1TreadG, mats.stone);
+        tread.position.set(sx - 0.008, topLocal - 0.0275, -2.70);
+        bt.add(riser, tread);
+        if (s % 2 === 0 || s === f1Steps - 1) {
+          for (const rz of [-3.34, -2.06]) {
+            const post = new THREE.Mesh(f1PostG, mats.bronze);
+            post.position.set(sx, topLocal + 0.36, rz); bt.add(post);
+          }
+        }
       }
-      // East, South, West & North Upper/Mid Guardrails (height-gated so ground passage stays open!)
-      this.addBoxCollider(bx + 3.6, bx + 5.2, bz - 4.4, bz + 4.4, true, false, 0.3, 99);
-      this.addBoxCollider(bx - 4.8, bx + 4.8, bz + 4.0, bz + 5.2, true, false, 0.3, 99);
-      this.addBoxCollider(bx - 5.1, bx - 4.3, bz - 0.2, bz + 4.4, true, false, 1.5, 99); // West Upper Balcony edge
-      this.addBoxCollider(bx - 4.8, bx + 0.4, bz - 0.4, bz + 0.25, true, false, 1.5, 99); // North Upper Balcony drop edge
-      this.addBoxCollider(bx - 0.9, bx + 4.2, bz - 4.5, bz - 3.8, true, false, 0.2, 99); // MidDeck North drop edge
+      // Flight 1 Cheek Curbs & Sloped Bronze Handrails
+      const f1Slope = Math.atan2(f1TopY - f1BaseY, 2.80);
+      const f1Len = Math.hypot(2.80, f1TopY - f1BaseY);
+      const f1RailG = this.trackGeom(new THREE.CylinderGeometry(0.036, 0.036, f1Len + 0.16, 8));
+      f1RailG.rotateZ(Math.PI * 0.5 + f1Slope);
+      const f1CurbG = this.trackGeom(new THREE.BoxGeometry(f1Len + 0.12, 0.24, 0.12));
+      f1CurbG.rotateZ(f1Slope);
+      for (const rz of [-3.34, -2.06]) {
+        const curb = new THREE.Mesh(f1CurbG, mats.stoneDark);
+        curb.position.set(-1.80, (f1BaseY + f1TopY) * 0.5 - 0.18, rz);
+        const rail = new THREE.Mesh(f1RailG, mats.gold);
+        rail.position.set(-1.80, (f1BaseY + f1TopY) * 0.5 + 0.64, rz);
+        bt.add(curb, rail);
+      }
+
+      // Flight 2 Solid Stone Staircase: clear corridor z in [-1.70, -0.10], x in [+0.10, +1.50], 5 distinct steps rising cleanly to upperDeck (4.06)
+      const f2BaseY = 2.075, f2TopY = 4.06, f2Steps = 5, f2Run = 0.32;
+      const f2TreadG = this.trackGeom(new THREE.BoxGeometry(1.42, 0.058, f2Run + 0.02));
+      const f2PostG = this.trackGeom(new THREE.CylinderGeometry(0.04, 0.048, 0.78, 8));
+      for (let s = 0; s < f2Steps; s++) {
+        const topLocal = f2BaseY + ((s + 1) / (f2Steps + 1)) * (f2TopY - f2BaseY);
+        const stepBot = Math.max(f2BaseY, f2BaseY + (s / (f2Steps + 1)) * (f2TopY - f2BaseY) - 0.26);
+        const bodyH = Math.max(0.12, (topLocal - 0.05) - stepBot);
+        const sz = -1.70 + (s + 0.5) * f2Run;
+        const riser = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.38, bodyH, f2Run - 0.005)), mats.stoneDark);
+        riser.position.set(0.80, stepBot + bodyH * 0.5, sz);
+        const tread = new THREE.Mesh(f2TreadG, mats.stone);
+        tread.position.set(0.80, topLocal - 0.029, sz - 0.006);
+        bt.add(riser, tread);
+        if (s % 2 === 0 || s === f2Steps - 1) {
+          for (const rx of [0.04, 1.56]) {
+            const post = new THREE.Mesh(f2PostG, mats.bronze);
+            post.position.set(rx, topLocal + 0.37, sz); bt.add(post);
+          }
+        }
+      }
+      // Flight 2 Sloped Stringer Carriage Beams & Bronze Handrails
+      const f2Slope = Math.atan2(f2TopY - f2BaseY, 1.60);
+      const f2Len = Math.hypot(1.60, f2TopY - f2BaseY);
+      const f2RailG = this.trackGeom(new THREE.CylinderGeometry(0.036, 0.036, f2Len + 0.14, 8));
+      f2RailG.rotateX(Math.PI * 0.5 - f2Slope);
+      const f2CurbG = this.trackGeom(new THREE.BoxGeometry(0.13, 0.26, f2Len + 0.10));
+      f2CurbG.rotateX(-f2Slope);
+      for (const rx of [0.04, 1.56]) {
+        const curb = new THREE.Mesh(f2CurbG, mats.stoneDark);
+        curb.position.set(rx, (f2BaseY + f2TopY) * 0.5 - 0.16, -0.90);
+        const rail = new THREE.Mesh(f2RailG, mats.gold);
+        rail.position.set(rx, (f2BaseY + f2TopY) * 0.5 + 0.62, -0.90);
+        bt.add(curb, rail);
+      }
+
+      // Decorative & Protective Bronze Balustrades along open edges of MidDeck & UpperDeck
+      const balPostG = this.trackGeom(new THREE.CylinderGeometry(0.042, 0.052, 0.78, 8));
+      const addBalustradeRun = (x0, z0, x1, z1, yTop) => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const rBar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.036, 0.036, len, 8)), mats.gold);
+        rBar.position.set((x0 + x1) * 0.5, yTop + 0.74, (z0 + z1) * 0.5);
+        rBar.rotation.z = Math.PI * 0.5;
+        rBar.rotation.y = -Math.atan2(z1 - z0, x1 - x0);
+        bt.add(rBar);
+        for (const t of [0.05, 0.5, 0.95]) {
+          const p = new THREE.Mesh(balPostG, mats.bronze);
+          p.position.set(THREE.MathUtils.lerp(x0, x1, t), yTop + 0.39, THREE.MathUtils.lerp(z0, z1, t));
+          bt.add(p);
+        }
+      };
+      addBalustradeRun(-0.36, -3.76, 3.26, -3.76, f1TopY);  // MidDeck North
+      addBalustradeRun(3.26, -3.76, 3.26, -1.74, f1TopY);   // MidDeck East
+      addBalustradeRun(1.60, -1.74, 3.26, -1.74, f1TopY);   // MidDeck South East of Flight 2
+      addBalustradeRun(-3.26, -0.06, -0.02, -0.06, f2TopY); // UpperDeck North West of Flight 2
+      addBalustradeRun(1.60, -0.06, 3.26, -0.06, f2TopY);   // UpperDeck North East of Flight 2
+      addBalustradeRun(-3.26, -0.06, -3.26, 3.26, f2TopY);  // UpperDeck West
+      addBalustradeRun(3.26, -0.06, 3.26, 3.26, f2TopY);    // UpperDeck East
+      addBalustradeRun(-3.26, 3.26, 3.26, 3.26, f2TopY);    // UpperDeck South
+
+      // Matching Height-Gated Colliders for MidDeck & UpperDeck Drop Edges (leaving Flight 1 & Flight 2 cleanly open!)
+      this.addBoxCollider(bx - 0.45, bx + 3.45, bz - 4.10, bz - 3.74, true, false, 0.25, 99);
+      this.addBoxCollider(bx + 3.24, bx + 3.85, bz - 3.90, bz - 1.65, true, false, 0.25, 99);
+      this.addBoxCollider(bx + 1.56, bx + 3.45, bz - 1.76, bz - 1.28, true, false, 0.25, 99);
+      this.addBoxCollider(bx - 3.85, bx - 3.24, bz - 0.16, bz + 3.45, true, false, 1.65, 99);
+      this.addBoxCollider(bx + 3.24, bx + 3.85, bz - 0.16, bz + 3.45, true, false, 1.65, 99);
+      this.addBoxCollider(bx - 3.45, bx + 3.45, bz + 3.24, bz + 3.85, true, false, 1.65, 99);
+      this.addBoxCollider(bx - 3.45, bx + 0.04, bz - 0.45, bz - 0.04, true, false, 1.65, 99);
+      this.addBoxCollider(bx + 1.56, bx + 3.45, bz - 0.45, bz - 0.04, true, false, 1.65, 99);
 
       const upperRing = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(11.6, 2.0, 11.6)), mats.stoneDark); upperRing.position.y = 15.2;
       const roof = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(8.0, 4.2, 4)), mats.stone); roof.rotation.y = Math.PI * 0.25; roof.position.y = 18.2;
@@ -3364,12 +3548,12 @@
         this.bellState.chainMeshes.push({ id: i, wx: bx - 5.4, wz: bz + cz, ring: chainRing, mat: cm });
       }
 
-      // STAGE 2: Mid-Landing Tension Windlass (y = 0.85 deck)
-      const wPed = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.38, 0.48, 1.1, 8)), mats.stoneDark); wPed.position.set(1.6, 2.55, -2.8);
-      const wWheel = this.buildToothedGearMesh(0.55, 0.16, 10, mats.gold); wWheel.rotation.x = Math.PI * 0.5; wWheel.position.set(1.6, 3.15, -2.8);
+      // STAGE 2: Mid-Landing Tension Windlass (cleanly positioned East on MidDeck at local +2.25, -2.75)
+      const wPed = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.38, 0.48, 1.1, 10)), mats.stoneDark); wPed.position.set(2.25, 2.55, -2.75);
+      const wWheel = this.buildToothedGearMesh(0.55, 0.16, 10, mats.gold); wWheel.rotation.x = Math.PI * 0.5; wWheel.position.set(2.25, 3.15, -2.75);
       bt.add(wPed, wWheel);
       this.bellState.windlassMesh = wWheel;
-      this.addCircleCollider(bx + 1.6, bz - 2.8, 0.72);
+      this.addCircleCollider(bx + 2.25, bz - 2.75, 0.68, true, 0.25, 2.5);
 
       // STAGE 3: Upper Sanctuary Bell Pull Pedestal (y = 2.85 upper deck)
       const ped = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.2, 10)), mats.stoneDark); ped.position.set(-2.2, 4.65, 1.6);
@@ -4121,22 +4305,39 @@
     // ------------------------------------------------------------------------
     // 14. ENTER, EXIT, RESET, JOURNAL & CONTINUOUS OCEAN AUDIO
     // ------------------------------------------------------------------------
+    prepareOceanBuffer(ctxIn = null) {
+      try {
+        const ctx = ctxIn || (this.engine && this.engine.getAudioContext ? this.engine.getAudioContext() : null);
+        if (!ctx || this._oceanAmbBuffer) return this._oceanAmbBuffer || null;
+        const sr = Math.min(22050, ctx.sampleRate || 22050);
+        const bufSize = sr * 2, buf = ctx.createBuffer(1, bufSize, sr), data = buf.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufSize; i++) {
+          const white = Math.random() * 2 - 1;
+          lastOut = (lastOut + 0.02 * white) / 1.02;
+          data[i] = lastOut * 2.5;
+        }
+        this._oceanAmbBuffer = buf;
+        return buf;
+      } catch { return null; }
+    }
+
     startOceanAmbience() {
       if (this.ambienceNodes || this.audioMuted) return;
-      try {
-        const ctx = this.engine.getAudioContext(); if (!ctx) return;
-        if (!this._oceanAmbBuffer) {
-          const bufSize = ctx.sampleRate * 2, buf = ctx.createBuffer(1, bufSize, ctx.sampleRate), data = buf.getChannelData(0);
-          let lastOut = 0;
-          for (let i = 0; i < bufSize; i++) { const white = Math.random() * 2 - 1; lastOut = (lastOut + 0.02 * white) / 1.02; data[i] = lastOut * 2.5; }
-          this._oceanAmbBuffer = buf;
-        }
-        const src = ctx.createBufferSource(); src.buffer = this._oceanAmbBuffer; src.loop = true;
-        const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 280;
-        const gain = ctx.createGain(); gain.gain.value = 0.035;
-        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
-        this.ambienceNodes = { src, gain };
-      } catch {}
+      const runStart = () => {
+        if (this.ambienceNodes || this.audioMuted || !this.active) return;
+        try {
+          const ctx = this.engine.getAudioContext(); if (!ctx) return;
+          const buf = this.prepareOceanBuffer(ctx); if (!buf) return;
+          const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+          const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 280;
+          const gain = ctx.createGain(); gain.gain.value = 0.035;
+          src.connect(filter); filter.connect(gain); gain.connect(ctx.destination); src.start();
+          this.ambienceNodes = { src, gain };
+        } catch {}
+      };
+      if (this.engine && this.engine.audioCtx && this._oceanAmbBuffer) runStart();
+      else setTimeout(runStart, 45);
     }
 
     stopOceanAmbience() {
@@ -4405,11 +4606,13 @@
 
       const canvas = this.engine.renderer && this.engine.renderer.domElement;
       if (canvas) {
+        canvas.style.touchAction = 'none';
         this._raycaster = new THREE.Raycaster();
         this._ptrNdc = new THREE.Vector2();
         this._downPos = { x: 0, y: 0 };
         this._onCanvasDown = (e) => {
           if (!this.active) return;
+          if (e.button !== undefined && e.button !== 0 && e.button !== 2) return;
           this.lastLook = { x: e.clientX, y: e.clientY };
           this._downPos = { x: e.clientX, y: e.clientY };
 
@@ -4419,28 +4622,16 @@
             this.libraryState.dragProp = { type: fm, pointerId: e.pointerId, moved: 0 };
             return;
           }
-          if (!fm && this._raycaster && this.interactiveClickables && this.interactiveClickables.length) {
-            this.setPointerNdc(canvas, e.clientX, e.clientY);
-            this._raycaster.setFromCamera(this._ptrNdc, this.camera);
-            const hits = this._raycaster.intersectObjects(this.interactiveClickables, false);
-            const meta = hits && hits[0] && hits[0].object && hits[0].object.userData && hits[0].object.userData.clickAction;
-            if (meta && (meta.type === 'lib_globe' || meta.type === 'lib_orrery')) {
-              const target = meta.type === 'lib_globe' ? this.libraryState.globe : this.libraryState.orrery;
-              if (Math.hypot(this.playerPos.x - target.wx, this.playerPos.z - target.wz) < 9.0) {
-                this.libraryState.dragProp = { type: meta.type === 'lib_globe' ? 'globe' : 'orrery', pointerId: e.pointerId, moved: 0 };
-                return;
-              }
-            }
-          }
+          // Outside focus mode, dragging anywhere on canvas smoothly orbits 360° around Estelle (even when walking!); short taps (<7px) handle interactive clicks cleanly.
           this.isDraggingLook = true; this.lookPointerId = e.pointerId;
         };
         this._onCanvasMove = (e) => {
           if (!this.active) return;
-          const rot = document.documentElement.classList.contains('force-landscape-rot');
-          const rawDx = e.clientX - this.lastLook.x, rawDy = e.clientY - this.lastLook.y;
-          const dx = rot ? rawDy : rawDx, dy = rot ? -rawDx : rawDy;
           const dp = this.libraryState && this.libraryState.dragProp;
           if (dp && dp.pointerId === e.pointerId) {
+            const rot = document.documentElement.classList.contains('force-landscape-rot');
+            const rawDx = e.clientX - this.lastLook.x, rawDy = e.clientY - this.lastLook.y;
+            const dx = rot ? rawDy : rawDx, dy = rot ? -rawDx : rawDy;
             this.lastLook = { x: e.clientX, y: e.clientY };
             dp.moved += Math.hypot(dx, dy);
             if (dp.type === 'globe') this.rotateGlobeDelta(dx, dy);
@@ -4449,8 +4640,12 @@
           }
           if (!this.isDraggingLook) return;
           if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
+          const rot = document.documentElement.classList.contains('force-landscape-rot');
+          const rawDx = e.clientX - this.lastLook.x, rawDy = e.clientY - this.lastLook.y;
+          const dx = rot ? rawDy : rawDx, dy = rot ? -rawDx : rawDy;
           this.lastLook = { x: e.clientX, y: e.clientY };
-          this.camYaw -= dx * 0.0062; this.camPitch = Math.max(-0.08, Math.min(0.65, this.camPitch + dy * 0.0048));
+          this.camYaw -= dx * 0.0068;
+          this.camPitch = Math.max(-0.30, Math.min(0.94, this.camPitch + dy * 0.0052));
         };
         this._onCanvasUp = (e) => {
           const dp = this.libraryState && this.libraryState.dragProp;
@@ -4465,13 +4660,21 @@
           }
           if (this.lookPointerId === e.pointerId) {
             this.isDraggingLook = false; this.lookPointerId = null;
-            if (this.active && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
+            if (e.type !== 'pointercancel' && this.active && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
               const dist = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
               if (dist < 7) this.handleCanvasTap(e.clientX, e.clientY);
             }
           }
         };
-        canvas.addEventListener('pointerdown', this._onCanvasDown); window.addEventListener('pointermove', this._onCanvasMove); window.addEventListener('pointerup', this._onCanvasUp);
+        this._onCanvasWheel = (e) => {
+          if (!this.active || (this.libraryState && this.libraryState.focusMode)) return;
+          this.camDist = Math.max(3.6, Math.min(9.0, this.camDist + Math.sign(e.deltaY) * 0.45));
+        };
+        canvas.addEventListener('pointerdown', this._onCanvasDown);
+        canvas.addEventListener('wheel', this._onCanvasWheel, { passive: true });
+        window.addEventListener('pointermove', this._onCanvasMove);
+        window.addEventListener('pointerup', this._onCanvasUp);
+        window.addEventListener('pointercancel', this._onCanvasUp);
       }
 
       const joyBase = document.getElementById('joystickBase'), joyKnob = document.getElementById('joystickKnob');
@@ -4487,7 +4690,10 @@
         this._onJoyDown = (e) => { if (!this.active) return; e.stopPropagation(); this.joyPointerId = e.pointerId; updateJoy(e.clientX, e.clientY); };
         this._onJoyMove = (e) => { if (!this.active || this.joyPointerId !== e.pointerId) return; updateJoy(e.clientX, e.clientY); };
         this._onJoyUp = (e) => { if (this.joyPointerId !== e.pointerId) return; this.joyPointerId = null; joyKnob.style.transform = 'translate(0px, 0px)'; this.joyVec = { x: 0, y: 0 }; };
-        joyBase.addEventListener('pointerdown', this._onJoyDown); window.addEventListener('pointermove', this._onJoyMove); window.addEventListener('pointerup', this._onJoyUp);
+        joyBase.addEventListener('pointerdown', this._onJoyDown);
+        window.addEventListener('pointermove', this._onJoyMove);
+        window.addEventListener('pointerup', this._onJoyUp);
+        window.addEventListener('pointercancel', this._onJoyUp);
       }
 
       const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
@@ -4680,17 +4886,17 @@
       if (Math.hypot(x - 91.5, z - 26.2) <= 2.7) return -0.78;
       if (Math.hypot(x - 90.0, z - 31.8) <= 1.8) return -0.68;
 
-      // Location 6 Bell Tower Base Plinth (-0.48), Flight 1, MidDeck (+0.88), Flight 2 & UpperDeck (+2.86)
-      if (x >= 99.6 && x <= 103.9 && z >= -3.7 && z <= -1.1) {
-        const s1 = Math.max(0, Math.min(4, Math.floor((x - 99.6) / 0.88)));
-        return -0.48 + ((s1 + 1) / 5) * (2.075 - 0.72);
+      // Location 6 Bell Tower Base Plinth (-0.48), Flight 1, MidDeck (+0.875), Flight 2 & UpperDeck (+2.86)
+      if (x >= 100.75 && x <= 103.65 && z >= -3.34 && z <= -2.06 && curY < 1.35) {
+        const s1 = Math.max(0, Math.min(4, Math.floor((x - 100.80) / 0.56)));
+        return -0.48 + ((s1 + 1) / 6) * (2.075 - 0.72);
       }
-      if (x >= 103.2 && x <= 108.0 && z >= -4.2 && z <= -0.6 && curY > 0.20) return 0.88;
-      if (x >= 104.2 && x <= 107.4 && z > -1.0 && z <= 1.8 && curY > 0.20) {
-        const s2 = Math.max(0, Math.min(4, Math.floor((z + 1.0) / 0.56)));
-        return 0.88 + ((s2 + 1) / 5) * (4.06 - 2.075);
+      if (x >= 103.55 && x <= 107.35 && z >= -3.85 && z <= -1.68 && curY > 0.25 && curY < 2.25) return 0.875;
+      if (x >= 104.06 && x <= 105.54 && z > -1.72 && z <= -0.08 && curY > 0.45) {
+        const s2 = Math.max(0, Math.min(4, Math.floor((z + 1.70) / 0.32)));
+        return 0.875 + ((s2 + 1) / 6) * (4.06 - 2.075);
       }
-      if (x >= 99.2 && x <= 108.0 && z >= 0.0 && z <= 4.3 && curY > 1.75) return 2.86;
+      if (x >= 100.65 && x <= 107.35 && z >= -0.12 && z <= 3.35 && curY > 1.75) return 2.86;
       if (x >= 97.6 && x <= 110.4 && z >= -6.4 && z <= 6.4) return -0.48;
 
       // Bronze-Curbed Stone Causeways (top y = -1.09 so boots rest cleanly atop!)
@@ -4738,6 +4944,7 @@
       let bestT = 1.0; const dx = cx - ax, dz = cz - az;
       for (let i = 0; i < this.camBlockers.length; i++) {
         const b = this.camBlockers[i]; if (!b.active) continue;
+        if (Math.max(ay, cy) < (b.minY !== undefined ? b.minY : -99) || Math.min(ay, cy) > (b.maxY !== undefined ? b.maxY : 99)) continue;
         let tMin = 0.0, tMax = bestT;
         if (Math.abs(dx) < 1e-6) { if (ax < b.minX || ax > b.maxX) continue; }
         else {
@@ -4944,8 +5151,8 @@
           }
         }
       }
-      // Location 6B: Mid-Landing Tension Windlass (py near 0.88)
-      if (!act && !this.bellState.windlassDone && Math.hypot(px - 105.6, pz - (-2.8)) < 2.9 && py > 0.2) {
+      // Location 6B: Mid-Landing Tension Windlass (py near 0.875)
+      if (!act && !this.bellState.windlassDone && Math.hypot(px - 106.25, pz - (-2.75)) < 2.9 && py > 0.2) {
         const chainsReady = this.bellState.chainsReleased.every(Boolean);
         act = {
           type: 'bell_windlass', name: 'Belfry Tension Windlass',

@@ -2576,9 +2576,7 @@ html.force-landscape-rot .coral-embrace-banner {
   align-items: center;
   justify-content: center;
   padding: 18px;
-  background: rgba(3, 10, 22, 0.78);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: radial-gradient(circle at 50% 45%, rgba(6, 17, 36, 0.88) 0%, rgba(2, 7, 16, 0.95) 100%);
   pointer-events: auto;
   animation: fadeSlideIn 0.35s ease;
 }
@@ -3926,9 +3924,7 @@ html.force-landscape-rot .coral-embrace-banner {
 }
 
 .mirror-reflection-backdrop {
-  background: rgba(3, 9, 22, 0.72);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: radial-gradient(circle at 50% 45%, rgba(8, 22, 46, 0.86) 0%, rgba(2, 7, 18, 0.94) 100%);
 }
 
 .mirror-reflection-card {

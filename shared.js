@@ -898,7 +898,9 @@ function playHeartSoftChime() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!window.__heartAudioCtx) window.__heartAudioCtx = new AudioCtx();
+    const ctx = window.__heartAudioCtx;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const notes = [392.0, 493.88, 587.33, 783.99];
     const now = ctx.currentTime;
     notes.forEach((freq, i) => {

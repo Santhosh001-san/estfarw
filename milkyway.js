@@ -4259,7 +4259,11 @@
 
         if (wT >= 1.0 && !fs.completed) {
           fs.completed = true;
-          this.playStarlightChime();
+          if (this.audioCtx && this.audioCtx.state === 'running') {
+        this.playStarlightChime();
+      } else {
+        setTimeout(() => this.playStarlightChime(), 16);
+      }
           window.dispatchEvent(new CustomEvent('train:farewell_completed', { detail: { target: 'index.html' } }));
           if (!fs.redirected && !this.options.disableAutoRedirect) {
             fs.redirected = true;
@@ -4499,7 +4503,11 @@
       this.activationTimer = 0;
       this.oceanChimePlayed = false;
 
-      this.playStarlightChime();
+      if (this.audioCtx && this.audioCtx.state === 'running') {
+        this.playStarlightChime();
+      } else {
+        setTimeout(() => this.playStarlightChime(), 16);
+      }
       this.updateHUD(
         '✦ Igniting Starlight Engine...',
         'Sector 01 · Milky Way Outer Rim · Activating',
@@ -4773,6 +4781,17 @@
           this._onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
         }
       };
+      this._audioPrewarmListener = () => {
+        const ctx = this.getAudioContext();
+        if (ctx && this.lostCity && !this.lostCity._oceanAmbBuffer && this.lostCity.prepareOceanBuffer) {
+          setTimeout(() => this.lostCity.prepareOceanBuffer(), 180);
+        }
+      };
+      if (this.renderer && this.renderer.domElement) {
+        this.renderer.domElement.style.touchAction = 'none';
+      }
+      window.addEventListener('pointerdown', this._audioPrewarmListener, { once: true, passive: true });
+      window.addEventListener('keydown', this._audioPrewarmListener, { once: true, passive: true });
       this._resizeListener = () => this.onResize();
       this._visListener = () => {
         if (document.hidden) {
