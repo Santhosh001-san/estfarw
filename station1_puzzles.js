@@ -1,7 +1,7 @@
 /**
  * STATION 1 PUZZLES & CONSTELLATION GEOMETRY (station1_puzzles.js)
  * Connects directly to existing modals in goodbye.html & window.SITE_CONFIG in shared.js:
- *  - buildEstelleConstellationGeometry(): 3D glowing star strokes spelling E-S-T-E-L-L-E
+ *  - buildEstelleConstellationGeometry(): 3D glowing star strokes spelling MY COMMANDER ESTELLE
  *  - Main Treasure Box (#chestCipherModal -> #letterRevealOverlay): 4-Tumbler Truth Lock -> Verbatim Original Letter
  *  - Small Treasure Box (#photoPuzzleOverlay -> #photoRevealStage): Crisp Canvas-sliced 3x3 Swap Tile Puzzle -> Original Photo + Caption
  */
@@ -9,6 +9,14 @@
   'use strict';
 
   const ESTELLE_STROKES = {
+    M: [[[0, 0], [0, 1]], [[0, 1], [0.37, 0.44]], [[0.37, 0.44], [0.74, 1]], [[0.74, 1], [0.74, 0]]],
+    Y: [[[0, 1], [0.37, 0.48]], [[0.74, 1], [0.37, 0.48]], [[0.37, 0.48], [0.37, 0]]],
+    C: [[[0.68, 0.88], [0.36, 1]], [[0.36, 1], [0.06, 0.72]], [[0.06, 0.72], [0.06, 0.28]], [[0.06, 0.28], [0.36, 0]], [[0.36, 0], [0.68, 0.12]]],
+    O: [[[0.36, 1], [0.06, 0.72]], [[0.06, 0.72], [0.06, 0.28]], [[0.06, 0.28], [0.36, 0]], [[0.36, 0], [0.68, 0.28]], [[0.68, 0.28], [0.68, 0.72]], [[0.68, 0.72], [0.36, 1]]],
+    A: [[[0, 0], [0.37, 1]], [[0.37, 1], [0.74, 0]], [[0.14, 0.36], [0.60, 0.36]]],
+    N: [[[0.04, 0], [0.04, 1]], [[0.04, 1], [0.70, 0]], [[0.70, 0], [0.70, 1]]],
+    D: [[[0.06, 0], [0.06, 1]], [[0.06, 1], [0.48, 0.92]], [[0.48, 0.92], [0.68, 0.62]], [[0.68, 0.62], [0.68, 0.38]], [[0.68, 0.38], [0.48, 0.08]], [[0.48, 0.08], [0.06, 0]]],
+    R: [[[0.06, 0], [0.06, 1]], [[0.06, 1], [0.54, 0.98]], [[0.54, 0.98], [0.66, 0.76]], [[0.66, 0.76], [0.54, 0.52]], [[0.54, 0.52], [0.06, 0.52]], [[0.34, 0.52], [0.68, 0]]],
     E: [[[0, 0], [0, 1]], [[0, 1], [0.68, 1]], [[0, 0.5], [0.54, 0.5]], [[0, 0], [0.68, 0]]],
     S: [[[0.65, 0.92], [0.16, 1]], [[0.16, 1], [0.02, 0.66]], [[0.02, 0.66], [0.62, 0.38]], [[0.62, 0.38], [0.55, 0.04]], [[0.55, 0.04], [0, 0.08]]],
     T: [[[0, 1], [0.74, 1]], [[0.37, 1], [0.37, 0]]],
@@ -16,25 +24,31 @@
   };
 
   function buildEstelleConstellationGeometry(scale = 2.6, spacing = 2.65) {
-    const word = 'ESTELLE';
+    const rows = [
+      { text: 'MY COMMANDER', sc: scale * 0.76, sp: spacing * 0.72, yOff: scale * 1.48 },
+      { text: 'ESTELLE',      sc: scale * 1.00, sp: spacing * 1.00, yOff: 0 }
+    ];
     const starVertices = [];
     const lineVertices = [];
-    const totalW = (word.length - 1) * spacing + 0.74 * scale;
-    const xStart = -totalW * 0.5;
 
-    for (let i = 0; i < word.length; i++) {
-      const ch = word[i];
-      const ox = xStart + i * spacing;
-      const strokes = ESTELLE_STROKES[ch] || [];
-      const seen = new Set();
-      for (const seg of strokes) {
-        const [[x1, y1], [x2, y2]] = seg;
-        const wx1 = ox + x1 * scale, wy1 = y1 * scale;
-        const wx2 = ox + x2 * scale, wy2 = y2 * scale;
-        lineVertices.push(wx1, wy1, 0, wx2, wy2, 0);
-        for (const [vx, vy] of [[wx1, wy1], [wx2, wy2]]) {
-          const key = `${vx.toFixed(2)},${vy.toFixed(2)}`;
-          if (!seen.has(key)) { seen.add(key); starVertices.push(vx, vy, 0); }
+    for (const row of rows) {
+      const totalW = (row.text.length - 1) * row.sp + 0.74 * row.sc;
+      const xStart = -totalW * 0.5;
+      for (let i = 0; i < row.text.length; i++) {
+        const ch = row.text[i];
+        if (ch === ' ') continue;
+        const ox = xStart + i * row.sp;
+        const strokes = ESTELLE_STROKES[ch] || [];
+        const seen = new Set();
+        for (const seg of strokes) {
+          const [[x1, y1], [x2, y2]] = seg;
+          const wx1 = ox + x1 * row.sc, wy1 = row.yOff + y1 * row.sc;
+          const wx2 = ox + x2 * row.sc, wy2 = row.yOff + y2 * row.sc;
+          lineVertices.push(wx1, wy1, 0, wx2, wy2, 0);
+          for (const [vx, vy] of [[wx1, wy1], [wx2, wy2]]) {
+            const key = `${vx.toFixed(2)},${vy.toFixed(2)}`;
+            if (!seen.has(key)) { seen.add(key); starVertices.push(vx, vy, 0); }
+          }
         }
       }
     }

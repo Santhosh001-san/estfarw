@@ -4277,13 +4277,56 @@
       if (!validModes.includes(mode)) return;
       this.cameraMode = mode;
 
-      // Sync top-right camera selector active button UI
+      // Sync top-right camera selector active button UI & close popover cleanly
       const btns = document.querySelectorAll('#cameraSelector .cam-btn');
       btns.forEach((btn) => {
         const isSel = btn.getAttribute('data-cam') === mode;
         btn.classList.toggle('active', isSel);
         btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
       });
+      const camPanel = document.getElementById('cameraMenuPanel');
+      const camToggle = document.getElementById('btnCameraToggle');
+      if (camPanel) camPanel.hidden = true;
+      if (camToggle) camToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    setDisplayOrientation(mode) {
+      const target = mode === 'landscape' ? 'landscape' : 'portrait';
+      this.displayOrientation = target;
+
+      const btns = document.querySelectorAll('#displaySettingsCtrl .orient-btn');
+      btns.forEach((btn) => {
+        const isSel = btn.getAttribute('data-orient') === target;
+        btn.classList.toggle('active', isSel);
+        btn.setAttribute('aria-checked', isSel ? 'true' : 'false');
+      });
+
+      const docEl = document.documentElement;
+      if (target === 'landscape') {
+        if (docEl.requestFullscreen && !document.fullscreenElement) {
+          docEl.requestFullscreen().catch(() => {});
+        }
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock('landscape').catch(() => {});
+        }
+        docEl.classList.toggle('force-landscape-rot', window.innerHeight > window.innerWidth);
+      } else {
+        docEl.classList.remove('force-landscape-rot');
+        if (screen.orientation && screen.orientation.unlock) {
+          try { screen.orientation.unlock(); } catch {}
+        }
+        if (document.exitFullscreen && document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+
+      const setPanel = document.getElementById('settingsMenuPanel');
+      const setBtn = document.getElementById('btnSettingsToggle');
+      if (setPanel) setPanel.hidden = true;
+      if (setBtn) setBtn.setAttribute('aria-expanded', 'false');
+
+      setTimeout(() => this.onResize(), 60);
+      this.onResize();
     }
 
     computeCameraOffsetsForMode(mode, elapsed) {
@@ -4717,8 +4760,9 @@
     // ========================================================================
     bindEvents() {
       this._onPointerMove = (clientX, clientY) => {
-        const nx = (clientX / window.innerWidth) * 2 - 1;
-        const ny = -(clientY / window.innerHeight) * 2 + 1;
+        const rot = document.documentElement.classList.contains('force-landscape-rot');
+        const nx = rot ? ((clientY / window.innerHeight) * 2 - 1) : ((clientX / window.innerWidth) * 2 - 1);
+        const ny = rot ? (-((window.innerWidth - clientX) / window.innerWidth) * 2 + 1) : (-(clientY / window.innerHeight) * 2 + 1);
         this.mouse.targetX = nx * 9;
         this.mouse.targetY = ny * 6;
       };
@@ -4751,12 +4795,68 @@
       if (stepCityBtn) {
         stepCityBtn.addEventListener('click', () => this.enterStationOne());
       }
+
+      // Compact Camera & Screen Settings Popover Toggles
+      const camBtn = document.getElementById('btnCameraToggle');
+      const camPanel = document.getElementById('cameraMenuPanel');
+      const setBtn = document.getElementById('btnSettingsToggle');
+      const setPanel = document.getElementById('settingsMenuPanel');
+
+      if (camBtn && camPanel) {
+        camBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = camPanel.hidden;
+          camPanel.hidden = !willOpen;
+          camBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          if (willOpen && setPanel && setBtn) {
+            setPanel.hidden = true;
+            setBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      if (setBtn && setPanel) {
+        setBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = setPanel.hidden;
+          setPanel.hidden = !willOpen;
+          setBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+          if (willOpen && camPanel && camBtn) {
+            camPanel.hidden = true;
+            camBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      document.querySelectorAll('#displaySettingsCtrl .orient-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.setDisplayOrientation(btn.getAttribute('data-orient'));
+        });
+      });
+
+      this._outsideMenuListener = (e) => {
+        const ctrl = document.getElementById('topRightControls');
+        if (ctrl && !ctrl.contains(e.target)) {
+          if (camPanel) camPanel.hidden = true;
+          if (camBtn) camBtn.setAttribute('aria-expanded', 'false');
+          if (setPanel) setPanel.hidden = true;
+          if (setBtn) setBtn.setAttribute('aria-expanded', 'false');
+        }
+      };
+      document.addEventListener('pointerdown', this._outsideMenuListener);
     }
 
     onResize() {
       if (!this.renderer || !this.camera) return;
-      const width = this.container.clientWidth || window.innerWidth;
-      const height = this.container.clientHeight || window.innerHeight;
+      const docEl = document.documentElement;
+      if (this.displayOrientation === 'landscape') {
+        docEl.classList.toggle('force-landscape-rot', window.innerHeight > window.innerWidth);
+      } else {
+        docEl.classList.remove('force-landscape-rot');
+      }
+      const rot = docEl.classList.contains('force-landscape-rot');
+      const width = rot ? window.innerHeight : (this.container.clientWidth || window.innerWidth);
+      const height = rot ? window.innerWidth : (this.container.clientHeight || window.innerHeight);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(width, height);
