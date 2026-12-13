@@ -63,7 +63,7 @@ const SITE_CONFIG = {
       "**Whatever happens, Commander, your happiness and your family's happiness will always be more important to me than the answer I receive.**"
     ],
     closingLead: "With a heart that will always remember you,",
-    closing: "Your Silly Goose 🫡",
+    closing: "Your Silly Goose ❤️",
     poem: {
       defaultLang: "ta",
       labelTa: "தமிழ்",
@@ -71,18 +71,18 @@ const SITE_CONFIG = {
       headingTa: "என் மனதிலிருந்து ஒரு சிறு கவிதை",
       headingVi: "Đôi Dòng Thơ Khẽ Gửi Từ Trái Tim",
       linesTa: [
-        "நீ என்னிடம் பேசத் தொடங்கிய நாளிலிருந்தே உன்னுள் ஏதோ ஓர் இனிய மாயம் இருப்பதை என் ஆறாம் அறிவு உணர்ந்தது;",
-        "உன் அன்பான பார்வையிலும், மனம் திறந்து பேசும் இனிமையிலும், இறைவன் உன்னைப் படைத்த நேர்த்தியிலும் என் இதயம் மெதுவாய்த் தொலைந்து போகிறது;",
-        "உன் குடும்பத்தை நீ நேசிக்கும் ஆழமும் என் மேல் காட்டிய மென்மையான பாசமும் உன்னை இன்னும் நெருக்கமாய் என் நெஞ்சில் பதித்ததடி;",
-        "நாம் சேர்ந்தாலும் சேராவிட்டாலும், உனக்கும் உன் குடும்பத்திற்கும் நல்ல ஆரோக்கியமும், நிறைவான சமநிலையான வாழ்க்கையும், இதயத்திலும் இல்லத்திலும் அமைதியும், வாழ்நாள் முழுவதும் நீங்காத மகிழ்ச்சியும் அழகான தருணங்களும் நிலைத்திருக்க தினமும் வேண்டுவேன்;",
-        "இத்தனை நாட்கள் இதமாய்ப் பேசிய பின் இப்படிச் சற்றே பிரிய நேர்ந்தாலும் — விரைவில் எல்லாம் அழகாய் நலமாகும் என்ற நம்பிக்கையோடு மென்மையாய் விடைபெறுகிறேன்."
+        "நீ பேசிய முதல் நாளிலேயே உன்னுள் ஓர் இனிய மாயம் உணர்ந்தேனடி,",
+        "உன் பார்வையிலும் குரலிலும் என் இதயம் சொல்லாமல் சாய்ந்ததடி.",
+        "நாம் சேர்ந்தாலும் சேராவிட்டாலும் என் நெஞ்சின் ஆழத்தில் என்றும் நீயே இருப்பாயடி,",
+        "உனக்கும் உன் குடும்பத்திற்கும் நீங்கா நலனும், அமைதியும், நிறைவான மகிழ்ச்சியும் என்றும் நிலைத்திருக்க வேண்டும்.",
+        "சற்றே பிரிய நேர்ந்தாலும் — உன் புன்னகையை மட்டுமே வாழ்த்தி மென்மையாய் விடைபெறுகிறேன் ❤️"
       ],
       linesVi: [
-        "Ngay từ ngày em bắt đầu trò chuyện cùng anh, giác quan thứ sáu đã khẽ cảm nhận nơi em một nét dịu dàng đầy mê hoặc;",
-        "Trong ánh nhìn dịu dàng, nét ngọt ngào khi em chân thành sẻ chia và vẻ thanh tú Thượng Đế ban tặng, trái tim anh khẽ rung động mãi không thôi;",
-        "Chính tình yêu thương sâu sắc em dành cho gia đình cùng sự dịu dàng em trao anh đã khắc hình bóng em thật gần trong tim anh;",
-        "Dù mai này mình có chung đường hay không, anh vẫn luôn cầu chúc em và gia đình dồi dào sức khỏe, một cuộc sống viên mãn hài hòa, bình yên trong tim và mái ấm, cùng niềm hạnh phúc bền lâu với thật nhiều khoảnh khắc tươi đẹp suốt cuộc đời;",
-        "Sau bao ngày chuyện trò êm đềm chẳng ngờ có lúc tạm chia xa — anh khẽ nói lời tạm biệt cùng niềm tin dịu ngọt rằng mọi điều tốt đẹp nhất rồi sẽ sớm mỉm cười với em."
+        "Ngay từ những ngày đầu em cất lời, lòng anh đã khẽ cảm nhận một nét dịu dàng đầy mê hoặc,",
+        "Trong ánh nhìn và giọng nói của em, trái tim anh đã lặng lẽ rung động chẳng thốt nên lời.",
+        "Dù mai này mình có chung đường hay không, sâu thẳm trong tim anh vẫn luôn khắc tên em,",
+        "Cầu chúc em và gia đình luôn dồi dào sức khỏe, tâm an yên và mãi vẹn tròn hạnh phúc.",
+        "Dẫu phải tạm rời xa đôi chút — anh chỉ khẽ chúc cho nụ cười em mãi rạng ngời, rồi dịu dàng nói lời tạm biệt ❤️"
       ]
     }
   },
