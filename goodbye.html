@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=25.0">
+  <link rel="stylesheet" href="shared.css?v=26.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -243,8 +243,29 @@
     <div class="library-focus-bar" id="libraryFocusBar" hidden>
       <span class="lib-focus-title" id="libFocusTitle">Celestial Globe</span>
       <span class="lib-focus-hint" id="libFocusHint">Drag across globe to rotate constellations</span>
+      <div class="lib-window-modes" id="libWindowModes" hidden>
+        <button type="button" class="lib-win-pill" data-vista="0">Morning Sunrise</button>
+        <button type="button" class="lib-win-pill" data-vista="1">Evening Sunset</button>
+        <button type="button" class="lib-win-pill" data-vista="2">Northern Lights</button>
+        <button type="button" class="lib-win-pill" data-vista="3">Night Moon &amp; Stars</button>
+      </div>
       <button type="button" class="lib-focus-action-btn" id="btnLibFocusAction" hidden>Action</button>
       <button type="button" class="lib-focus-exit-btn" id="btnExitLibFocus">Step Back</button>
+    </div>
+
+    <!-- Six Floor Seals Completion White-Golden Ambient Light Bloom -->
+    <div class="floor-light-bloom" id="floorLightBloom" hidden aria-hidden="true"></div>
+
+    <!-- Post-Fireworks Line-by-Line Emotional Message Overlay (Floor Seals stay visible behind!) -->
+    <div class="floor-finale-msg-overlay" id="floorFinaleMsgOverlay" hidden role="dialog" aria-modal="true" aria-label="Message for Commander Estelle">
+      <div class="floor-finale-text-flow" id="floorFinaleTextFlow">
+        <p class="ff-line ff-salutation" data-idx="0">Commander Estelle,</p>
+        <p class="ff-line" data-idx="1">You have told me many things along the way — how I should be, what I could do better, and how I could become someone better.</p>
+        <p class="ff-line" data-idx="2">Perhaps I may not have always shown it, Commander, but every word has meant something to me.</p>
+        <p class="ff-line" data-idx="3">No matter where life takes me or how many years pass, I will never forget you.</p>
+        <p class="ff-line" data-idx="4">You will always have a special place in my heart, Commander Estelle. And I will always cherish the memories of this journey with you.</p>
+        <p class="ff-line ff-closing" data-idx="5">Thank you for being a part of my life. 😊❤️</p>
+      </div>
     </div>
 
     <!-- Coral Reef Finale: Ocean's Embrace Heart Formation Caption (Positioned low so heart center stays clear) -->
@@ -303,7 +324,7 @@
   <script src="assets/three.min.js?v=128"></script>
   <script src="shared.js?v=13.0"></script>
   <script src="station1_puzzles.js?v=4.0"></script>
-  <script src="station1.js?v=8.0"></script>
+  <script src="station1.js?v=9.0"></script>
   <script src="milkyway.js?v=16.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
