@@ -84,6 +84,15 @@ const SITE_CONFIG = {
         "Cầu chúc em và gia đình luôn dồi dào sức khỏe, tâm an yên và mãi vẹn tròn hạnh phúc.",
         "Dẫu phải tạm rời xa đôi chút — anh chỉ khẽ chúc cho nụ cười em mãi rạng ngời, rồi dịu dàng nói lời tạm biệt ❤️"
       ]
+    },
+    specialNote: {
+      badge: "A Special Note From My Heart",
+      heading: "One Small Quiet Promise",
+      paragraphs: [
+        "Commander, as a quiet expression of my affection, I am crafting one more gift especially for your birthday. On the very first gift I ever created and gave you, I will gently place the link to your upcoming birthday gift the day before your birthday—please don't forget to check it.",
+        "And if, after hearing everything I have poured out from my heart today, you ever feel that you don't want that gift, just let me know honestly and I won't go ahead with it, Commander.",
+        "All I truly want is for you to always stay healthy and deeply happy alongside your family and friends—that alone means the world to me, and I never ask for anything else from you, Commander."
+      ]
     }
   },
 
@@ -990,7 +999,7 @@ function formatHeartRichText(text) {
 function setupHeartScrollReveal() {
   const scroller = document.getElementById('heartConfessionBody');
   if (!scroller) return;
-  const paras = scroller.querySelectorAll('.heart-para, .heart-closing-wrap');
+  const paras = scroller.querySelectorAll('.heart-para, .heart-closing-wrap, .heart-special-note, .special-note-para');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reduced || typeof IntersectionObserver === 'undefined') {
     paras.forEach((p) => p.classList.add('in-view'));
@@ -1000,10 +1009,13 @@ function setupHeartScrollReveal() {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
         entry.target.classList.add('in-view');
+        if (entry.target.classList.contains('heart-special-note')) {
+          entry.target.querySelectorAll('.special-note-para').forEach((sp) => sp.classList.add('in-view'));
+        }
         io.unobserve(entry.target);
       }
     });
-  }, { root: scroller, threshold: 0.12 });
+  }, { root: scroller, threshold: 0.08 });
   paras.forEach((p) => io.observe(p));
 }
 
@@ -1061,6 +1073,20 @@ function ensureHeartConfessionModal() {
           </div>
           <div class="kavithai-lines" id="kavithaiLines"></div>
         </section>
+        ${hc.specialNote ? `
+        <aside class="heart-special-note" id="heartSpecialNote" aria-label="Special Note for Commander Estelle">
+          <div class="special-note-shimmer" aria-hidden="true"></div>
+          <div class="special-note-head">
+            <span class="special-note-icon" aria-hidden="true">🎁</span>
+            <div>
+              <span class="special-note-badge">${hc.specialNote.badge}</span>
+              <h3 class="special-note-title">${hc.specialNote.heading}</h3>
+            </div>
+          </div>
+          <div class="special-note-body">
+            ${hc.specialNote.paragraphs.map((sp) => `<p class="special-note-para">${formatHeartRichText(sp)}</p>`).join('')}
+          </div>
+        </aside>` : ''}
       </div>
     </div>
   `;

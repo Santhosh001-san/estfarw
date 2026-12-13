@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=19.0">
+  <link rel="stylesheet" href="shared.css?v=23.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -43,6 +43,16 @@
       <button type="button" class="cam-btn" data-cam="overhead" role="radio" aria-checked="false" onclick="window.milkyWayInstance && window.milkyWayInstance.setCameraMode('overhead')">Overhead View</button>
     </div>
   </aside>
+
+  <!-- Coordinated Underwater Fish Farewell Message Overlay -->
+  <div class="fish-farewell-overlay" id="fishFarewellOverlay" hidden aria-live="polite">
+    <p class="farewell-line farewell-line-lead" id="farewellLine1">Thank you, my Commander.</p>
+    <p class="farewell-line farewell-line-body" id="farewellLine2">I hope your life and your family's journey will always be filled with happiness, success, and countless beautiful moments.</p>
+    <p class="farewell-line farewell-line-close" id="farewellLine3">Please don't forget me, Commander Estelle.</p>
+  </div>
+
+  <!-- Final White-Golden Light Bloom Transition Back to First Page -->
+  <div class="farewell-whiteout" id="farewellWhiteout" hidden aria-hidden="true"></div>
 
   <!-- Main Layout Container -->
   <div class="app-container" style="pointer-events: none;">
@@ -173,6 +183,44 @@
       </div>
     </div>
 
+    <!-- Central Mechanism Personal Note Reveal (Unlocks after 6/6 Pillars) -->
+    <div class="universe-modal hub-note-backdrop" id="hubPersonalNoteOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="hubNoteTitle">
+      <article class="hub-note-parchment" aria-live="polite">
+        <button type="button" class="parchment-close-btn" id="btnCloseHubNoteX" aria-label="Close Personal Message">✕</button>
+        <div class="hub-note-crest" aria-hidden="true">✦</div>
+        <span class="parchment-era" id="hubNoteTitle">Sanctuary Heart · A Quiet Note For You</span>
+        <div class="hub-note-body" id="hubNoteBody">
+          <p>Please forgive me, Commander.</p>
+          <p>Some of the words I am about to share with you may hurt you, and I sincerely ask you to forgive me.</p>
+          <p>I have one small request, Commander. Please explore all the other places first. Leave the Treasure Box for the very last. Please open it only after you have explored everything else.</p>
+          <p>Thank you for understanding, Commander.</p>
+        </div>
+        <div class="hub-note-actions">
+          <button type="button" class="hub-note-continue-btn" id="btnCloseHubNote">Continue Exploring ✦</button>
+        </div>
+      </article>
+    </div>
+
+    <!-- Guardian Sanctuary · Six Connected Lights Personal Blessing (Unlocks after Light Man Ritual) -->
+    <div class="universe-modal guardian-blessing-backdrop" id="guardianBlessingOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="guardianBlessingTitle">
+      <article class="guardian-blessing-card" aria-live="polite">
+        <button type="button" class="parchment-close-btn guardian-close-x" id="btnCloseGuardianBlessingX" aria-label="Close Guardian Blessing">✕</button>
+        <div class="guardian-six-orbs" aria-hidden="true">
+          <span>✦</span><i class="orb-link"></i><span>✦</span><i class="orb-link"></i><span>✦</span><i class="orb-link"></i><span>✦</span><i class="orb-link"></i><span>✦</span><i class="orb-link"></i><span>✦</span>
+        </div>
+        <span class="guardian-blessing-era" id="guardianBlessingTitle">Six Lights Joined · A Promise Kept Quietly</span>
+        <div class="guardian-blessing-body" id="guardianBlessingBody">
+          <p>Even from miles apart, only good and gentle things are meant to find your path, Commander—because one heart is quietly praying for your steps every single day.</p>
+          <p>When happiness shines on you, when stormy anger rises, or when silent sadness tries to weigh your shoulders down, remember you are never walking through any of it alone.</p>
+          <p>Without asking for a name or anything in return, there is someone who wishes for your laughter, guards your peace in thought, and hopes life treats you with endless kindness.</p>
+          <p>Keep shining fearlessly ahead—for every light connected above you tonight carries a silent promise that brighter, warmer mornings are always waiting for you.</p>
+        </div>
+        <div class="hub-note-actions">
+          <button type="button" class="hub-note-continue-btn guardian-continue-btn" id="btnCloseGuardianBlessing">Keep Exploring ✦</button>
+        </div>
+      </article>
+    </div>
+
     <!-- Compact Proximity Prompt -->
     <div class="explore-prompt-toast" id="explorePromptToast" hidden>
       <span class="prompt-key" id="explorePromptKey">E</span>
@@ -220,10 +268,10 @@
 
   <!-- Three.js, Shared Config (Original Letter + Photo) & Station 1 + Milky Way Engines -->
   <script src="assets/three.min.js?v=128"></script>
-  <script src="shared.js?v=12.0"></script>
+  <script src="shared.js?v=13.0"></script>
   <script src="station1_puzzles.js?v=4.0"></script>
-  <script src="station1.js?v=5.0"></script>
-  <script src="milkyway.js?v=14.1"></script>
+  <script src="station1.js?v=6.0"></script>
+  <script src="milkyway.js?v=16.0"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       // Initialize only the 3D Milky Way & Cinematic Train Journey

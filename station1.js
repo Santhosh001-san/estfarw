@@ -109,7 +109,7 @@
         collider: null
       };
 
-      // Location 2: The Awakening Guardian (Multi-part Sculpted Colossus + 6 Shrines)
+      // Location 2: The Awakening Guardian (Multi-part Sculpted Colossus + 6 Pillars + Light Man Ritual)
       this.guardianState = {
         qualitiesFound: [false, false, false, false, false, false],
         qualityNodes: [],
@@ -128,18 +128,33 @@
         eyeLight: null,
         haloGroup: null,
         holoGroup: null,
+        beamGroup: null,
+        beamMat: null,
+        lightManGroup: null,
+        lightManParts: null,
+        lightManMat: null,
+        lightManSparkleMat: null,
+        handSparkMesh: null,
+        glitterNodes: [],
+        glitterLineSegments: null,
+        glitterLineMat: null,
+        glitterLineCount: 0,
+        seqPhase: 'idle',
         seqTimer: 0,
+        blessingUnlocked: false,
         playingSeq: false,
         awakened: false
       };
 
-      // Location 3: The Memory Explorer (Multi-Level Library + 6 Hinged 3D Openable Tomes)
+      // Location 3: The Memory Explorer (Multi-Level Library + 6 Hinged 3D Openable Tomes + Floating Crystals)
       this.libraryState = {
         tomesRead: [false, false, false, false, false, false],
+        crystalsRaised: [false, false, false, false, false, false],
         tomeNodes: [],
         activeTomeIdx: -1,
         clueUnlocked: false
       };
+      this.interactiveClickables = [];
 
       // Location 4: The Living Coral Symphony (5 Harmonic Corals + Kelp Veil + Retracting East Bridge)
       this.coralState = {
@@ -214,12 +229,23 @@
         constellationAlpha: 0
       };
 
-      // Central Plaza Sanctuary Convergence Hub (Responds to 0/6 city progress — No 7th puzzle)
+      // Central Sanctuary Convergence Hub (6 Interactive Pillars -> Glowing Rings & Personal Note)
       this.hubState = {
+        activated: [false, false, false, false, false, false],
+        pillarActivT: [0, 0, 0, 0, 0, 0],
         pillarOrbs: [],
+        streamMats: [],
         astrolabeGroup: null,
+        r1Mat: null,
+        r2Mat: null,
         spireOrb: null,
+        auraMesh: null,
+        floatingNoteMesh: null,
         orbitSymbolsGroup: null,
+        seqActive: false,
+        seqT: 0,
+        noteRevealed: false,
+        glowIntensity: 0,
         cityIllumT: 0
       };
 
@@ -249,15 +275,15 @@
     trackMat(m) { this.disposables.mats.push(m); return m; }
     trackTex(t) { this.disposables.texs.push(t); return t; }
 
-    addBoxCollider(minX, maxX, minZ, maxZ, active = true, blockCam = false) {
-      const c = { type: 'box', minX, maxX, minZ, maxZ, active };
+    addBoxCollider(minX, maxX, minZ, maxZ, active = true, blockCam = false, minY = -99, maxY = 99) {
+      const c = { type: 'box', minX, maxX, minZ, maxZ, active, minY, maxY };
       this.colliders.push(c);
       if (blockCam) this.camBlockers.push(c);
       return c;
     }
 
-    addCircleCollider(x, z, r, active = true) {
-      const c = { type: 'circle', x, z, r, active };
+    addCircleCollider(x, z, r, active = true, minY = -99, maxY = 99) {
+      const c = { type: 'circle', x, z, r, active, minY, maxY };
       this.colliders.push(c);
       return c;
     }
@@ -501,12 +527,14 @@
         this.cityGroup.add(curb);
       }
 
-      // Stepped Stone Bridge to Coral Garden
+      // Stepped Stone Bridge to Coral Garden + Solid Parapet Wall Colliders
       const bridgeDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(5.2, 0.36, 9.0)), mats.stone);
       bridgeDeck.position.set(47.0, -0.96, 13.5);
       const brL = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark); brL.position.set(44.6, -0.45, 13.5);
       const brR = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.45, 0.72, 9.0)), mats.stoneDark); brR.position.set(49.4, -0.45, 13.5);
       this.cityGroup.add(bridgeDeck, brL, brR);
+      this.addBoxCollider(44.2, 44.95, 9.0, 18.0, true, true);
+      this.addBoxCollider(49.05, 49.8, 9.0, 18.0, true, true);
 
       // Quiet Pathway Stone Inscription Pillars (optional gentle discoveries along walkways)
       const plaqueSpecs = [
@@ -599,6 +627,7 @@
           const flameMat = this.trackMat(mats.cyanDim.clone());
           const orb = new THREE.Mesh(brOrbG, flameMat); orb.position.set(bx, 1.72, bz);
           this.cityGroup.add(st, bowl, orb); this.avenueBraziers.push(flameMat);
+          this.addCircleCollider(bx, bz, 0.56);
         }
       }
     }
@@ -623,6 +652,7 @@
         const fL = new THREE.Mesh(ribFootG, mats.stone); fL.position.set(2.4, 0.95, az);
         const fR = new THREE.Mesh(ribFootG, mats.stone); fR.position.set(16.0, 0.95, az);
         this.cityGroup.add(rib, fL, fR);
+        this.addCircleCollider(16.0, az, 0.56);
       }
       const glassRoofG = this.trackGeom(new THREE.CylinderGeometry(6.8, 6.8, 12.0, 14, 1, true, -0.8, 1.6));
       glassRoofG.rotateX(Math.PI * 0.5);
@@ -654,14 +684,17 @@
       this.addBoxCollider(15.5, 16.8, -29.0, -17.8, true, true);
       this.addBoxCollider(15.5, 16.8, -7.4, 3.2, true, true);
 
-      const stepG = this.trackGeom(new THREE.BoxGeometry(0.96, 0.40, 9.6));
+      const stepG = this.trackGeom(new THREE.BoxGeometry(0.92, 0.44, 9.6));
       for (let s = 0; s < 6; s++) {
-        const st = new THREE.Mesh(stepG, mats.stone); st.position.set(16.8 + s * 0.88, 0.56 - s * 0.32, -12.6); this.cityGroup.add(st);
+        const topY = 0.75 - ((s + 0.5) / 6) * 1.95;
+        const st = new THREE.Mesh(stepG, mats.stone); st.position.set(16.85 + s * 0.90, topY - 0.22, -12.6); this.cityGroup.add(st);
       }
       const strG = this.trackGeom(new THREE.BoxGeometry(5.8, 1.6, 0.7));
       const strN = new THREE.Mesh(strG, mats.stoneDark); strN.position.set(19.0, 0.25, -17.7); strN.rotation.z = -0.34;
       const strS = new THREE.Mesh(strG, mats.stoneDark); strS.position.set(19.0, 0.25, -7.5); strS.rotation.z = -0.34;
       this.cityGroup.add(strN, strS);
+      this.addBoxCollider(16.1, 21.8, -18.15, -17.25, true, true);
+      this.addBoxCollider(16.1, 21.8, -7.95, -7.05, true, true);
     }
 
     // ------------------------------------------------------------------------
@@ -696,8 +729,8 @@
         this.cityGroup.add(pylon, cap, wing);
         this.addBoxCollider(25.3, 29.6, pz - 2.3, pz + 2.3, true, true);
       }
-      this.addBoxCollider(26.4, 28.8, -40.5, -18.0, true, true);
-      this.addBoxCollider(26.4, 28.8, -7.2, 40.5, true, true);
+      this.addBoxCollider(26.0, 29.5, -40.5, -18.0, true, true);
+      this.addBoxCollider(26.0, 29.5, -7.2, 40.5, true, true);
 
       const lintel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.2, 2.8, 18.8)), mats.stoneDark); lintel.position.set(27.5, 10.4, -12.6);
       const cornice = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.6, 0.55, 19.6)), mats.bronze); cornice.position.set(27.5, 8.95, -12.6);
@@ -930,28 +963,31 @@
       const eyeLight = new THREE.PointLight(0xfbbf24, 0.0, 24, 1.5); eyeLight.position.set(0, 9.2, 2.6); grp.add(eyeLight);
       this.guardianState.eyeLight = eyeLight;
 
-      // Six Spatially Spread Quality Shrines Across Northern Ruins
+      // Six Spatially Spread Quality & Mood Pillars Around the Guardian
       const qualities = [
-        { name: 'Kindness',   dx: -9.5, dz: 4.0,  msg: 'Kindness awakens the Guardian Heart — “A little kindness makes the whole world gentler.”' },
-        { name: 'Courage',    dx: -7.8, dz: 9.8,  msg: 'Courage raises the Guardian Shield — “Calm and brave through whatever lies ahead.”' },
-        { name: 'Curiosity',  dx: -3.2, dz: 11.4, msg: 'Curiosity kindles the Lantern — “Notice the quiet details that bring small wonders to life.”' },
-        { name: 'Creativity', dx:  3.2, dz: 11.4, msg: 'Creativity lights the Golden Mantle — “Every thought adds warmth where none existed.”' },
-        { name: 'Laughter',   dx:  7.8, dz: 9.8,  msg: 'Laughter blooms the Laurel Crown — “Unexpected laughs turning ordinary days brighter.”' },
-        { name: 'Uniqueness', dx:  9.5, dz: 4.0,  msg: 'Uniqueness wakes the Guardian Gaze — “Completely, unapologetically yourself.”' }
+        { name: 'Happy Days',       dx: -9.5, dz: 4.0,  msg: 'When Happiness Shines — Only good and bright mornings are meant to meet you, Commander; somehow destiny stays gentler when someone quietly walks in your corner.' },
+        { name: 'Storm & Anger',    dx: -7.8, dz: 9.8,  msg: 'When Fire & Anger Rise — Even on days patience runs thin and everything feels loud, calm skies always hurry back to keep your heart steady.' },
+        { name: 'Quiet Sadness',    dx: -3.2, dz: 11.4, msg: 'When Heavy or Sad — Even if a silent ache ever tries to linger, warm light never lets you stand in the rain alone for long.' },
+        { name: 'Kindness',         dx:  3.2, dz: 11.4, msg: 'Gentle Kindness — Someone who brings so much warmth into other lives deserves the softest, safest path guarded ahead of every step.' },
+        { name: 'Bright Laughter',  dx:  7.8, dz: 9.8,  msg: 'Laughter — Whenever you laugh without a single worry, a quiet heart miles away smiles right along with the whole sky.' },
+        { name: 'Guarded Peace',    dx:  9.5, dz: 4.0,  msg: 'Every Step Ahead — Whatever awaits tomorrow, only good things are meant to reach you, Commander—silently watched over, always.' }
       ];
-      const shrinePedG = this.trackGeom(new THREE.CylinderGeometry(0.46, 0.64, 1.32, 10));
+      const shrinePedG = this.trackGeom(new THREE.CylinderGeometry(0.46, 0.64, 1.48, 10));
       const prismG = this.trackGeom(new THREE.OctahedronGeometry(0.32, 0));
       for (let i = 0; i < qualities.length; i++) {
         const q = qualities[i];
-        const ped = new THREE.Mesh(shrinePedG, mats.sculptStone); ped.position.set(q.dx, 0.66, q.dz);
+        const ped = new THREE.Mesh(shrinePedG, mats.sculptStone); ped.position.set(q.dx, 0.74, q.dz);
         const pm = this.trackMat(mats.cyanDim.clone());
-        const prism = new THREE.Mesh(prismG, pm); prism.position.set(q.dx, 1.72, q.dz);
+        const prism = new THREE.Mesh(prismG, pm); prism.position.set(q.dx, 1.84, q.dz);
+        ped.userData.clickAction = { type: 'guardian_quality', index: i };
+        prism.userData.clickAction = { type: 'guardian_quality', index: i };
+        this.interactiveClickables.push(ped, prism);
         grp.add(ped, prism);
         this.addCircleCollider(gx + q.dx, gz + q.dz, 0.74);
         this.guardianState.qualityNodes.push({ id: i, ...q, wx: gx + q.dx, wz: gz + q.dz, mesh: prism, mat: pm });
       }
 
-      // Celestial Halo & Holographic Quality Projection Group
+      // Celestial Halo & Holographic Spellcasting Rings
       const holo = new THREE.Group(); holo.position.set(0, 4.4, 5.8); holo.visible = false;
       const holoMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.72 }));
       const hr1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.35, 0.05, 8, 32)), holoMat);
@@ -965,8 +1001,159 @@
       haloGrp.add(haloRing); grp.add(haloGrp);
       this.guardianState.haloGroup = haloGrp;
 
+      this.buildGoldenLightManRitual(grp);
+
       this.cityGroup.add(grp);
-      this.addBoxCollider(gx - 4.4, gx + 4.4, gz - 4.4, gz + 4.4, true, true);
+      this.addBoxCollider(gx - 4.35, gx + 4.35, gz - 4.35, gz + 4.35, true, true, 0.2, 99);
+      this.addCircleCollider(gx, gz, 4.55, true);
+    }
+
+    buildGoldenLightManRitual(grp) {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const rg = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+      rg.addColorStop(0.0, 'rgba(255,254,242,1.0)');
+      rg.addColorStop(0.32, 'rgba(253,224,71,0.96)');
+      rg.addColorStop(0.68, 'rgba(245,158,11,0.44)');
+      rg.addColorStop(1.0, 'rgba(245,158,11,0.0)');
+      ctx.fillStyle = rg; ctx.fillRect(0, 0, 64, 64);
+      const glowTex = this.trackTex(new THREE.CanvasTexture(c));
+
+      // Descending Radiant Beam from Above (placed cleanly at altar front dx=0, dz=7.6)
+      const beamGroup = new THREE.Group(); beamGroup.position.set(0, 8.8, 7.6); beamGroup.visible = false;
+      const beamMat = this.trackMat(new THREE.MeshBasicMaterial({
+        color: 0xfde68a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      }));
+      const outerShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.95, 2.2, 18.0, 20, 1, true)), beamMat);
+      const innerShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.38, 0.95, 18.0, 16, 1, true)), beamMat);
+      beamGroup.add(outerShaft, innerShaft);
+      grp.add(beamGroup);
+      this.guardianState.beamGroup = beamGroup;
+      this.guardianState.beamMat = beamMat;
+
+      // Sculpted Articulated Golden Stardust Particle Man (luminous amber-gold stardust points matching reference art)
+      const lmMat = this.trackMat(new THREE.PointsMaterial({
+        color: 0xf59e0b, map: glowTex, size: 0.13, transparent: true, opacity: 0.78,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      const lmSparkMat = this.trackMat(new THREE.PointsMaterial({
+        color: 0xfde68a, map: glowTex, size: 0.20, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      this.guardianState.lightManMat = lmMat;
+      this.guardianState.lightManSparkleMat = lmSparkMat;
+
+      const makeStardustLimb = (count, radiusX, yMin, yMax, radiusZ) => {
+        const arr = new Float32Array(count * 3);
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = 0.22 + 0.78 * Math.sqrt(Math.random());
+          const yy = yMin + Math.random() * (yMax - yMin);
+          arr[i * 3]     = Math.cos(a) * r * radiusX;
+          arr[i * 3 + 1] = yy;
+          arr[i * 3 + 2] = Math.sin(a) * r * radiusZ;
+        }
+        const geo = this.trackGeom(new THREE.BufferGeometry());
+        geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+        return new THREE.Points(geo, lmMat);
+      };
+
+      const lmGroup = new THREE.Group(); lmGroup.position.set(0, 0, 7.6); lmGroup.visible = false;
+      const lmPelvis = new THREE.Group(); lmPelvis.position.y = 0.95;
+
+      const lmSpine = new THREE.Group(); lmSpine.position.y = 0.06;
+      lmSpine.add(makeStardustLimb(240, 0.22, 0.0, 0.58, 0.14));
+      const lmHead = new THREE.Group(); lmHead.position.y = 0.64;
+      lmHead.add(makeStardustLimb(130, 0.11, -0.02, 0.23, 0.12));
+      const heartEmber = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.08, 10, 8)), this.trackMat(new THREE.MeshBasicMaterial({
+        color: 0xfffbeb, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false
+      })));
+      heartEmber.position.set(-0.04, 0.37, 0.09);
+      lmSpine.add(lmHead, heartEmber);
+
+      const makeLMArm = (side) => {
+        const sh = new THREE.Group(); sh.position.set(side * 0.23, 0.50, 0);
+        sh.add(makeStardustLimb(65, 0.06, -0.30, 0.02, 0.06));
+        const el = new THREE.Group(); el.position.y = -0.30;
+        el.add(makeStardustLimb(65, 0.052, -0.30, 0.0, 0.052));
+        sh.add(el); lmSpine.add(sh);
+        return { sh, el };
+      };
+      const lmLeftArm = makeLMArm(-1), lmRightArm = makeLMArm(1);
+
+      const makeLMLeg = (side) => {
+        const hip = new THREE.Group(); hip.position.set(side * 0.11, 0.0, 0);
+        hip.add(makeStardustLimb(75, 0.075, -0.46, 0.0, 0.075));
+        const knee = new THREE.Group(); knee.position.y = -0.46;
+        knee.add(makeStardustLimb(75, 0.062, -0.48, 0.0, 0.062));
+        hip.add(knee); lmPelvis.add(hip);
+        return { hip, knee };
+      };
+      const lmLeftLeg = makeLMLeg(-1), lmRightLeg = makeLMLeg(1);
+
+      lmPelvis.add(lmSpine);
+      lmGroup.add(lmPelvis);
+
+      const spArr = new Float32Array(150 * 3);
+      for (let i = 0; i < 150; i++) {
+        spArr[i * 3]     = (Math.random() - 0.5) * 1.5;
+        spArr[i * 3 + 1] = Math.random() * 2.2;
+        spArr[i * 3 + 2] = (Math.random() - 0.5) * 1.5;
+      }
+      const spGeo = this.trackGeom(new THREE.BufferGeometry());
+      spGeo.setAttribute('position', new THREE.BufferAttribute(spArr, 3));
+      lmGroup.add(new THREE.Points(spGeo, lmSparkMat));
+
+      const handSpark = new THREE.Sprite(this.trackMat(new THREE.SpriteMaterial({
+        map: glowTex, color: 0xfbbf24, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false
+      })));
+      handSpark.scale.set(0.62, 0.62, 1);
+      handSpark.position.set(0.06, 1.02, 10.05);
+      grp.add(lmGroup, handSpark);
+
+      this.guardianState.lightManGroup = lmGroup;
+      this.guardianState.lightManParts = { lmPelvis, lmSpine, lmHead, lmLeftArm, lmRightArm, lmLeftLeg, lmRightLeg };
+      this.guardianState.handSparkMesh = handSpark;
+
+      // Six Floating Golden Lights + Progressive Connecting Luminous Beams
+      const orbG = this.trackGeom(new THREE.SphereGeometry(0.24, 14, 10));
+      const orbTargets = [];
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 - Math.PI * 0.5;
+        const tx = Math.cos(ang) * 2.35;
+        const ty = 2.45 + Math.sin(ang) * 0.78 + Math.sin(i * 1.3) * 0.20;
+        const tz = 8.4 + Math.sin(ang) * 0.68;
+        orbTargets.push(new THREE.Vector3(tx, ty, tz));
+
+        const gNode = new THREE.Group(); gNode.position.set(0, 1.0, 9.6); gNode.visible = false;
+        const oMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfef3c7, transparent: true, opacity: 0.0 }));
+        const sprMat = this.trackMat(new THREE.SpriteMaterial({ map: glowTex, color: 0xfbbf24, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        const core = new THREE.Mesh(orbG, oMat);
+        const halo = new THREE.Sprite(sprMat); halo.scale.set(1.65, 1.65, 1);
+        gNode.add(core, halo);
+        grp.add(gNode);
+        this.guardianState.glitterNodes.push({ node: gNode, oMat, sprMat, target: orbTargets[i] });
+      }
+
+      const pairs = [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[0,3],[1,4],[2,5]];
+      const lineVerts = new Float32Array(pairs.length * 2 * 3);
+      for (let p = 0; p < pairs.length; p++) {
+        const a = orbTargets[pairs[p][0]], b = orbTargets[pairs[p][1]];
+        lineVerts[p * 6] = a.x; lineVerts[p * 6 + 1] = a.y; lineVerts[p * 6 + 2] = a.z;
+        lineVerts[p * 6 + 3] = b.x; lineVerts[p * 6 + 4] = b.y; lineVerts[p * 6 + 5] = b.z;
+      }
+      const lineGeo = this.trackGeom(new THREE.BufferGeometry());
+      lineGeo.setAttribute('position', new THREE.BufferAttribute(lineVerts, 3));
+      lineGeo.setDrawRange(0, 0);
+      const lineMat = this.trackMat(new THREE.LineBasicMaterial({
+        color: 0xfde68a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending
+      }));
+      const lSeg = new THREE.LineSegments(lineGeo, lineMat);
+      lSeg.visible = false;
+      grp.add(lSeg);
+      this.guardianState.glitterLineSegments = lSeg;
+      this.guardianState.glitterLineMat = lineMat;
+      this.guardianState.glitterLineCount = pairs.length * 2;
     }
 
     // ------------------------------------------------------------------------
@@ -1021,25 +1208,49 @@
       this.addBoxCollider(lx - 12.6, lx - 10.8, lz - 9.0, lz + 6.6, true, true);
       this.addBoxCollider(lx + 10.8, lx + 12.6, lz - 9.0, lz + 6.6, true, true);
 
-      // Upper Mezzanine Scriptorium Deck + Walkable East Stone Staircase
-      const mezzDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(18.6, 0.55, 5.2)), mats.stone);
-      mezzDeck.position.set(-1.6, 3.60, -5.6); // world y = -1.20 + 3.60 + 0.275 = 2.675
+      // Upper Mezzanine Scriptorium Deck (Full Width East-to-West!) + West Upper Reading Side Gallery + East Staircase
+      const mezzDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(22.2, 0.55, 5.2)), mats.stone);
+      mezzDeck.position.set(0.0, 3.60, -5.6); // spans x = -11.1 .. +11.1, world y top = 2.675 (no East landing gap!)
       const railBar = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(15.2, 0.16, 0.24)), mats.bronze);
-      railBar.position.set(-2.0, 4.72, -3.15);
+      railBar.position.set(-0.2, 4.72, -3.15);
       const postG = this.trackGeom(new THREE.CylinderGeometry(0.10, 0.12, 0.92, 8));
-      for (let rx = -9.2; rx <= 5.2; rx += 2.4) {
+      for (let rx = -7.4; rx <= 7.0; rx += 2.4) {
         const post = new THREE.Mesh(postG, mats.stoneDark); post.position.set(rx, 4.25, -3.15); libGrp.add(post);
       }
-      libGrp.add(mezzDeck, railBar);
 
-      // Walkable Tiered Staircase on East side (x = 7.4..10.4, z = 4.2 -> -3.0 climbing -1.20 -> 2.65)
-      const stairStepG = this.trackGeom(new THREE.BoxGeometry(3.0, 0.44, 0.95));
+      // West Upper Reading Wing / Balcony (fills upper left side overlooking dais!)
+      const westWing = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.0, 0.55, 8.2)), mats.stone);
+      westWing.position.set(-9.1, 3.60, 1.1); // spans x = -11.1..-7.1, z = -3.0..+5.2, world top = 2.675
+      const westCol = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.44, 0.58, 3.4, 12)), mats.stoneDark);
+      westCol.position.set(-7.6, 2.0, 4.5);
+      const westRailE = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.24, 0.16, 8.2)), mats.bronze);
+      westRailE.position.set(-7.22, 4.72, 1.1);
+      const westRailS = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(4.0, 0.16, 0.24)), mats.bronze);
+      westRailS.position.set(-9.1, 4.72, 5.05);
+      for (const rz of [-1.2, 1.2, 3.6, 5.0]) {
+        const wp = new THREE.Mesh(postG, mats.stoneDark); wp.position.set(-7.22, 4.25, rz); libGrp.add(wp);
+      }
+      const wsPost = new THREE.Mesh(postG, mats.stoneDark); wsPost.position.set(-9.1, 4.25, 5.05);
+      libGrp.add(mezzDeck, railBar, westWing, westCol, westRailE, westRailS, wsPost);
+
+      // Walkable Solid Tiered Staircase on East side (x = 7.4..10.4, z = 4.2 -> -3.0 climbing dais 0.48 -> mezz 3.875)
       for (let s = 0; s < 9; s++) {
-        const st = new THREE.Mesh(stairStepG, mats.stoneDark);
-        st.position.set(8.9, 0.65 + s * 0.40, 4.2 - s * 0.88);
+        const topLocal = 0.48 + ((s + 1) / 9) * (3.875 - 0.48);
+        const hStep = topLocal - 0.48;
+        const st = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(3.0, hStep, 0.90)), mats.stoneDark);
+        st.position.set(8.9, 0.48 + hStep * 0.5, 4.2 - s * 0.88);
         libGrp.add(st);
       }
-      this.addBoxCollider(lx - 10.8, lx + 6.8, lz - 3.3, lz - 2.9, true, false); // Mezzanine rail guard
+      // Staircase inner stringer/bulkhead wall + Mezzanine & West Wing railings (height-aware!)
+      const stairRail = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.35, 3.6, 7.6)), mats.stone);
+      stairRail.position.set(7.25, 2.28, 0.4);
+      libGrp.add(stairRail);
+      this.addBoxCollider(lx + 6.9, lx + 7.55, lz - 3.3, lz + 4.4, true, true);
+      this.addBoxCollider(lx - 7.3, lx + 7.2, lz - 3.3, lz - 2.85, true, false, 0.9, 99); // Main mezzanine front rail (keeps West Wing entry open!)
+      this.addBoxCollider(lx - 7.45, lx - 6.95, lz - 3.0, lz + 5.2, true, false, 0.9, 99); // West Wing east rail
+      this.addBoxCollider(lx - 11.1, lx - 7.0, lz + 4.85, lz + 5.35, true, false, 0.9, 99); // West Wing south rail
+      this.addCircleCollider(lx - 7.6, lz + 4.5, 0.65); // West Wing support column
+      this.addBoxCollider(lx - 10.8, lx + 6.9, lz - 8.5, lz - 6.3, true, true); // Ground back-shelf depth wall
 
       // Instanced Bookshelves & Carved Leather Tomes (Zero Per-Book Draw Call Overhead)
       const shelfG = this.trackGeom(new THREE.BoxGeometry(4.2, 5.8, 1.0)), plankG = this.trackGeom(new THREE.BoxGeometry(4.3, 0.20, 1.15));
@@ -1071,29 +1282,53 @@
 
       const libLight = new THREE.PointLight(0xfbbf24, 1.15, 25, 1.5); libLight.position.set(-1.0, 6.6, -3.0); libGrp.add(libLight);
 
-      // Six Interactive Physical 3D Openable Memory Books (3 Ground Floor + 3 Upper Mezzanine Gallery)
-      // Strictly grounded in shared.js / authentic farewell sentiments (NO invented events!)
+      // Six Interactive Physical 3D Openable Memory Books (3 Ground Floor + 3 Upper Mezzanine/West Gallery) + Floating Memory Crystals
       const tomeSpecs = [
-        { id: 0, dx: -7.6, dy: 0.48, dz:  2.2, col: 0x7c2d12, title: 'Tome I · Commander',
-          sub: 'Hey, Commander — unlike anyone else, you were always just completely, unapologetically yourself.' },
-        { id: 1, dx: -2.0, dy: 0.48, dz:  3.0, col: 0x1e3a5f, title: 'Tome II · Honest Conversations',
-          sub: 'All the stories shared, random check-ins, and all your silly, wonderful jokes made ordinary days warmer.' },
-        { id: 2, dx:  3.2, dy: 0.48, dz:  2.0, col: 0x14532d, title: 'Tome III · Unspoken Understanding',
-          sub: 'Honest feelings spoken without fear — a bond felt like two souls quietly understanding each other.' },
-        { id: 3, dx: -7.5, dy: 3.85, dz: -5.4, col: 0x581c87, title: 'Tome IV · Quiet Sincerity',
-          sub: 'Even across different worlds and paths, your happiness has always meant more than anything else.' },
-        { id: 4, dx: -2.0, dy: 3.85, dz: -5.4, col: 0x831843, title: 'Tome V · Wishes for Peace',
-          sub: 'May you and your family always share good health, peaceful hearts, and a thousand reasons to smile.' },
-        { id: 5, dx:  3.5, dy: 3.85, dz: -5.4, col: 0x78350f, title: 'Tome VI · The Three Sanctuary Seals',
-          sub: 'Scriptorium Secret for Location 5 Vault Pillars: Align Moon Seal (☽) · Star Seal (✦) · Tide Seal (〰).' }
+        { id: 0, dx: -7.6, dy: 0.48, dz:  2.2, col: 0x7c2d12, crystCol: 0xf472b6, title: 'Tome I · Strictly Scientific Research',
+          sub: 'Unexplained mystery: how does one person get called “Commander” with full military seriousness and still make someone completely lose their train of thought just by smiling? Purely asking for science.' },
+        { id: 1, dx: -2.0, dy: 0.48, dz:  3.0, col: 0x1e3a5f, crystCol: 0x38bdf8, title: 'Tome II · The Comedy Hall of Fame',
+          sub: 'Official archive verdict: every random story and silly little joke you share somehow beats an entire bookshelf of grand epics—yes, someone who acts very calm still laughs way too hard at them.' },
+        { id: 2, dx:  3.2, dy: 0.48, dz:  2.0, col: 0x14532d, crystCol: 0x34d399, title: 'Tome III · Subtle Daylight Anomaly',
+          sub: 'Funny thing about quiet hearts: someone can pretend they just happened to check their phone—yet the whole rest of their day magically brightens the second your name pops up.' },
+        { id: 3, dx: -9.1, dy: 3.85, dz:  1.8, col: 0x581c87, crystCol: 0xc084fc, title: 'Tome IV · No Labels Needed',
+          sub: 'The best kind of closeness never needs flashy titles. It just quietly roots for you louder than anyone else, celebrates your tiniest wins, and treats your peace like treasure.' },
+        { id: 4, dx: -2.0, dy: 3.85, dz: -5.4, col: 0x831843, crystCol: 0xfb7185, title: 'Tome V · Overprotective Prescription',
+          sub: 'Cosmic doctor’s orders: heavy doses of carefree smiles, good health for you and your whole family, and zero room for gloomy days—side effects include someone miles away feeling endlessly happy for you.' },
+        { id: 5, dx:  3.5, dy: 3.85, dz: -5.4, col: 0x78350f, crystCol: 0xfbbf24, title: 'Tome VI · My Favorite Overachiever & Vault Clue',
+          sub: 'A tiny note tucked inside: “Wait—you actually opened every single floating crystal? Clearly the cutest detective around!” Vault Seal Clue for Location 5: Align Moon (☽) · Star (✦) · Tide (〰).' }
       ];
       const lectG = this.trackGeom(new THREE.CylinderGeometry(0.38, 0.52, 1.18, 8));
+      const crystG = this.trackGeom(new THREE.OctahedronGeometry(0.22, 0));
+      const crystHaloG = this.trackGeom(new THREE.TorusGeometry(0.34, 0.022, 6, 22));
       for (const tCfg of tomeSpecs) {
         const lect = new THREE.Mesh(lectG, mats.sculptStone); lect.position.set(tCfg.dx, tCfg.dy + 0.59, tCfg.dz);
         const book3D = this.buildOpenable3DBookMesh(mats, tCfg.col);
         book3D.grp.position.set(tCfg.dx, tCfg.dy + 1.24, tCfg.dz);
         book3D.grp.rotation.x = 0.38;
-        libGrp.add(lect, book3D.grp);
+        book3D.grp.traverse((child) => {
+          if (child.isMesh) {
+            child.userData.clickAction = { type: 'library_tome', index: tCfg.id };
+            this.interactiveClickables.push(child);
+          }
+        });
+
+        // Floating Luminous Crystal emerging above the book once opened!
+        const cGrp = new THREE.Group();
+        cGrp.position.set(tCfg.dx, tCfg.dy + 1.48, tCfg.dz);
+        cGrp.visible = false;
+        const cMat = this.trackMat(new THREE.MeshStandardMaterial({
+          color: tCfg.crystCol, emissive: tCfg.crystCol, emissiveIntensity: 1.35, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.94
+        }));
+        const cMesh = new THREE.Mesh(crystG, cMat);
+        cMesh.scale.set(0.85, 1.45, 0.85);
+        const cHalo = new THREE.Mesh(crystHaloG, mats.gold);
+        cHalo.rotation.x = Math.PI * 0.45;
+        cMesh.userData.clickAction = { type: 'library_crystal', index: tCfg.id };
+        cHalo.userData.clickAction = { type: 'library_crystal', index: tCfg.id };
+        this.interactiveClickables.push(cMesh, cHalo);
+        cGrp.add(cMesh, cHalo);
+
+        libGrp.add(lect, book3D.grp, cGrp);
         this.addCircleCollider(lx + tCfg.dx, lz + tCfg.dz, 0.78);
         this.libraryState.tomeNodes.push({
           ...tCfg,
@@ -1101,9 +1336,16 @@
           wy: -1.20 + tCfg.dy,
           wz: lz + tCfg.dz,
           baseY: tCfg.dy + 1.24,
+          crystalBaseY: tCfg.dy + 1.48,
           openT: 0,
+          crystalT: 0,
+          crystalActive: false,
           isOpen: false,
-          book: book3D
+          book: book3D,
+          crystalGrp: cGrp,
+          crystalMesh: cMesh,
+          crystalMat: cMat,
+          crystalHalo: cHalo
         });
       }
       this.cityGroup.add(libGrp);
@@ -1283,6 +1525,8 @@
       const u1 = new THREE.Mesh(urnG, mats.stone); u1.position.set(-4.5, 0, -6.8);
       const u2 = new THREE.Mesh(urnG, mats.stone); u2.position.set(6.8, 0, -6.5);
       tr.add(u1, u2);
+      this.addCircleCollider(tx - 4.5, tz - 6.8, 0.60);
+      this.addCircleCollider(tx + 6.8, tz - 6.5, 0.60);
 
       const coinG = this.trackGeom(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 10));
       const coinInst = new THREE.InstancedMesh(coinG, mats.gold, 28);
@@ -1435,20 +1679,26 @@
       const upperDeck = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(8.8, 0.52, 4.8)), mats.stone);
       upperDeck.position.set(-0.4, 3.80, 1.8); bt.add(upperDeck);
 
-      // Flight 1 Steps: Ground (-4.0, -2.4) -> Mid Landing (0.5, -2.4)
-      const stepG = this.trackGeom(new THREE.BoxGeometry(0.92, 0.42, 2.4));
+      // Flight 1 Solid Steps: tBase (0.72) -> midDeck (2.075)
       for (let s = 0; s < 5; s++) {
-        const st = new THREE.Mesh(stepG, mats.stoneDark);
-        st.position.set(-4.0 + s * 0.90, 0.55 + s * 0.34, -2.4); bt.add(st);
+        const topLocal = 0.72 + ((s + 1) / 5) * (2.075 - 0.72);
+        const hStep = topLocal - 0.72;
+        const st = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.92, hStep, 2.4)), mats.stoneDark);
+        st.position.set(-3.8 + s * 0.88, 0.72 + hStep * 0.5, -2.4); bt.add(st);
       }
-      // Flight 2 Steps: Mid Landing (1.8, -1.2) -> Upper Bell Deck (1.8, 1.8)
-      const stepG2 = this.trackGeom(new THREE.BoxGeometry(2.6, 0.42, 0.92));
+      // Flight 2 Solid Steps: midDeck (2.075) -> upperDeck (4.06)
       for (let s = 0; s < 5; s++) {
-        const st = new THREE.Mesh(stepG2, mats.stoneDark);
-        st.position.set(1.8, 2.15 + s * 0.34, -1.2 + s * 0.72); bt.add(st);
+        const topLocal = 2.075 + ((s + 1) / 5) * (4.06 - 2.075);
+        const hStep = topLocal - 2.075;
+        const st = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(2.6, hStep, 0.68)), mats.stoneDark);
+        st.position.set(1.8, 2.075 + hStep * 0.5, -0.7 + s * 0.56); bt.add(st);
       }
-      this.addBoxCollider(bx + 3.6, bx + 5.2, bz - 4.4, bz + 4.4, true, false);
-      this.addBoxCollider(bx - 4.8, bx + 4.8, bz + 4.2, bz + 5.2, true, false);
+      // East, South, West & North Upper/Mid Guardrails (height-gated so ground passage stays open!)
+      this.addBoxCollider(bx + 3.6, bx + 5.2, bz - 4.4, bz + 4.4, true, false, 0.3, 99);
+      this.addBoxCollider(bx - 4.8, bx + 4.8, bz + 4.0, bz + 5.2, true, false, 0.3, 99);
+      this.addBoxCollider(bx - 5.1, bx - 4.3, bz - 0.2, bz + 4.4, true, false, 1.5, 99); // West Upper Balcony edge
+      this.addBoxCollider(bx - 4.8, bx + 0.4, bz - 0.4, bz + 0.25, true, false, 1.5, 99); // North Upper Balcony drop edge
+      this.addBoxCollider(bx - 0.9, bx + 4.2, bz - 4.5, bz - 3.8, true, false, 0.2, 99); // MidDeck North drop edge
 
       const upperRing = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(11.6, 2.0, 11.6)), mats.stoneDark); upperRing.position.y = 15.2;
       const roof = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(8.0, 4.2, 4)), mats.stone); roof.rotation.y = Math.PI * 0.25; roof.position.y = 18.2;
@@ -1577,30 +1827,45 @@
       ringInlay.rotation.x = Math.PI * 0.5; ringInlay.position.y = 0.78;
       hub.add(d1, d2, ringInlay);
 
-      // Six Sanctuary Convergence Pillars encircling the Center (light up as each Location completes)
+      // Six Sanctuary Convergence Pillars encircling the Center (individually interactive 0/6 -> 6/6)
       const pedG = this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.55, 10));
       const orbG = this.trackGeom(new THREE.OctahedronGeometry(0.32, 0));
-      const taskKeys = ['gate', 'guardian', 'library', 'coral', 'treasure', 'bell'];
+      const streamG = this.trackGeom(new THREE.BoxGeometry(2.6, 0.04, 0.16));
       for (let i = 0; i < 6; i++) {
         const ang = (i / 6) * Math.PI * 2;
         const cx = Math.cos(ang) * 3.8, cz = Math.sin(ang) * 3.8;
         const ped = new THREE.Mesh(pedG, mats.sculptStone); ped.position.set(cx, 1.35, cz);
         const om = this.trackMat(mats.cyanDim.clone());
         const orb = new THREE.Mesh(orbG, om); orb.position.set(cx, 2.48, cz);
-        hub.add(ped, orb);
+        const sm = this.trackMat(mats.cyanDim.clone());
+        const stream = new THREE.Mesh(streamG, sm);
+        stream.position.set(Math.cos(ang) * 2.2, 0.78, Math.sin(ang) * 2.2);
+        stream.rotation.y = -ang;
+        hub.add(ped, orb, stream);
         this.addCircleCollider(px + cx, pz + cz, 0.72);
-        this.hubState.pillarOrbs.push({ task: taskKeys[i], orb, mat: om, baseY: 2.48 });
+        this.hubState.streamMats.push(sm);
+        this.hubState.pillarOrbs.push({ idx: i, wx: px + cx, wz: pz + cz, orb, mat: om, baseY: 2.48 });
       }
 
-      // Central Celestial Astrolabe Armillary Sphere (rotates dynamically with Sanctuary awakening!)
+      // Central Celestial Astrolabe Armillary Sphere (rings travel with golden energy when 6/6 unlocked)
       const astro = new THREE.Group(); astro.position.set(0, 3.2, 0);
-      const r1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.45, 0.06, 8, 32)), mats.bronze);
-      const r2 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.10, 0.05, 8, 28)), mats.gold); r2.rotation.x = Math.PI * 0.35;
+      const r1Mat = this.trackMat(mats.bronze.clone());
+      const r2Mat = this.trackMat(mats.gold.clone());
+      const r1 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.45, 0.06, 8, 32)), r1Mat);
+      const r2 = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.10, 0.05, 8, 28)), r2Mat); r2.rotation.x = Math.PI * 0.35;
       const spOb = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.56, 0)), this.trackMat(mats.cyanDim.clone()));
-      astro.add(r1, r2, spOb);
+      const auraMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+      const auraMesh = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.95, 16, 12)), auraMat);
+      const noteMesh = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.42, 0.56, 0.05)), mats.gold);
+      noteMesh.visible = false; noteMesh.position.y = 0.0;
+      astro.add(r1, r2, spOb, auraMesh, noteMesh);
       hub.add(astro);
       this.hubState.astrolabeGroup = astro;
+      this.hubState.r1Mat = r1Mat;
+      this.hubState.r2Mat = r2Mat;
       this.hubState.spireOrb = spOb;
+      this.hubState.auraMesh = auraMesh;
+      this.hubState.floatingNoteMesh = noteMesh;
 
       const orbitGrp = new THREE.Group(); orbitGrp.position.set(0, 3.8, 0); orbitGrp.visible = false;
       const orbPrismG = this.trackGeom(new THREE.OctahedronGeometry(0.24, 0));
@@ -1627,289 +1892,337 @@
     }
 
     // ------------------------------------------------------------------------
-    // 12. FEMALE EXPLORER CHARACTER (Natural Female Proportions + Pony Tail)
-    // ------------------------------------------------------------------------
-    // ------------------------------------------------------------------------
     // 12. REALISTIC FEMALE EXPLORER CHARACTER ("Estelle")
     // ------------------------------------------------------------------------
+    buildSculptedHeadGeometry() {
+      const geo = new THREE.SphereGeometry(1.0, 28, 22);
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        // Anatomical adult female cranial + delicate tapered oval jawline proportions
+        x *= 0.088;
+        y *= 0.118;
+        z *= 0.098;
+
+        // Taper lower jaw & chin gracefully while softening temples
+        if (y < 0.0) {
+          const jT = Math.min(1.0, -y / 0.118);
+          x *= 1.0 - jT * 0.40;
+          if (z > 0) z += jT * (1.0 - jT) * 0.022; // Delicate forward chin prominence
+          else z *= 1.0 - jT * 0.18;
+        }
+        if (z > 0.02) {
+          // Slight flattened natural forehead & orbital socket depressions around eyes (±0.032, 0.008)
+          if (y > 0.025) z *= 0.94;
+          for (const ex of [-0.032, 0.032]) {
+            const dEye = Math.hypot(x - ex, y - 0.002);
+            if (dEye < 0.028) {
+              z -= (1.0 - dEye / 0.028) * 0.011;
+            }
+          }
+          // Cheekbone malar fullness just below outer eyes
+          for (const cx of [-0.044, 0.044]) {
+            const dCh = Math.hypot(x - cx, y + 0.020);
+            if (dCh < 0.034) z += Math.pow(1.0 - dCh / 0.034, 1.5) * 0.008;
+          }
+          // Gentle philtrum / mouth contour recession
+          const dMo = Math.hypot(x * 0.7, y + 0.056);
+          if (dMo < 0.022) z += (1.0 - dMo / 0.022) * 0.0045;
+        }
+        // Shift base so chin sits cleanly around headPivot y = 0.068 (center 0.184)
+        pos.setXYZ(i, x, y + 0.184, z);
+      }
+      geo.computeVertexNormals();
+      return this.trackGeom(geo);
+    }
+
     buildFemaleExplorerCharacter(mats) {
       const g = new THREE.Group(); g.visible = false;
 
-      // Procedural High-Detail Character Textures (warm natural skin, crisp iris, silky hair, tailored wool coat)
-      const skinC = document.createElement('canvas'); skinC.width = 256; skinC.height = 256;
+      // High-Detail Character Textures: Warm Olive-Peach Skin (balanced lighting response), Rich Hazel Iris, Hair & Wool
+      const skinC = document.createElement('canvas'); skinC.width = 512; skinC.height = 512;
       const skCtx = skinC.getContext('2d');
-      skCtx.fillStyle = '#d69878'; skCtx.fillRect(0, 0, 256, 256);
-      const blushL = skCtx.createRadialGradient(84, 152, 4, 84, 152, 34);
-      blushL.addColorStop(0, 'rgba(210, 112, 108, 0.28)'); blushL.addColorStop(1, 'rgba(210, 112, 108, 0)');
-      skCtx.fillStyle = blushL; skCtx.fillRect(46, 114, 76, 76);
-      const blushR = skCtx.createRadialGradient(172, 152, 4, 172, 152, 34);
-      blushR.addColorStop(0, 'rgba(210, 112, 108, 0.28)'); blushR.addColorStop(1, 'rgba(210, 112, 108, 0)');
-      skCtx.fillStyle = blushR; skCtx.fillRect(134, 114, 76, 76);
+      skCtx.fillStyle = '#c88b6d'; skCtx.fillRect(0, 0, 512, 512);
+      const subtleWarm = skCtx.createLinearGradient(0, 0, 0, 512);
+      subtleWarm.addColorStop(0.0, 'rgba(218,168,142,0.18)');
+      subtleWarm.addColorStop(0.55, 'rgba(200,139,109,0.0)');
+      subtleWarm.addColorStop(1.0, 'rgba(154,96,72,0.28)');
+      skCtx.fillStyle = subtleWarm; skCtx.fillRect(0, 0, 512, 512);
+      for (const bx of [176, 336]) {
+        const blush = skCtx.createRadialGradient(bx, 310, 6, bx, 310, 66);
+        blush.addColorStop(0, 'rgba(196, 100, 96, 0.22)'); blush.addColorStop(1, 'rgba(196, 100, 96, 0)');
+        skCtx.fillStyle = blush; skCtx.fillRect(bx - 68, 244, 136, 136);
+      }
       const skinTex = this.trackTex(new THREE.CanvasTexture(skinC)); skinTex.encoding = THREE.sRGBEncoding;
 
-      // Full-disc iris texture for flat/convex iris disc (sclera is separate clean mesh!)
-      const eyeC = document.createElement('canvas'); eyeC.width = 128; eyeC.height = 128;
+      // Rich Hazel-Chestnut Iris Texture (256px)
+      const eyeC = document.createElement('canvas'); eyeC.width = 256; eyeC.height = 256;
       const eCtx = eyeC.getContext('2d');
-      eCtx.clearRect(0, 0, 128, 128);
-      const irisG = eCtx.createRadialGradient(64, 64, 6, 64, 64, 62);
-      irisG.addColorStop(0.0, '#120a07');
-      irisG.addColorStop(0.36, '#180e0a');
-      irisG.addColorStop(0.40, '#6a4028');
-      irisG.addColorStop(0.76, '#432515');
-      irisG.addColorStop(0.96, '#1f1009');
-      irisG.addColorStop(1.0, '#180c06');
-      eCtx.fillStyle = irisG; eCtx.beginPath(); eCtx.arc(64, 64, 62, 0, Math.PI * 2); eCtx.fill();
+      eCtx.clearRect(0, 0, 256, 256);
+      const irisG = eCtx.createRadialGradient(128, 128, 12, 128, 128, 124);
+      irisG.addColorStop(0.0, '#0e0705');
+      irisG.addColorStop(0.35, '#150b07');
+      irisG.addColorStop(0.39, '#74482c');
+      irisG.addColorStop(0.75, '#462614');
+      irisG.addColorStop(0.95, '#1b0d06');
+      irisG.addColorStop(1.0, '#140804');
+      eCtx.fillStyle = irisG; eCtx.beginPath(); eCtx.arc(128, 128, 124, 0, Math.PI * 2); eCtx.fill();
+      eCtx.strokeStyle = 'rgba(206, 152, 98, 0.25)'; eCtx.lineWidth = 2;
+      for (let r = 0; r < 24; r++) {
+        const ra = (r / 24) * Math.PI * 2;
+        eCtx.beginPath(); eCtx.moveTo(128 + Math.cos(ra) * 52, 128 + Math.sin(ra) * 52);
+        eCtx.lineTo(128 + Math.cos(ra) * 108, 128 + Math.sin(ra) * 108); eCtx.stroke();
+      }
       eCtx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-      eCtx.beginPath(); eCtx.arc(46, 44, 11, 0, Math.PI * 2); eCtx.fill();
-      eCtx.beginPath(); eCtx.arc(80, 78, 4.5, 0, Math.PI * 2); eCtx.fill();
+      eCtx.beginPath(); eCtx.arc(90, 88, 20, 0, Math.PI * 2); eCtx.fill();
+      eCtx.beginPath(); eCtx.arc(158, 156, 8, 0, Math.PI * 2); eCtx.fill();
       const eyeTex = this.trackTex(new THREE.CanvasTexture(eyeC)); eyeTex.encoding = THREE.sRGBEncoding;
 
-      const hairC = document.createElement('canvas'); hairC.width = 256; hairC.height = 256;
+      // Multi-Tone Espresso-Chestnut Silky Hair Texture
+      const hairC = document.createElement('canvas'); hairC.width = 512; hairC.height = 512;
       const hCtx = hairC.getContext('2d');
-      hCtx.fillStyle = '#22140f'; hCtx.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 420; i++) {
-        const hx = (i * 53) % 256;
-        hCtx.strokeStyle = (i % 3 === 0) ? 'rgba(78, 50, 35, 0.42)' : 'rgba(22, 12, 9, 0.55)';
-        hCtx.lineWidth = 1.2 + (i % 3) * 0.5;
+      hCtx.fillStyle = '#20130e'; hCtx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 760; i++) {
+        const hx = (i * 67) % 512;
+        hCtx.strokeStyle = (i % 4 === 0) ? 'rgba(98, 63, 44, 0.44)' : (i % 2 === 0 ? 'rgba(42, 24, 17, 0.55)' : 'rgba(18, 10, 7, 0.62)');
+        hCtx.lineWidth = 1.2 + (i % 3) * 0.6;
         hCtx.beginPath(); hCtx.moveTo(hx, 0);
-        hCtx.bezierCurveTo(hx + ((i % 2) ? 6 : -6), 85, hx - ((i % 2) ? 5 : -5), 170, hx, 256);
+        hCtx.bezierCurveTo(hx + ((i % 2) ? 10 : -10), 170, hx - ((i % 2) ? 9 : -9), 340, hx, 512);
         hCtx.stroke();
       }
       const hairTex = this.trackTex(new THREE.CanvasTexture(hairC)); hairTex.encoding = THREE.sRGBEncoding;
 
+      // Tailored Navy Wool Coat + Seam & Fabric Bump Detail
       const coatC = document.createElement('canvas'); coatC.width = 256; coatC.height = 256;
       const cCtx = coatC.getContext('2d');
       cCtx.fillStyle = '#1b3d5c'; cCtx.fillRect(0, 0, 256, 256);
-      cCtx.strokeStyle = 'rgba(13, 30, 48, 0.42)'; cCtx.lineWidth = 1.2;
-      for (let i = -256; i < 512; i += 6) {
+      cCtx.strokeStyle = 'rgba(11, 26, 42, 0.44)'; cCtx.lineWidth = 1.2;
+      for (let i = -256; i < 512; i += 5) {
         cCtx.beginPath(); cCtx.moveTo(i, 0); cCtx.lineTo(i + 256, 256); cCtx.stroke();
       }
-      cCtx.strokeStyle = 'rgba(218, 178, 96, 0.35)'; cCtx.lineWidth = 2;
+      cCtx.strokeStyle = 'rgba(218, 178, 96, 0.32)'; cCtx.lineWidth = 2;
       cCtx.strokeRect(124, 6, 8, 244);
       const coatTex = this.trackTex(new THREE.CanvasTexture(coatC)); coatTex.encoding = THREE.sRGBEncoding;
 
-      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, roughness: 0.58, metalness: 0.08, envMapIntensity: 0.24 }));
-      const skirtMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, color: 0x20476b, roughness: 0.58, metalness: 0.08, envMapIntensity: 0.24 }));
-      const scarfMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.72, metalness: 0.02, envMapIntensity: 0.14 }));
-      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.18 }));
-      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.48, metalness: 0.12, envMapIntensity: 0.26 }));
-      const soleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.85, metalness: 0.04 }));
-      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.66, metalness: 0.0, envMapIntensity: 0.08 }));
-      const facePlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd69878, roughness: 0.66, metalness: 0.0, envMapIntensity: 0.08 }));
-      const lipMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xa64d56, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.12 }));
-      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ map: hairTex, roughness: 0.44, metalness: 0.07, envMapIntensity: 0.22 }));
-      const scleraMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf5f1ed, roughness: 0.24, metalness: 0.01, envMapIntensity: 0.14 }));
-      const irisMat = this.trackMat(new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.12, metalness: 0.02, envMapIntensity: 0.30 }));
-      const lashMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1c120d, roughness: 0.65 }));
+      const coatMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, bumpMap: coatTex, bumpScale: 0.015, roughness: 0.64, metalness: 0.06, envMapIntensity: 0.22 }));
+      const skirtMat = this.trackMat(new THREE.MeshStandardMaterial({ map: coatTex, bumpMap: coatTex, bumpScale: 0.018, color: 0x20476b, roughness: 0.62, metalness: 0.06, envMapIntensity: 0.22 }));
+      const scarfMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf1e8d8, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.14 }));
+      const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.80, metalness: 0.03, envMapIntensity: 0.16 }));
+      const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x5c341d, roughness: 0.44, metalness: 0.14, envMapIntensity: 0.28 }));
+      const soleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.88, metalness: 0.04 }));
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.04 }));
+      const facePlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc88b6d, roughness: 0.78, metalness: 0.0, envMapIntensity: 0.04 }));
+      const lipMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x9c5158, roughness: 0.54, metalness: 0.01, envMapIntensity: 0.08 }));
+      const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ map: hairTex, bumpMap: hairTex, bumpScale: 0.012, roughness: 0.46, metalness: 0.06, envMapIntensity: 0.20 }));
+      const scleraMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xf5f0ea, roughness: 0.22, metalness: 0.01, envMapIntensity: 0.14 }));
+      const irisMat = this.trackMat(new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.08, metalness: 0.02, envMapIntensity: 0.34 }));
+      const lashMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a100b, roughness: 0.68 }));
 
       // Ground Contact Shadow Disc
       const shadMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x040b14, transparent: true, opacity: 0.44, depthWrite: false }));
       const shad = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.42, 18)), shadMat);
-      shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.03;
+      shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.02;
       g.add(shad);
 
-      // Anatomically Proportioned Female Pelvis & Pleated Coat Skirt Hem (y = 0.87)
+      // Pelvis & Pleated Fabric Coat Skirt with Sculpted Drapery Waves (y = 0.87)
       const pelvis = new THREE.Group(); pelvis.position.y = 0.87;
       const hipPts = [
-        new THREE.Vector2(0.162, -0.10),
-        new THREE.Vector2(0.145, -0.02),
-        new THREE.Vector2(0.122, 0.06),
-        new THREE.Vector2(0.112, 0.11)
+        new THREE.Vector2(0.158, -0.10), new THREE.Vector2(0.142, -0.02),
+        new THREE.Vector2(0.120, 0.06),  new THREE.Vector2(0.110, 0.11)
       ];
-      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(hipPts, 22)), trouserMat);
+      const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(hipPts, 24)), trouserMat);
       hipMesh.scale.set(1.12, 1, 0.86);
+
       const skirtPts = [
-        new THREE.Vector2(0.228, -0.18),
-        new THREE.Vector2(0.204, -0.07),
-        new THREE.Vector2(0.162, 0.04),
-        new THREE.Vector2(0.132, 0.11)
+        new THREE.Vector2(0.226, -0.20), new THREE.Vector2(0.200, -0.08),
+        new THREE.Vector2(0.158, 0.04),  new THREE.Vector2(0.130, 0.11)
       ];
-      const skirtMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(skirtPts, 24)), skirtMat);
-      skirtMesh.scale.set(1.10, 1, 0.84);
-      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.136, 0.142, 0.052, 22)), leatherMat);
+      const skirtGeo = this.trackGeom(new THREE.LatheGeometry(skirtPts, 32));
+      const skPos = skirtGeo.attributes.position;
+      for (let i = 0; i < skPos.count; i++) {
+        const vx = skPos.getX(i), vz = skPos.getZ(i), vy = skPos.getY(i);
+        const pleatT = Math.max(0, (0.10 - vy) / 0.30);
+        const ang = Math.atan2(vz, vx), wave = 1.0 + Math.cos(ang * 12.0) * 0.055 * pleatT;
+        skPos.setX(i, vx * wave); skPos.setZ(i, vz * wave);
+      }
+      skirtGeo.computeVertexNormals();
+      const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat); skirtMesh.scale.set(1.10, 1, 0.84);
+
+      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.134, 0.140, 0.050, 24)), leatherMat);
       belt.scale.set(1.08, 1, 0.82); belt.position.y = 0.11;
-      const buckle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.028, 0.008, 8, 16)), mats.gold);
-      buckle.position.set(0, 0.11, 0.122);
+      const buckle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.027, 0.0075, 8, 16)), mats.gold);
+      buckle.position.set(0, 0.11, 0.120);
       pelvis.add(hipMesh, skirtMesh, belt, buckle);
 
-      // Contoured Feminine Upper Torso, Silk Collar Scarf & Delicate Coat Details
+      // Tailored Feminine Upper Coat Torso, Lapels, Ivory Silk Collar Cowl & Breather Vials
       const spine = new THREE.Group(); spine.position.y = 0.11;
       const torsoPts = [
-        new THREE.Vector2(0.134, 0.00),  // Slender fitted waist
-        new THREE.Vector2(0.142, 0.12),  // Midrib curve
-        new THREE.Vector2(0.174, 0.27),  // Natural bust contour
-        new THREE.Vector2(0.172, 0.40),  // Upper chest & collarbone
-        new THREE.Vector2(0.154, 0.47),  // Graceful sloped feminine shoulders
-        new THREE.Vector2(0.074, 0.54)   // Neck collar blend
+        new THREE.Vector2(0.132, 0.00), new THREE.Vector2(0.140, 0.12),
+        new THREE.Vector2(0.168, 0.27), new THREE.Vector2(0.168, 0.40),
+        new THREE.Vector2(0.158, 0.46), new THREE.Vector2(0.072, 0.54)
       ];
-      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 26)), coatMat);
+      const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 28)), coatMat);
       torsoMesh.scale.set(1.06, 1, 0.78);
 
-      // Smooth Tailored Peacoat Buttons & Lapel Framing (no separate bolted chest spheres)
       for (const side of [-1, 1]) {
         for (let bi = 0; bi < 3; bi++) {
-          const btn = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.011, 8, 6)), mats.gold);
-          btn.position.set(side * 0.038, 0.09 + bi * 0.105, 0.122 + (bi === 2 ? 0.014 : 0));
+          const btn = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.010, 8, 6)), mats.gold);
+          btn.position.set(side * 0.036, 0.09 + bi * 0.105, 0.120 + (bi === 2 ? 0.014 : 0));
           spine.add(btn);
         }
+        // Coat Lapel Trim Curves framing ivory collar
+        const lapCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.055, 0.49, 0.075),
+          new THREE.Vector3(side * 0.048, 0.39, 0.132),
+          new THREE.Vector3(side * 0.024, 0.29, 0.134)
+        ]);
+        spine.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lapCurve, 10, 0.012, 6, false)), coatMat));
       }
 
-      // Soft Ivory Silk Collar Cowl + Graceful Gold Crescent Pin (flush with coat chest)
-      const scarfCowl = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.086, 0.022, 10, 22)), scarfMat);
+      const scarfCowl = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.084, 0.022, 10, 22)), scarfMat);
       scarfCowl.rotation.x = Math.PI * 0.48; scarfCowl.scale.set(1.06, 1.0, 0.92); scarfCowl.position.set(0, 0.505, 0.012);
       const lapelPin = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.015, 0.0038, 6, 14, Math.PI * 1.35)), mats.gold);
       lapelPin.position.set(-0.046, 0.425, 0.132); lapelPin.rotation.z = 0.65;
 
-      // Crossbody Explorer Satchel Strap + Compact Brass Breather Cylinder on Back (-Z)
-      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.184, 0.013, 8, 22)), leatherMat);
+      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.180, 0.012, 8, 22)), leatherMat);
       xStrap.rotation.set(0.32, 0, 0.72); xStrap.scale.set(1.04, 1.0, 0.78); xStrap.position.set(0, 0.27, 0);
       for (const side of [-1, 1]) {
         const vial = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.024, 0.024, 0.19, 12)), mats.bronze);
-        vial.position.set(side * 0.034, 0.29, -0.132);
+        vial.position.set(side * 0.034, 0.29, -0.128);
         const cap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.024, 10, 8)), mats.gold);
-        cap.position.set(side * 0.034, 0.385, -0.132);
+        cap.position.set(side * 0.034, 0.385, -0.128);
         spine.add(vial, cap);
       }
       spine.add(torsoMesh, scarfCowl, lapelPin, xStrap);
 
-      // Sculpted Head, Delicate Jawline, Expressive Natural Eyes, Nose, Lips & Flush Hair Waves
+      // Anatomically Sculpted Head, Orbital Eyes, Curved Cupid Lips & Voluminous Hair Waves
       const headPivot = new THREE.Group(); headPivot.position.y = 0.515;
-      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.041, 0.049, 0.098, 14)), facePlainMat);
+      const neck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.039, 0.048, 0.098, 16)), facePlainMat);
       neck.position.y = 0.042;
+      const cranium = new THREE.Mesh(this.buildSculptedHeadGeometry(), skinMat);
 
-      // Anatomical Skull -> Temple -> Cheek -> Delicate Tapered Chin Profile (LatheGeometry)
-      const headPts = [
-        new THREE.Vector2(0.002, 0.068), // Delicate chin point
-        new THREE.Vector2(0.048, 0.082), // Soft jawline curve
-        new THREE.Vector2(0.088, 0.122), // Lower cheeks
-        new THREE.Vector2(0.108, 0.172), // Cheekbones & eye line
-        new THREE.Vector2(0.112, 0.225), // Temples & forehead
-        new THREE.Vector2(0.092, 0.272), // Upper crown curve
-        new THREE.Vector2(0.002, 0.296)  // Crown apex
-      ];
-      const cranium = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(headPts, 24)), skinMat);
-      cranium.scale.set(0.84, 1.0, 0.94);
+      // Blended Nasal Bridge & Soft Tip (+Z)
+      const noseBridge = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.0052, 0.0088, 0.030, 10)), facePlainMat);
+      noseBridge.rotation.x = -0.28; noseBridge.position.set(0, 0.168, 0.094);
+      const noseTip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0085, 10, 8)), facePlainMat);
+      noseTip.scale.set(1.05, 0.84, 0.94); noseTip.position.set(0, 0.154, 0.101);
 
-      // Refined Nose Bridge + Soft Tip (+Z)
-      const noseBridge = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.006, 0.010, 0.032, 8)), facePlainMat);
-      noseBridge.rotation.x = -0.32; noseBridge.position.set(0, 0.163, 0.101);
-      const noseTip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.010, 10, 8)), facePlainMat);
-      noseTip.scale.set(1.05, 0.85, 0.95); noseTip.position.set(0, 0.148, 0.109);
+      // Curved Rose Cupid-Bow Lips (tucked softly onto lower face curvature)
+      const uLipCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.016, 0.124, 0.084), new THREE.Vector3(-0.005, 0.126, 0.090),
+        new THREE.Vector3(0.0, 0.125, 0.091),    new THREE.Vector3(0.005, 0.126, 0.090),
+        new THREE.Vector3(0.016, 0.124, 0.084)
+      ]);
+      const lLipCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.014, 0.122, 0.084), new THREE.Vector3(0.0, 0.119, 0.090),
+        new THREE.Vector3(0.014, 0.122, 0.084)
+      ]);
+      const upperLip = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(uLipCurve, 12, 0.0032, 7, false)), lipMat);
+      const lowerLip = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lLipCurve, 10, 0.0035, 7, false)), lipMat);
 
-      // Natural Rose-Satin Upper & Lower Lips (+Z)
-      const upperLip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.018, 10, 8)), lipMat);
-      upperLip.scale.set(1.28, 0.34, 0.56); upperLip.position.set(0, 0.119, 0.096);
-      const lowerLip = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.016, 10, 8)), lipMat);
-      lowerLip.scale.set(1.12, 0.36, 0.56); lowerLip.position.set(0, 0.112, 0.095);
-
-      // Calm Expressive Human Eyes: Natural White Sclera + Larger Hazel Iris + Relaxed Upper Lid + Delicate Lash Line
+      // Recessed Natural Eyes, Hazel Irises, Soft Eyelids, Lash Lines, Brows & Layered Hair Locks
       const eyelids = [];
       for (const side of [-1, 1]) {
-        const sclera = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0145, 14, 12)), scleraMat);
-        sclera.scale.set(1.18, 0.72, 0.72);
-        sclera.position.set(side * 0.034, 0.178, 0.090);
+        const sclera = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0132, 14, 12)), scleraMat);
+        sclera.scale.set(1.16, 0.70, 0.70); sclera.position.set(side * 0.032, 0.181, 0.080);
         headPivot.add(sclera);
 
-        const iris = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.0082, 16)), irisMat);
-        iris.position.set(side * 0.034, 0.177, 0.1008);
-        iris.rotation.y = side * 0.12;
+        const iris = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(0.0072, 16)), irisMat);
+        iris.position.set(side * 0.032, 0.180, 0.0898); iris.rotation.y = side * 0.12;
         headPivot.add(iris);
 
-        // Relaxed natural upper eyelid overlapping top ~25% of iris for a warm gentle gaze
-        const lid = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0156, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.46)), facePlainMat);
-        lid.scale.set(1.19, 0.82, 0.78);
-        lid.rotation.x = -0.14;
-        lid.position.set(side * 0.034, 0.180, 0.090);
-        headPivot.add(lid);
-        eyelids.push(lid);
+        const lid = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0145, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.46)), facePlainMat);
+        lid.scale.set(1.18, 0.84, 0.80); lid.rotation.x = -0.14; lid.position.set(side * 0.032, 0.183, 0.080);
+        headPivot.add(lid); eyelids.push(lid);
 
-        // Subtle delicate dark lash curve hugging the lid margin
         const lashCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.022, 0.181, 0.097),
-          new THREE.Vector3(side * 0.034, 0.184, 0.101),
-          new THREE.Vector3(side * 0.046, 0.180, 0.095)
+          new THREE.Vector3(side * 0.020, 0.184, 0.087),
+          new THREE.Vector3(side * 0.032, 0.187, 0.091),
+          new THREE.Vector3(side * 0.044, 0.183, 0.085)
         ]);
-        const lashRim = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lashCurve, 8, 0.0014, 5, false)), lashMat);
-        headPivot.add(lashRim);
+        headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lashCurve, 8, 0.0014, 5, false)), lashMat));
 
-        // Delicate Arched Eyebrow cleanly above eye socket
         const browCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.019, 0.195, 0.096),
-          new THREE.Vector3(side * 0.035, 0.201, 0.094),
-          new THREE.Vector3(side * 0.052, 0.195, 0.085)
+          new THREE.Vector3(side * 0.018, 0.197, 0.086),
+          new THREE.Vector3(side * 0.033, 0.202, 0.085),
+          new THREE.Vector3(side * 0.049, 0.196, 0.078)
         ]);
-        const brow = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(browCurve, 10, 0.0022, 6, false)), lashMat);
-        headPivot.add(brow);
+        headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(browCurve, 10, 0.0019, 6, false)), lashMat));
 
-        // Soft Ear
-        const ear = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.018, 8, 8)), facePlainMat);
-        ear.scale.set(0.45, 1.15, 0.75); ear.position.set(side * 0.090, 0.165, -0.005);
+        const ear = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.017, 8, 8)), facePlainMat);
+        ear.scale.set(0.45, 1.15, 0.75); ear.position.set(side * 0.086, 0.169, -0.006);
         headPivot.add(ear);
 
-        // Forehead Swept Bangs + Temple Waves hugging the scalp/temples seamlessly with zero bald strip
-        const bangCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.004, 0.268, 0.072),
-          new THREE.Vector3(side * 0.048, 0.246, 0.084),
-          new THREE.Vector3(side * 0.078, 0.212, 0.056),
-          new THREE.Vector3(side * 0.080, 0.155, -0.015),
-          new THREE.Vector3(side * 0.025, 0.152, -0.102)
+        // Multi-Strand Layered Hairline: Upper Forehead Parting Sweep + Cheek-Framing Whisper Lock
+        const bangMain = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.002, 0.274, 0.068),
+          new THREE.Vector3(side * 0.044, 0.252, 0.080),
+          new THREE.Vector3(side * 0.076, 0.214, 0.052),
+          new THREE.Vector3(side * 0.082, 0.156, -0.018),
+          new THREE.Vector3(side * 0.026, 0.154, -0.098)
         ]);
-        const bangWave = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangCurve, 16, 0.018, 8, false)), hairMat);
-        headPivot.add(bangWave);
+        headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangMain, 16, 0.019, 8, false)), hairMat));
+
+        const cheekWisp = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.054, 0.240, 0.068),
+          new THREE.Vector3(side * 0.076, 0.192, 0.048),
+          new THREE.Vector3(side * 0.072, 0.138, 0.028),
+          new THREE.Vector3(side * 0.056, 0.104, 0.014)
+        ]);
+        headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(cheekWisp, 12, 0.009, 6, false)), hairMat));
       }
 
-      // Sculpted Hair Crown + Smooth Back Occiput covering upper temples seamlessly above forehead hairline
-      const hairCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.121, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52)), hairMat);
-      hairCap.scale.set(0.89, 1.03, 0.98); hairCap.rotation.x = -0.19; hairCap.position.set(0, 0.195, -0.008);
-      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.108, 16, 12)), hairMat);
-      hairBack.scale.set(0.86, 0.98, 0.88); hairBack.position.set(0, 0.175, -0.032);
+      const hairCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.114, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.54)), hairMat);
+      hairCap.scale.set(0.87, 1.04, 0.99); hairCap.rotation.x = -0.18; hairCap.position.set(0, 0.200, -0.006);
+      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.104, 18, 14)), hairMat);
+      hairBack.scale.set(0.86, 1.00, 0.88); hairBack.position.set(0, 0.180, -0.030);
 
-      // Two-Joint Articulated Sculpted Wavy Ponytail (-Z) with seamless upper->lower overlap
-      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.155, -0.112);
-      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.032, 0.0085, 8, 16)), mats.gold);
+      // Gap-Free Articulated 2-Segment Wavy Ponytail (-Z) with internal overlapping joint sphere
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.158, -0.106);
+      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.031, 0.008, 8, 16)), mats.gold);
       const upperTailPts = [
-        new THREE.Vector2(0.026, 0.00),
-        new THREE.Vector2(0.046, -0.05),
-        new THREE.Vector2(0.052, -0.13),
-        new THREE.Vector2(0.041, -0.21)
+        new THREE.Vector2(0.024, 0.00), new THREE.Vector2(0.045, -0.05),
+        new THREE.Vector2(0.044, -0.12), new THREE.Vector2(0.034, -0.18)
       ];
       const upperTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(upperTailPts, 14)), hairMat);
-      upperTail.scale.set(1.04, 1.0, 0.78); upperTail.rotation.x = -0.26; upperTail.position.set(0, -0.01, -0.02);
+      upperTail.scale.set(1.06, 1.0, 0.78); upperTail.rotation.x = -0.22; upperTail.position.set(0, -0.005, -0.015);
 
-      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.195, -0.068);
+      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.155, -0.052);
+      const jointLock = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.026, 10, 8)), hairMat);
+      jointLock.scale.set(0.92, 1.35, 0.72);
       const lowerTailPts = [
-        new THREE.Vector2(0.040, 0.01),
-        new THREE.Vector2(0.036, -0.09),
-        new THREE.Vector2(0.022, -0.18),
-        new THREE.Vector2(0.004, -0.25)
+        new THREE.Vector2(0.032, 0.025), new THREE.Vector2(0.033, -0.06),
+        new THREE.Vector2(0.021, -0.15), new THREE.Vector2(0.003, -0.23)
       ];
       const lowerTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(lowerTailPts, 12)), hairMat);
-      lowerTail.scale.set(1.0, 1.0, 0.72); lowerTail.rotation.x = -0.18;
-      tailMidPivot.add(lowerTail);
+      lowerTail.scale.set(1.0, 1.0, 0.74); lowerTail.rotation.x = -0.14;
+      tailMidPivot.add(jointLock, lowerTail);
       tailPivot.add(hairClasp, upperTail, tailMidPivot);
 
       headPivot.add(neck, cranium, noseBridge, noseTip, upperLip, lowerLip, hairCap, hairBack, tailPivot);
       spine.add(headPivot);
 
-      // Jointed Contoured Arms & Sculpted Feminine Hands (palm + tapered fingers + thumb)
+      // Jointed Contoured Arms & Sculpted Hands (Natural tailored coat shoulder blend, no ball-joint bulge)
       const makeArm = (side) => {
-        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.172, 0.455, 0);
-        shoulder.rotation.z = side * 0.075;
-        shoulder.add(new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10)), coatMat));
-        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.040, 0.033, 0.25, 12)), coatMat); upper.position.y = -0.125;
-        const elbowJoint = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.033, 10, 8)), coatMat); elbowJoint.position.y = -0.25;
+        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.148, 0.436, 0);
+        shoulder.rotation.z = side * 0.085;
+        const shCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.040, 12, 10)), coatMat);
+        shCap.scale.set(0.86, 1.04, 0.86);
+        shoulder.add(shCap);
+        const upper = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.039, 0.032, 0.25, 12)), coatMat); upper.position.y = -0.125;
+        const elbowJoint = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.032, 10, 8)), coatMat); elbowJoint.position.y = -0.25;
         const elbow = new THREE.Group(); elbow.position.y = -0.25;
-        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.027, 0.21, 12)), coatMat); forearm.position.y = -0.105;
-        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.034, 0.036, 12)), scarfMat); cuff.position.y = -0.195;
+        const forearm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.031, 0.026, 0.21, 12)), coatMat); forearm.position.y = -0.105;
+        const cuff = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.031, 0.033, 0.036, 12)), scarfMat); cuff.position.y = -0.195;
 
         const handGrp = new THREE.Group(); handGrp.position.y = -0.228;
-        const wrist = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.021, 0.024, 0.026, 8)), facePlainMat);
-        const palm = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.027, 10, 8)), facePlainMat);
+        const wrist = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.020, 0.023, 0.026, 8)), facePlainMat);
+        const palm = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.026, 10, 8)), facePlainMat);
         palm.scale.set(0.65, 1.15, 0.95); palm.position.y = -0.024;
-        const fingers = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.018, 0.011, 0.052, 8)), facePlainMat);
-        fingers.scale.set(0.68, 1.0, 0.92); fingers.position.y = -0.058;
-        const thumb = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.008, 0.006, 0.032, 6)), facePlainMat);
-        thumb.position.set(0, -0.025, 0.022); thumb.rotation.x = 0.55;
+        const fingers = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.017, 0.011, 0.050, 8)), facePlainMat);
+        fingers.scale.set(0.68, 1.0, 0.92); fingers.position.y = -0.056;
+        const thumb = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.0075, 0.0055, 0.030, 6)), facePlainMat);
+        thumb.position.set(0, -0.024, 0.021); thumb.rotation.x = 0.55;
         handGrp.add(wrist, palm, fingers, thumb);
 
         elbow.add(forearm, cuff, handGrp); shoulder.add(upper, elbowJoint, elbow); spine.add(shoulder);
@@ -1918,17 +2231,13 @@
       const leftArm = makeArm(-1), rightArm = makeArm(1);
       pelvis.add(spine);
 
-      // Anatomically Contoured Legs (Thigh -> Knee -> Calf -> Fitted Knee-High Leather Boots)
+      // Anatomically Contoured Legs, Boots & Articulated Ankle Foot Pivot (Exact y = 0.000 ground contact!)
       const thighPts = [
-        new THREE.Vector2(0.047, -0.39),
-        new THREE.Vector2(0.056, -0.20),
-        new THREE.Vector2(0.070, 0.00)
+        new THREE.Vector2(0.047, -0.39), new THREE.Vector2(0.056, -0.20), new THREE.Vector2(0.070, 0.00)
       ];
       const thighGeo = this.trackGeom(new THREE.LatheGeometry(thighPts, 14));
       const calfPts = [
-        new THREE.Vector2(0.034, -0.34),
-        new THREE.Vector2(0.049, -0.16),
-        new THREE.Vector2(0.046, 0.00)
+        new THREE.Vector2(0.034, -0.33), new THREE.Vector2(0.049, -0.15), new THREE.Vector2(0.046, 0.00)
       ];
       const calfGeo = this.trackGeom(new THREE.LatheGeometry(calfPts, 14));
 
@@ -1939,25 +2248,30 @@
         const knee = new THREE.Group(); knee.position.y = -0.39;
         const shin = new THREE.Mesh(calfGeo, trouserMat);
 
-        // Sleek Fitted Mid-Calf Riding Boot (+Z toe, modest block heel)
-        const bootShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.040, 0.24, 14)), leatherMat);
-        bootShaft.position.y = -0.26;
+        const bootShaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.048, 0.042, 0.24, 14)), leatherMat);
+        bootShaft.position.y = -0.245;
         const bootCuff = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.048, 0.008, 6, 14)), leatherMat);
-        bootCuff.rotation.x = Math.PI * 0.5; bootCuff.position.y = -0.142;
-        const vamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10)), leatherMat);
-        vamp.scale.set(0.92, 0.80, 1.85); vamp.position.set(0, -0.395, 0.038);
-        const heel = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.034, 0.032, 0.032, 10)), soleMat);
-        heel.position.set(0, -0.415, -0.015);
-        const sole = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 0.016, 12)), soleMat);
-        sole.scale.set(0.95, 1, 2.05); sole.position.set(0, -0.422, 0.038);
+        bootCuff.rotation.x = Math.PI * 0.5; bootCuff.position.y = -0.132;
 
-        knee.add(shin, bootShaft, bootCuff, vamp, heel, sole);
+        // Articulated Ankle Joint + Overlapping Leather Sleeve (zero exposed gap at any bend!)
+        const ankle = new THREE.Group(); ankle.position.set(0, -0.355, 0);
+        const ankleCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 12, 10)), leatherMat);
+        ankleCap.scale.set(0.95, 1.05, 1.05);
+        const vamp = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10)), leatherMat);
+        vamp.scale.set(0.92, 0.80, 1.85); vamp.position.set(0, -0.046, 0.038);
+        const heel = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.034, 0.032, 0.034, 10)), soleMat);
+        heel.position.set(0, -0.068, -0.015);
+        const sole = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.042, 0.042, 0.016, 12)), soleMat);
+        sole.scale.set(0.95, 1, 2.05); sole.position.set(0, -0.077, 0.038);
+        ankle.add(ankleCap, vamp, heel, sole);
+
+        knee.add(shin, bootShaft, bootCuff, ankle);
         hip.add(thigh, kneeJoint, knee); pelvis.add(hip);
-        return { hip, knee };
+        return { hip, knee, ankle };
       };
       const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-      const heroLight = new THREE.PointLight(0xfff1e0, 0.24, 10, 1.5); heroLight.position.set(0.55, 1.98, 1.05);
+      const heroLight = new THREE.PointLight(0xfff1e0, 0.14, 10, 1.5); heroLight.position.set(0.55, 1.98, 1.05);
       g.add(pelvis, heroLight);
 
       this.playerGroup = g;
@@ -2056,7 +2370,7 @@
 
     enter() {
       this.active = true; this.cityGroup.visible = true; this.playerGroup.visible = true;
-      this.playerPos.set(3.4, 0.72, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22;
+      this.playerPos.set(3.4, 0.75, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22;
       const hud = document.getElementById('stationExploreHud'); if (hud) hud.hidden = false;
       this.startOceanAmbience(); this.updateExplorerHUD(); this.snapExplorerCamera();
     }
@@ -2071,7 +2385,7 @@
     }
 
     closeOverlays() {
-      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay']) {
+      for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay']) {
         const el = document.getElementById(id); if (el) el.hidden = true;
       }
       if (this.libraryState && this.libraryState.tomeNodes) {
@@ -2103,10 +2417,12 @@
       // Location 2 Reset
       this.guardianState.qualitiesFound = [false, false, false, false, false, false];
       this.guardianState.awakened = false; this.guardianState.playingSeq = false;
+      this.guardianState.seqPhase = 'idle'; this.guardianState.seqTimer = 0;
+      this.guardianState.blessingUnlocked = false;
       for (const q of this.guardianState.qualityNodes) q.mat.emissiveIntensity = 0.18;
       if (this.guardianState.heartMat) this.guardianState.heartMat.emissiveIntensity = 0.06;
       if (this.guardianState.rightArmPivot) { this.guardianState.rightArmPivot.rotation.x = 0.15; this.guardianState.rightArmPivot.rotation.z = 0.08; }
-      if (this.guardianState.leftArmPivot) { this.guardianState.leftArmPivot.rotation.x = -0.10; }
+      if (this.guardianState.leftArmPivot) { this.guardianState.leftArmPivot.rotation.x = -0.10; this.guardianState.leftArmPivot.rotation.z = 0; }
       if (this.guardianState.lanternMat) this.guardianState.lanternMat.emissiveIntensity = 0.18;
       for (const mm of this.guardianState.mantleMats) mm.emissiveIntensity = 0.18;
       for (const lp of this.guardianState.laurelPetals) lp.rotation.z = -0.15;
@@ -2116,12 +2432,29 @@
       if (this.guardianState.eyeLight) this.guardianState.eyeLight.intensity = 0;
       if (this.guardianState.holoGroup) this.guardianState.holoGroup.visible = false;
       if (this.guardianState.haloGroup) this.guardianState.haloGroup.visible = false;
+      if (this.guardianState.beamGroup) this.guardianState.beamGroup.visible = false;
+      if (this.guardianState.beamMat) this.guardianState.beamMat.opacity = 0;
+      if (this.guardianState.lightManGroup) this.guardianState.lightManGroup.visible = false;
+      if (this.guardianState.lightManMat) this.guardianState.lightManMat.opacity = 0.96;
+      if (this.guardianState.lightManSparkleMat) this.guardianState.lightManSparkleMat.opacity = 0;
+      if (this.guardianState.handSparkMesh) this.guardianState.handSparkMesh.material.opacity = 0;
+      for (const gn of this.guardianState.glitterNodes) {
+        gn.node.visible = false; gn.oMat.opacity = 0; gn.sprMat.opacity = 0;
+      }
+      if (this.guardianState.glitterLineSegments) {
+        this.guardianState.glitterLineSegments.visible = false;
+        this.guardianState.glitterLineSegments.geometry.setDrawRange(0, 0);
+      }
+      if (this.guardianState.glitterLineMat) this.guardianState.glitterLineMat.opacity = 0;
 
       // Location 3 Reset
       this.libraryState.tomesRead = [false, false, false, false, false, false];
+      this.libraryState.crystalsRaised = [false, false, false, false, false, false];
       this.libraryState.clueUnlocked = false; this.libraryState.activeTomeIdx = -1;
       for (const tn of this.libraryState.tomeNodes) {
-        tn.isOpen = false; tn.openT = 0; tn.book.glowMat.emissiveIntensity = 0.18;
+        tn.isOpen = false; tn.openT = 0; tn.crystalActive = false; tn.crystalT = 0;
+        if (tn.crystalGrp) { tn.crystalGrp.visible = false; tn.crystalGrp.position.y = tn.crystalBaseY; }
+        tn.book.glowMat.emissiveIntensity = 0.18;
         tn.book.frontPivot.rotation.z = 0; tn.book.leafPivot.rotation.z = 0;
         tn.book.grp.position.y = tn.baseY;
       }
@@ -2175,9 +2508,17 @@
       for (const pr of this.bellState.pulseRings) { pr.active = false; pr.mat.opacity = 0; }
 
       // Sanctuary Hub Reset
-      this.hubState.cityIllumT = 0;
+      this.hubState.activated = [false, false, false, false, false, false];
+      this.hubState.pillarActivT = [0, 0, 0, 0, 0, 0];
+      this.hubState.seqActive = false; this.hubState.seqT = 0; this.hubState.noteRevealed = false;
+      this.hubState.glowIntensity = 0; this.hubState.cityIllumT = 0;
       if (this.hubState.orbitSymbolsGroup) this.hubState.orbitSymbolsGroup.visible = false;
-      for (const po of this.hubState.pillarOrbs) po.mat.emissiveIntensity = 0.18;
+      if (this.hubState.floatingNoteMesh) { this.hubState.floatingNoteMesh.visible = false; this.hubState.floatingNoteMesh.position.y = 0; }
+      if (this.hubState.auraMesh) this.hubState.auraMesh.material.opacity = 0;
+      if (this.hubState.r1Mat) { this.hubState.r1Mat.emissive.setHex(0x000000); this.hubState.r1Mat.emissiveIntensity = 0; }
+      if (this.hubState.r2Mat) { this.hubState.r2Mat.emissive.setHex(0x5c3a08); this.hubState.r2Mat.emissiveIntensity = 0.18; }
+      for (const sm of this.hubState.streamMats) { sm.color.setHex(0x2a526e); sm.emissive.setHex(0x0c4a6e); sm.emissiveIntensity = 0.18; }
+      for (const po of this.hubState.pillarOrbs) { po.mat.emissive.setHex(0x0c4a6e); po.mat.emissiveIntensity = 0.18; po.orb.position.y = po.baseY; }
       for (const cm of this.conduitMats) { cm.color.setHex(0x2a526e); cm.emissive.setHex(0x0c4a6e); cm.emissiveIntensity = 0.18; }
     }
 
@@ -2194,14 +2535,30 @@
 
       const canvas = this.engine.renderer && this.engine.renderer.domElement;
       if (canvas) {
-        this._onCanvasDown = (e) => { if (!this.active) return; this.isDraggingLook = true; this.lookPointerId = e.pointerId; this.lastLook = { x: e.clientX, y: e.clientY }; };
+        this._raycaster = new THREE.Raycaster();
+        this._ptrNdc = new THREE.Vector2();
+        this._downPos = { x: 0, y: 0 };
+        this._onCanvasDown = (e) => {
+          if (!this.active) return;
+          this.isDraggingLook = true; this.lookPointerId = e.pointerId;
+          this.lastLook = { x: e.clientX, y: e.clientY };
+          this._downPos = { x: e.clientX, y: e.clientY };
+        };
         this._onCanvasMove = (e) => {
           if (!this.active || !this.isDraggingLook) return;
           if (this.lookPointerId !== null && e.pointerId !== this.lookPointerId) return;
           const dx = e.clientX - this.lastLook.x, dy = e.clientY - this.lastLook.y; this.lastLook = { x: e.clientX, y: e.clientY };
           this.camYaw -= dx * 0.0062; this.camPitch = Math.max(-0.08, Math.min(0.65, this.camPitch + dy * 0.0048));
         };
-        this._onCanvasUp = (e) => { if (this.lookPointerId === e.pointerId) { this.isDraggingLook = false; this.lookPointerId = null; } };
+        this._onCanvasUp = (e) => {
+          if (this.lookPointerId === e.pointerId) {
+            this.isDraggingLook = false; this.lookPointerId = null;
+            if (this.active && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
+              const dist = Math.hypot(e.clientX - this._downPos.x, e.clientY - this._downPos.y);
+              if (dist < 7) this.handleCanvasTap(e.clientX, e.clientY);
+            }
+          }
+        };
         canvas.addEventListener('pointerdown', this._onCanvasDown); window.addEventListener('pointermove', this._onCanvasMove); window.addEventListener('pointerup', this._onCanvasUp);
       }
 
@@ -2233,48 +2590,132 @@
       on('btnToggleAudio', () => this.toggleAudioMute());
       on('btnToggleJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) { j.hidden = !j.hidden; this.renderJournal(); } });
       on('btnCloseJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) j.hidden = true; });
+      on('btnCloseHubNote', () => this.closeHubPersonalNote());
+      on('btnCloseHubNoteX', () => this.closeHubPersonalNote());
+      on('btnCloseGuardianBlessing', () => this.closeGuardianBlessing());
+      on('btnCloseGuardianBlessingX', () => this.closeGuardianBlessing());
+    }
+
+    handleCanvasTap(clientX, clientY) {
+      if (!this._raycaster || !this.interactiveClickables || !this.interactiveClickables.length) return;
+      const rect = this.engine.renderer.domElement.getBoundingClientRect();
+      this._ptrNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      this._ptrNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      this._raycaster.setFromCamera(this._ptrNdc, this.camera);
+      const hits = this._raycaster.intersectObjects(this.interactiveClickables, false);
+      if (!hits || !hits.length) return;
+      const meta = hits[0].object && hits[0].object.userData && hits[0].object.userData.clickAction;
+      if (!meta) return;
+      if (meta.type === 'library_tome') {
+        const tome = this.libraryState.tomeNodes[meta.index];
+        if (tome && Math.hypot(this.playerPos.x - tome.wx, this.playerPos.z - tome.wz) < 5.2 && Math.abs(this.playerPos.y - tome.wy) < 2.8) {
+          this.inspectLibraryTome(tome);
+        } else if (tome) {
+          this.showFeedback('Step a little closer to the book podium to open it.');
+        }
+      } else if (meta.type === 'library_crystal') {
+        const tome = this.libraryState.tomeNodes[meta.index];
+        if (tome && tome.crystalActive && Math.hypot(this.playerPos.x - tome.wx, this.playerPos.z - tome.wz) < 5.8 && Math.abs(this.playerPos.y - tome.wy) < 2.8) {
+          this.touchLibraryCrystal(tome);
+        }
+      } else if (meta.type === 'guardian_quality') {
+        const q = this.guardianState.qualityNodes[meta.index];
+        if (q && Math.hypot(this.playerPos.x - q.wx, this.playerPos.z - q.wz) < 5.0) {
+          this.activateGuardianQuality(q);
+        } else if (q) {
+          this.showFeedback(`Walk closer to the ${q.name} pillar around the Guardian.`);
+        }
+      }
     }
 
     // ------------------------------------------------------------------------
     // 15. FLOOR HEIGHT (Stairs, Mezzanine, Terraces & Bridges) & COLLISIONS
     // ------------------------------------------------------------------------
-    computeFloorHeight(x, z) {
-      // Station Platform & Entry Steps
-      if (x <= 16.4) return 0.72;
-      if (x < 21.8 && z > -18.2 && z < -7.0) return 0.72 - ((x - 16.4) / 5.4) * 1.92;
-      // Coral Stepped Approach Bridge
+    sampleFootprintFloorHeight(x, z, curY = this.playerPos.y) {
+      const c = this.computeFloorHeight(x, z, curY);
+      const rad = 0.24;
+      let best = c;
+      const offsets = [[rad, 0], [-rad, 0], [0, rad], [0, -rad]];
+      for (const [ox, oz] of offsets) {
+        const sy = this.computeFloorHeight(x + ox, z + oz, curY);
+        // Step up smoothly onto stairs/ledges within natural 0.85m step height without snapping onto high ceilings
+        if (sy > best && sy - curY <= 0.85) best = sy;
+      }
+      return best;
+    }
+
+    computeFloorHeight(x, z, curY = this.playerPos.y) {
+      // Station Platform & Entry Steps (deskTop top = 0.75)
+      if (x <= 16.4) return 0.75;
+      if (x < 21.8 && z > -18.2 && z < -7.0) {
+        const s = Math.max(0, Math.min(5, Math.floor((x - 16.4) / 0.90)));
+        return Math.max(-1.20, 0.75 - ((s + 0.5) / 6) * 1.95);
+      }
+
+      // Location 2 Guardian Outer Circular Step Rim (step1 top = -0.48)
+      if (Math.hypot(x - 47.0, z - (-30.0)) <= 5.55) return -0.48;
+
+      // Location 3 Library East Staircase (discrete riser-top envelope!), Full Mezzanine & West Reading Wing (lx=86, lz=-30)
+      if (x >= 93.4 && x <= 96.5 && z <= -25.35 && z >= -33.3) {
+        const stepIdx = Math.max(0, Math.min(8, Math.floor((-25.35 - z) / 0.88)));
+        return -0.72 + ((stepIdx + 1) / 9) * (3.875 - 0.48);
+      }
+      if (curY > 1.2) {
+        // Main Full-Width Upper Mezzanine (x = 74.9..97.1, z = -38.2..-33.0) + West Reading Wing (x = 74.9..78.9, z = -33.0..-24.8)
+        if (x >= 74.8 && x <= 97.4 && z >= -38.4 && z <= -32.8) return 2.68;
+        if (x >= 74.8 && x <= 79.1 && z >= -33.2 && z <= -24.7) return 2.68;
+      }
+      if (x >= 73.5 && x <= 98.5 && z >= -39.5 && z <= -20.5) return -0.72;
+
+      // Location 4 Coral Stepped Approach Bridge, 3-Tier Reef Terraces & Extending East Bridge
       if (x >= 44.4 && x <= 49.6 && z >= 9.0 && z <= 18.0) return -0.78;
-      // Coral Symphony Mid & High Reef Terraces
-      if (Math.hypot(x - 44.5, z - 26.5) < 7.2 && x < 49.0) return -0.52;
-      if (Math.hypot(x - 49.2, z - 30.2) < 4.2) return -0.22;
-      // Coral East Extending Stone Bridge
+      if (Math.hypot(x - 49.2, z - 30.2) <= 4.35) return -0.23;
+      if (Math.hypot(x - 44.5, z - 26.5) <= 7.45) return -0.50;
+      if (Math.hypot(x - 47.0, z - 28.0) <= 13.4) return -0.895;
       if (x >= 62.5 && x <= 73.5 && z >= 25.0 && z <= 31.0 && this.coralState.passageOpened) return -0.88;
-      // Location 3 Library East Staircase & Upper Mezzanine Deck (lx=86, lz=-30)
-      if (x >= 93.0 && x <= 96.6 && z <= -25.2 && z >= -34.0) {
-        const t = Math.max(0, Math.min(1, (-25.2 - z) / 8.0));
-        return -1.20 + t * 3.88;
+
+      // Central Sanctuary Hub Multi-Tier Dais (64, 0)
+      const hubR = Math.hypot(x - 64.0, z);
+      if (hubR <= 5.35) return -0.43;
+      if (hubR <= 7.45) return -0.82;
+
+      // Location 5 Treasure Vault Daises
+      if (Math.hypot(x - 91.5, z - 26.2) <= 2.7) return -0.78;
+      if (Math.hypot(x - 90.0, z - 31.8) <= 1.8) return -0.68;
+
+      // Location 6 Bell Tower Base Plinth (-0.48), Flight 1, MidDeck (+0.88), Flight 2 & UpperDeck (+2.86)
+      if (x >= 99.6 && x <= 103.9 && z >= -3.7 && z <= -1.1) {
+        const s1 = Math.max(0, Math.min(4, Math.floor((x - 99.6) / 0.88)));
+        return -0.48 + ((s1 + 1) / 5) * (2.075 - 0.72);
       }
-      if (x >= 75.0 && x <= 96.6 && z >= -38.4 && z <= -32.4 && this.playerPos.y > 0.9) return 2.68;
-      // Location 6 Bell Tower 2-Tier Staircase & Galleries (bx=104, bz=0)
-      if (x >= 99.4 && x <= 104.0 && z >= -4.2 && z <= -1.3) {
-        const t = Math.max(0, Math.min(1, (x - 99.4) / 4.4));
-        return -1.20 + t * 2.08;
+      if (x >= 103.2 && x <= 108.0 && z >= -4.2 && z <= -0.6 && curY > 0.20) return 0.88;
+      if (x >= 104.2 && x <= 107.4 && z > -1.0 && z <= 1.8 && curY > 0.20) {
+        const s2 = Math.max(0, Math.min(4, Math.floor((z + 1.0) / 0.56)));
+        return 0.88 + ((s2 + 1) / 5) * (4.06 - 2.075);
       }
-      if (x >= 103.2 && x <= 108.0 && z >= -4.4 && z <= -1.2 && this.playerPos.y > -0.15) return 0.88;
-      if (x >= 103.8 && x <= 107.6 && z > -1.2 && z <= 2.2 && this.playerPos.y > 0.1) {
-        const t = Math.max(0, Math.min(1, (z + 1.2) / 3.2));
-        return 0.88 + t * 1.98;
+      if (x >= 99.2 && x <= 108.0 && z >= 0.0 && z <= 4.3 && curY > 1.75) return 2.86;
+      if (x >= 97.6 && x <= 110.4 && z >= -6.4 && z <= 6.4) return -0.48;
+
+      // Bronze-Curbed Stone Causeways (top y = -1.09 so boots rest cleanly atop!)
+      if (Math.abs(x - 64.0) <= 2.3 && (Math.abs(z + 14.0) <= 9.0 || Math.abs(z - 14.0) <= 9.0)) return -1.09;
+      if (x >= 69.0 && x <= 98.0 && Math.abs(z) <= 2.6) return -1.09;
+      {
+        const dx = x - 36.5, dz = z + 6.3;
+        const c = Math.cos(0.58), s = Math.sin(0.58);
+        const rx = dx * c - dz * s, rz = dx * s + dz * c;
+        if (Math.abs(rx) <= 9.0 && Math.abs(rz) <= 2.2) return -1.09;
       }
-      if (x >= 99.2 && x <= 108.0 && z >= 0.0 && z <= 4.4 && this.playerPos.y > 1.7) return 2.86;
+
       return -1.20;
     }
 
     resolveCollisions(pos) {
       const r = this.playerRadius;
       pos.x = Math.max(2.6, Math.min(111.5, pos.x)); pos.z = Math.max(-39.8, Math.min(39.8, pos.z));
-      for (let pass = 0; pass < 2; pass++) {
+      for (let pass = 0; pass < 4; pass++) {
         for (let i = 0; i < this.colliders.length; i++) {
           const c = this.colliders[i]; if (!c.active) continue;
+          if (pos.y < (c.minY !== undefined ? c.minY : -99) || pos.y > (c.maxY !== undefined ? c.maxY : 99)) continue;
           if (c.type === 'circle') {
             const dx = pos.x - c.x, dz = pos.z - c.z, minD = c.r + r, dSq = dx * dx + dz * dz;
             if (dSq < minD * minD && dSq > 0.00001) {
@@ -2361,20 +2802,27 @@
           }
         }
       }
-      // Location 2: Guardian 6 Spatial Shrines
+      // Location 2: Guardian 6 Spatial Mood/Quality Pillars + Re-read Guardian Blessing
       if (!act) {
         for (const q of this.guardianState.qualityNodes) {
-          if (!this.guardianState.qualitiesFound[q.id] && Math.hypot(px - q.wx, pz - q.wz) < 2.6) {
-            act = { type: 'guardian_quality', quality: q, name: `Guardian Shrine · ${q.name}`, label: 'Channel quality into the Colossus' };
+          if (!this.guardianState.qualitiesFound[q.id] && Math.hypot(px - q.wx, pz - q.wz) < 2.65) {
+            act = { type: 'guardian_quality', quality: q, name: `Guardian Pillar · ${q.name}`, label: 'Channel blessing into the Colossus' };
             break;
           }
         }
+        if (!act && this.guardianState.blessingUnlocked && Math.hypot(px - 47.0, pz - (-22.0)) < 3.6) {
+          act = { type: 'guardian_blessing', name: 'Six Connected Lights · Guardian Promise', label: 'Read the Light Man’s message again' };
+        }
       }
-      // Location 3: Library 6 Physical 3D Openable Tomes (Ground + Mezzanine height-aware!)
+      // Location 3: Library 6 Floating Memory Crystals (Priority if crystal risen) + 6 Physical 3D Openable Tomes
       if (!act) {
         for (const t of this.libraryState.tomeNodes) {
-          if (Math.hypot(px - t.wx, pz - t.wz) < 2.6 && Math.abs(py - t.wy) < 2.2) {
-            act = { type: 'library_tome', tome: t, name: t.title, label: this.libraryState.tomesRead[t.id] ? 'Inspect 3D memory tome again' : 'Lift & open 3D memory tome' };
+          if (Math.hypot(px - t.wx, pz - t.wz) < 2.65 && Math.abs(py - t.wy) < 2.2) {
+            if (t.crystalActive && !this.libraryState.tomesRead[t.id]) {
+              act = { type: 'library_crystal', tome: t, name: `✦ Floating Crystal · Tome ${t.id + 1}`, label: 'Touch glowing crystal to read what it whispers' };
+            } else {
+              act = { type: 'library_tome', tome: t, name: t.title, label: t.crystalActive ? 'Touch floating crystal / tome again' : 'Open book to summon its floating crystal' };
+            }
             break;
           }
         }
@@ -2448,6 +2896,28 @@
           label: this.bellState.rung ? 'Toll the bronze bell again' : (ready ? 'Pull chain & awaken the Estelle Constellation' : 'Engage Mid-Landing Windlass first')
         };
       }
+      // Central Six Pillars & Golden Mechanism Note Reveal (0/6 -> 6/6)
+      if (!act && this.hubState && this.hubState.pillarOrbs) {
+        const litCount = this.hubState.activated.filter(Boolean).length;
+        for (const po of this.hubState.pillarOrbs) {
+          if (!this.hubState.activated[po.idx] && Math.hypot(px - po.wx, pz - po.wz) < 2.25) {
+            act = {
+              type: 'hub_pillar', index: po.idx,
+              meter: litCount / 6,
+              name: `Golden Pillar ${po.idx + 1} (${litCount}/6)`,
+              label: `Press E to awaken pillar (${litCount}/6 → ${litCount + 1}/6)`
+            };
+            break;
+          }
+        }
+        if (!act && this.hubState.noteRevealed && Math.hypot(px - 64.0, pz) < 3.6) {
+          act = {
+            type: 'hub_personal_note',
+            name: 'Central Mechanism · Commander’s Note',
+            label: 'Read the revealed personal message again'
+          };
+        }
+      }
       // Optional Pathway Inscriptions
       if (!act) {
         for (const pl of this.storyPlaques) {
@@ -2489,7 +2959,12 @@
       if (a.type === 'gate_valve') this.turnGateValve(a.valve);
       else if (a.type === 'gate_wheel') this.windGateWheel(a.index);
       else if (a.type === 'guardian_quality') this.activateGuardianQuality(a.quality);
-      else if (a.type === 'library_tome') this.inspectLibraryTome(a.tome);
+      else if (a.type === 'guardian_blessing') this.openGuardianBlessing();
+      else if (a.type === 'library_crystal') this.touchLibraryCrystal(a.tome);
+      else if (a.type === 'library_tome') {
+        if (a.tome.crystalActive && this.libraryState.tomesRead[a.tome.id]) this.touchLibraryCrystal(a.tome);
+        else this.inspectLibraryTome(a.tome);
+      }
       else if (a.type === 'coral_seal') this.activateCoralFormation(a.coral);
       else if (a.type === 'vault_seal') this.rotateVaultSeal(a.seal.id);
       else if (a.type === 'main_treasure') {
@@ -2506,6 +2981,8 @@
       else if (a.type === 'bell_chain_lock') this.releaseBellChain(a.chain.id);
       else if (a.type === 'bell_windlass') this.engageBellWindlass();
       else if (a.type === 'bell_tower') this.ringBellTower();
+      else if (a.type === 'hub_pillar') this.activateHubPillar(a.index);
+      else if (a.type === 'hub_personal_note') this.openHubPersonalNote();
       else if (a.type === 'story_plaque') { this.startInteractAnim('inspect', 0.65); this.showFeedback(`“${a.plaque.msg}”`, 5.5); }
       else if (a.type === 'board_train') this.engine.exitStationOne();
     }
@@ -2572,29 +3049,72 @@
       if (count >= 6) {
         this.guardianState.awakened = true;
         this.guardianState.playingSeq = true;
+        this.guardianState.seqPhase = 'spellcast';
         this.guardianState.seqTimer = 0;
         if (this.guardianState.holoGroup) this.guardianState.holoGroup.visible = true;
         if (this.guardianState.haloGroup) this.guardianState.haloGroup.visible = true;
+        if (this.guardianState.beamGroup) this.guardianState.beamGroup.visible = true;
+        // Position Estelle calmly facing the Guardian altar so she meets the descending Light Man!
+        this.playerPos.set(47.0, -1.20, -19.2);
+        this.playerYaw = Math.PI;
+        this.playerGroup.position.copy(this.playerPos);
+        this.playerGroup.rotation.y = this.playerYaw;
         this.progress.guardian = true;
         this.playHarmonicChord([220, 329.6, 440, 659.2]);
-        this.showFeedback(`${q.name} (6/6): ${q.msg}`);
+        this.showFeedback('All 6 Guardian Pillars awakened (6/6) — the Colossus begins weaving an ancient light ritual...', 5.0);
       } else {
-        this.showFeedback(`${q.name} (${count}/6): ${q.msg}`);
+        this.showFeedback(`${q.name} (${count}/6): ${q.msg}`, 5.5);
       }
       this.updateExplorerHUD();
     }
 
-    // --- Location 3: Library of Little Things (3D Hinged Tomes) ---
+    openGuardianBlessing() {
+      const ov = document.getElementById('guardianBlessingOverlay');
+      if (ov) ov.hidden = false;
+      this.guardianState.blessingUnlocked = true;
+      this.updateExplorerHUD();
+    }
+
+    closeGuardianBlessing() {
+      const ov = document.getElementById('guardianBlessingOverlay');
+      if (ov) ov.hidden = true;
+    }
+
+    // --- Location 3: Library of Little Things (Open Tome -> Floating Crystal -> Whisper) ---
     inspectLibraryTome(tome) {
-      this.startInteractAnim('inspect', 0.75);
-      this.libraryState.tomesRead[tome.id] = true;
+      this.startInteractAnim('inspect', 0.72);
       tome.book.glowMat.emissive.setHex(0xfbbf24); tome.book.glowMat.emissiveIntensity = 1.15;
       for (const tn of this.libraryState.tomeNodes) tn.isOpen = (tn.id === tome.id);
       this.libraryState.activeTomeIdx = tome.id;
       this.playStoneTurnSound(340 + tome.id * 45);
+      if (!tome.crystalActive) {
+        tome.crystalActive = true;
+        tome.crystalT = 0;
+        this.libraryState.crystalsRaised[tome.id] = true;
+        if (tome.crystalGrp) tome.crystalGrp.visible = true;
+        this.playHarmonicChord([523.25, 659.25, 783.99]);
+        this.showFeedback(`✦ A floating crystal rises above ${tome.title.split('·')[0].trim()} — click it or press E to read its whisper!`, 4.8);
+      } else {
+        this.touchLibraryCrystal(tome);
+      }
+      this.updateExplorerHUD();
+    }
+
+    touchLibraryCrystal(tome) {
+      if (!tome) return;
+      this.startInteractAnim('hand_seal', 0.72);
+      if (!tome.crystalActive) {
+        tome.crystalActive = true;
+        tome.crystalT = 1.0;
+        if (tome.crystalGrp) tome.crystalGrp.visible = true;
+      }
+      this.libraryState.tomesRead[tome.id] = true;
+      this.libraryState.activeTomeIdx = tome.id;
+      this.playHarmonicChord([587.33, 739.99, 880.0]);
+      if (tome.crystalMat) tome.crystalMat.emissiveIntensity = 1.85;
       if (this.libraryState.tomesRead.every(Boolean) && !this.progress.library) {
         this.libraryState.clueUnlocked = true; this.progress.library = true;
-        this.showFeedback('All 6 Memory Tomes Read — Vault Seal Clue: ☽ · ✦ · 〰');
+        this.showFeedback('All 6 Floating Crystals Awakened — Vault Seal Clue: ☽ · ✦ · 〰', 5.5);
       }
       this.renderMuralCard(tome);
       this.updateExplorerHUD();
@@ -2762,6 +3282,58 @@
       this.updateExplorerHUD();
     }
 
+    // --- Central Hub: Six Interactive Pillars (0/6..6/6) -> Glowing Mechanism & Note Reveal ---
+    activateHubPillar(idx) {
+      if (!this.hubState || idx < 0 || idx > 5 || this.hubState.activated[idx]) return;
+      this.hubState.activated[idx] = true;
+      this.startInteractAnim('hand_seal', 0.85);
+
+      const tones = [293.66, 329.63, 392.00, 440.00, 493.88, 587.33];
+      const f = tones[idx] || 392.0;
+      this.playHarmonicChord([f, f * 1.25, f * 1.5]);
+
+      const po = this.hubState.pillarOrbs[idx];
+      if (po) {
+        po.mat.emissive.setHex(0xfbbf24);
+        po.mat.emissiveIntensity = 1.15;
+      }
+      const sm = this.hubState.streamMats[idx];
+      if (sm) {
+        sm.color.setHex(0xe6b655);
+        sm.emissive.setHex(0xd97706);
+        sm.emissiveIntensity = 0.88;
+      }
+
+      const lit = this.hubState.activated.filter(Boolean).length;
+      if (lit >= 6) {
+        this.hubState.seqActive = true;
+        this.hubState.seqT = 0;
+        if (this.hubState.orbitSymbolsGroup) this.hubState.orbitSymbolsGroup.visible = true;
+        if (this.hubState.floatingNoteMesh) {
+          this.hubState.floatingNoteMesh.visible = true;
+          this.hubState.floatingNoteMesh.position.y = -0.2;
+        }
+        this.playHarmonicChord([261.63, 329.63, 392.00, 523.25, 659.25]);
+        this.showFeedback('Golden Pillars Awakened (6/6) — The Central Mechanism stirs to life!', 5.0);
+      } else {
+        this.showFeedback(`Golden Pillar ${idx + 1} awakened (${lit}/6) — ${6 - lit} remaining.`);
+      }
+      this.updateExplorerHUD();
+    }
+
+    openHubPersonalNote() {
+      const ov = document.getElementById('hubPersonalNoteOverlay');
+      if (ov) ov.hidden = false;
+      this.hubState.noteRevealed = true;
+      this.hubState.seqActive = false;
+      this.playHarmonicChord([329.63, 440.00, 523.25]);
+    }
+
+    closeHubPersonalNote() {
+      const ov = document.getElementById('hubPersonalNoteOverlay');
+      if (ov) ov.hidden = true;
+    }
+
     renderJournal() {
       const list = document.getElementById('journalList'); if (!list) return;
       const qDone = this.guardianState.qualitiesFound.filter(Boolean).length;
@@ -2784,15 +3356,16 @@
       const countEl = document.getElementById('sealCountText'); if (countEl) countEl.textContent = `${doneCount} / 6`;
       document.querySelectorAll('#cityMilestoneDots .seal-dot').forEach((d) => d.classList.toggle('awakened', !!this.progress[d.getAttribute('data-task')]));
 
-      // Sync Sanctuary Hub pillar lights (reflecting all 6 locations cleanly!)
-      const taskKeys = ['gate', 'guardian', 'library', 'coral', 'treasure', 'bell'];
+      // Keep Central Hub 6-pillar orbs strictly tied to individual pillar activations (0/6..6/6)
       if (this.hubState && this.hubState.pillarOrbs) {
         this.hubState.pillarOrbs.forEach((po, idx) => {
-          const done = !!this.progress[taskKeys[idx]];
-          po.mat.emissive.setHex(done ? 0xfbbf24 : 0x0c4a6e);
-          po.mat.emissiveIntensity = done ? 1.25 : 0.18;
+          const lit = !!this.hubState.activated[idx];
+          po.mat.emissive.setHex(lit ? 0xfbbf24 : 0x0c4a6e);
+          po.mat.emissiveIntensity = lit ? 1.15 : 0.18;
         });
-        if (this.hubState.orbitSymbolsGroup) this.hubState.orbitSymbolsGroup.visible = doneCount >= 6;
+        if (this.hubState.orbitSymbolsGroup) {
+          this.hubState.orbitSymbolsGroup.visible = this.hubState.activated.every(Boolean);
+        }
       }
 
       const strip = document.getElementById('exploreRelicStrip');
@@ -2872,44 +3445,193 @@
         this.gateState.bubblePts.material.opacity = 0;
       }
 
-      // Location 2: Progressive Guardian Anatomy Animations (#0..#5)
-      const gq = this.guardianState.qualitiesFound;
-      if (gq[0] && this.guardianState.heartCrystal) {
-        this.guardianState.heartCrystal.scale.setScalar(0.92 + Math.sin(elapsed * 3.8) * 0.08);
+      // Location 2: Progressive Guardian Anatomy, Spellcasting, Descending Stardust Light Man & 6 Connected Glitter Lights
+      const gs = this.guardianState;
+      const gq = gs.qualitiesFound;
+      if (gq[0] && gs.heartCrystal) {
+        gs.heartCrystal.scale.setScalar(0.92 + Math.sin(elapsed * 3.8) * 0.08);
       }
-      if (gq[1] && this.guardianState.rightArmPivot) {
-        this.guardianState.rightArmPivot.rotation.x += (-0.65 - this.guardianState.rightArmPivot.rotation.x) * Math.min(1, delta * 3.0);
-        this.guardianState.rightArmPivot.rotation.z += (-0.18 - this.guardianState.rightArmPivot.rotation.z) * Math.min(1, delta * 3.0);
-      }
-      if (gq[2] && this.guardianState.leftArmPivot) {
-        this.guardianState.leftArmPivot.rotation.x += (-0.82 - this.guardianState.leftArmPivot.rotation.x) * Math.min(1, delta * 3.0);
+      if (!gs.playingSeq) {
+        if (gq[1] && gs.rightArmPivot) {
+          gs.rightArmPivot.rotation.x += (-0.65 - gs.rightArmPivot.rotation.x) * Math.min(1, delta * 3.0);
+          gs.rightArmPivot.rotation.z += (-0.18 - gs.rightArmPivot.rotation.z) * Math.min(1, delta * 3.0);
+        }
+        if (gq[2] && gs.leftArmPivot) {
+          gs.leftArmPivot.rotation.x += (-0.82 - gs.leftArmPivot.rotation.x) * Math.min(1, delta * 3.0);
+        }
       }
       if (gq[4]) {
-        for (const lp of this.guardianState.laurelPetals) lp.rotation.z += (0.45 - lp.rotation.z) * Math.min(1, delta * 3.2);
+        for (const lp of gs.laurelPetals) lp.rotation.z += (0.45 - lp.rotation.z) * Math.min(1, delta * 3.2);
       }
-      if (this.guardianState.awakened) {
-        if (this.guardianState.headPivot) this.guardianState.headPivot.rotation.x += (0.14 - this.guardianState.headPivot.rotation.x) * Math.min(1, delta * 2.2);
-        for (const em of this.guardianState.eyes) em.emissiveIntensity += (1.6 - em.emissiveIntensity) * Math.min(1, delta * 1.5);
-        if (this.guardianState.eyeLight) this.guardianState.eyeLight.intensity += (1.9 - this.guardianState.eyeLight.intensity) * Math.min(1, delta * 1.5);
-        if (this.guardianState.haloGroup) this.guardianState.haloGroup.rotation.z += delta * 0.35;
-        if (this.guardianState.holoGroup) {
-          this.guardianState.holoGroup.rotation.y += delta * 0.9;
-          this.guardianState.holoGroup.children[0].rotation.x += delta * 1.2;
-          this.guardianState.holoGroup.children[1].rotation.z -= delta * 1.0;
-        }
-        if (this.guardianState.playingSeq) {
-          this.guardianState.seqTimer += delta;
-          if (this.guardianState.seqTimer >= 3.6) this.guardianState.playingSeq = false;
+      if (gs.awakened) {
+        if (gs.headPivot) gs.headPivot.rotation.x += (0.14 - gs.headPivot.rotation.x) * Math.min(1, delta * 2.2);
+        for (const em of gs.eyes) em.emissiveIntensity += (1.6 - em.emissiveIntensity) * Math.min(1, delta * 1.5);
+        if (gs.eyeLight) gs.eyeLight.intensity += (1.9 - gs.eyeLight.intensity) * Math.min(1, delta * 1.5);
+        if (gs.haloGroup) gs.haloGroup.rotation.z += delta * 0.45;
+        if (gs.holoGroup) {
+          gs.holoGroup.rotation.y += delta * 1.1;
+          gs.holoGroup.children[0].rotation.x += delta * 1.3;
+          gs.holoGroup.children[1].rotation.z -= delta * 1.1;
         }
       }
 
-      // Location 3: Physical 3D Hinged Tomes Opening + Page Fanning + Subtle Hover
+      if (gs.playingSeq) {
+        gs.seqTimer += delta;
+        const tSeq = gs.seqTimer;
+        const lmp = gs.lightManParts;
+
+        if (tSeq < 2.8) {
+          // PHASE 1: Guardian Spellcasting ("magic podra maari" weaving arms left & right) + Light Beam opens above
+          gs.seqPhase = 'spellcast';
+          const castW = Math.sin(tSeq * 5.2);
+          if (gs.rightArmPivot) {
+            gs.rightArmPivot.rotation.x = -1.18 + Math.sin(tSeq * 3.8) * 0.35;
+            gs.rightArmPivot.rotation.z = -0.35 + castW * 0.38;
+          }
+          if (gs.leftArmPivot) {
+            gs.leftArmPivot.rotation.x = -1.18 - Math.sin(tSeq * 3.8) * 0.35;
+            gs.leftArmPivot.rotation.z = 0.35 + castW * 0.38;
+          }
+          if (gs.beamMat) gs.beamMat.opacity = Math.min(0.16, (tSeq / 2.4) * 0.16);
+        } else if (tSeq < 5.2) {
+          // PHASE 2: Radiant Beam blazes; Golden Stardust Light Man descends & steps forward to Estelle
+          gs.seqPhase = 'light_descend';
+          const p = Math.max(0, Math.min(1, (tSeq - 2.8) / 2.4));
+          const sm = p * p * (3 - 2 * p);
+          if (gs.beamMat) gs.beamMat.opacity = 0.16 + Math.sin(tSeq * 4.0) * 0.03;
+          if (gs.lightManGroup) {
+            gs.lightManGroup.visible = true;
+            gs.lightManGroup.position.set(0, (1.0 - sm) * 5.6, 7.6 + sm * 1.85);
+            gs.lightManGroup.rotation.y = 0;
+          }
+          if (gs.lightManMat) gs.lightManMat.opacity = sm * 0.78;
+          if (lmp) {
+            lmp.lmPelvis.position.y = 0.95;
+            lmp.lmLeftLeg.hip.rotation.x = Math.sin(p * Math.PI * 3) * 0.32;
+            lmp.lmLeftLeg.knee.rotation.x = Math.max(0, -Math.cos(p * Math.PI * 3)) * 0.45;
+            lmp.lmRightLeg.hip.rotation.x = -Math.sin(p * Math.PI * 3) * 0.32;
+            lmp.lmRightLeg.knee.rotation.x = Math.max(0, Math.cos(p * Math.PI * 3)) * 0.45;
+            lmp.lmRightArm.sh.rotation.x = -0.15; lmp.lmLeftArm.sh.rotation.x = -0.15;
+          }
+          if (gs.rightArmPivot) gs.rightArmPivot.rotation.x += (-0.65 - gs.rightArmPivot.rotation.x) * Math.min(1, delta * 2.5);
+          if (gs.leftArmPivot) gs.leftArmPivot.rotation.x += (-0.82 - gs.leftArmPivot.rotation.x) * Math.min(1, delta * 2.5);
+        } else if (tSeq < 8.5) {
+          // PHASE 3: Golden Stardust Man kneels on one knee ("mutti pottu") and holds Estelle's hand!
+          gs.seqPhase = 'kneel_hold';
+          const p = Math.max(0, Math.min(1, (tSeq - 5.2) / 1.5));
+          const kEase = p * p * (3 - 2 * p);
+          if (gs.beamMat) gs.beamMat.opacity = Math.max(0.08, 0.16 - kEase * 0.06);
+          if (gs.lightManGroup) {
+            gs.lightManGroup.visible = true;
+            gs.lightManGroup.position.set(0, 0, 9.45);
+          }
+          if (lmp) {
+            lmp.lmPelvis.position.y = THREE.MathUtils.lerp(0.95, 0.56, kEase);
+            lmp.lmSpine.rotation.x = THREE.MathUtils.lerp(0, 0.14, kEase);
+            // Right leg kneels down gently; Left knee bends upright cleanly!
+            lmp.lmRightLeg.hip.rotation.x = THREE.MathUtils.lerp(0, 0.35, kEase);
+            lmp.lmRightLeg.knee.rotation.x = THREE.MathUtils.lerp(0, 1.38, kEase);
+            lmp.lmLeftLeg.hip.rotation.x = THREE.MathUtils.lerp(0, -1.15, kEase);
+            lmp.lmLeftLeg.knee.rotation.x = THREE.MathUtils.lerp(0, 1.25, kEase);
+            // Arms reach up gently to hold Estelle's right hand!
+            lmp.lmRightArm.sh.rotation.x = THREE.MathUtils.lerp(-0.15, -1.25, kEase);
+            lmp.lmRightArm.el.rotation.x = THREE.MathUtils.lerp(0, -0.35, kEase);
+            lmp.lmLeftArm.sh.rotation.x = THREE.MathUtils.lerp(-0.15, -1.05, kEase);
+            lmp.lmLeftArm.el.rotation.x = THREE.MathUtils.lerp(0, -0.45, kEase);
+          }
+          // Estelle extends her right hand forward so their hands gently clasp!
+          if (this.playerParts) {
+            this.playerParts.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(0, -0.82, kEase);
+            this.playerParts.rightArm.elbow.rotation.x = THREE.MathUtils.lerp(-0.18, -0.35, kEase);
+          }
+          if (gs.handSparkMesh) {
+            gs.handSparkMesh.position.set(0.06, 1.02, 10.05);
+            gs.handSparkMesh.material.opacity = kEase * (0.72 + Math.sin(tSeq * 6.5) * 0.18);
+            const scH = 0.52 + kEase * 0.25;
+            gs.handSparkMesh.scale.set(scH, scH, 1);
+          }
+        } else if (tSeq < 10.6) {
+          // PHASE 4: Light Man vanishes into golden sparkles -> 6 Floating Golden Lights rise in arc!
+          gs.seqPhase = 'dissolve_6lights';
+          const p = Math.max(0, Math.min(1, (tSeq - 8.5) / 2.1));
+          const sm = p * p * (3 - 2 * p);
+          if (gs.lightManMat) gs.lightManMat.opacity = Math.max(0, (1.0 - p * 1.35) * 0.96);
+          if (gs.lightManSparkleMat) gs.lightManSparkleMat.opacity = Math.sin(p * Math.PI) * 1.1;
+          if (gs.lightManGroup) {
+            gs.lightManGroup.position.y = sm * 1.15;
+            if (p > 0.85) gs.lightManGroup.visible = false;
+          }
+          if (gs.handSparkMesh) gs.handSparkMesh.material.opacity = Math.max(0, (1.0 - p * 2.0) * 0.8);
+          if (gs.beamMat) gs.beamMat.opacity = Math.max(0, (1.0 - p) * 0.22);
+          if (this.playerParts) {
+            this.playerParts.rightArm.shoulder.rotation.x = THREE.MathUtils.lerp(-0.82, 0, sm);
+          }
+          for (let i = 0; i < gs.glitterNodes.length; i++) {
+            const gn = gs.glitterNodes[i];
+            gn.node.visible = true;
+            gn.node.position.lerpVectors(new THREE.Vector3(0, 1.05, 9.6), gn.target, sm);
+            gn.oMat.opacity = Math.min(1.0, sm * 1.25);
+            gn.sprMat.opacity = Math.min(0.95, sm * 1.2);
+          }
+        } else if (tSeq < 12.9) {
+          // PHASE 5: Connect all 6 floating lights sequentially with luminous golden beams!
+          gs.seqPhase = 'connect_6lights';
+          const p = Math.max(0, Math.min(1, (tSeq - 10.6) / 2.3));
+          if (gs.lightManGroup) gs.lightManGroup.visible = false;
+          if (gs.beamGroup) gs.beamGroup.visible = false;
+          for (let i = 0; i < gs.glitterNodes.length; i++) {
+            const gn = gs.glitterNodes[i];
+            gn.node.visible = true;
+            gn.node.position.set(gn.target.x, gn.target.y + Math.sin(elapsed * 2.2 + i) * 0.12, gn.target.z);
+            gn.oMat.opacity = 1.0; gn.sprMat.opacity = 0.92;
+          }
+          if (gs.glitterLineSegments && gs.glitterLineMat) {
+            gs.glitterLineSegments.visible = true;
+            gs.glitterLineMat.opacity = Math.min(0.9, p * 1.4);
+            const activeVerts = Math.min(gs.glitterLineCount, Math.floor(p * 9.5) * 2);
+            gs.glitterLineSegments.geometry.setDrawRange(0, activeVerts);
+          }
+        } else {
+          // PHASE 6: Ritual Complete -> Reveal affectionate 4-line Guardian message & unlock re-reading!
+          gs.seqPhase = 'done';
+          gs.playingSeq = false;
+          for (let i = 0; i < gs.glitterNodes.length; i++) {
+            const gn = gs.glitterNodes[i];
+            gn.node.visible = true; gn.oMat.opacity = 1.0; gn.sprMat.opacity = 0.92;
+          }
+          if (gs.glitterLineSegments && gs.glitterLineMat) {
+            gs.glitterLineSegments.visible = true;
+            gs.glitterLineSegments.geometry.setDrawRange(0, gs.glitterLineCount);
+            gs.glitterLineMat.opacity = 0.88;
+          }
+          if (!gs.blessingUnlocked) {
+            this.openGuardianBlessing();
+          }
+        }
+      } else if (gs.blessingUnlocked && gs.glitterNodes.length) {
+        for (let i = 0; i < gs.glitterNodes.length; i++) {
+          const gn = gs.glitterNodes[i];
+          if (gn.node.visible) {
+            gn.node.position.y = gn.target.y + Math.sin(elapsed * 2.0 + i) * 0.12;
+          }
+        }
+      }
+
+      // Location 3: Physical 3D Hinged Tomes Opening + Page Fanning + Floating Luminous Crystal Animation
       for (const tn of this.libraryState.tomeNodes) {
         const tgt = tn.isOpen ? 1.0 : 0.0;
         tn.openT += (tgt - tn.openT) * Math.min(1, delta * 4.5);
         tn.book.frontPivot.rotation.z = tn.openT * 2.15;
         tn.book.leafPivot.rotation.z = tn.openT * (1.05 + Math.sin(elapsed * 2.6 + tn.id) * 0.14);
         tn.book.grp.position.y = tn.baseY + tn.openT * 0.24;
+        if (tn.crystalActive && tn.crystalGrp) {
+          tn.crystalGrp.visible = true;
+          tn.crystalT = Math.min(1.0, (tn.crystalT || 0) + delta * 1.4);
+          const easeC = tn.crystalT * tn.crystalT * (3 - 2 * tn.crystalT);
+          tn.crystalGrp.position.y = tn.crystalBaseY + easeC * 0.65 + Math.sin(elapsed * 2.6 + tn.id) * 0.09;
+          if (tn.crystalMesh) tn.crystalMesh.rotation.y += delta * 1.35;
+          if (tn.crystalHalo) tn.crystalHalo.rotation.z -= delta * 1.1;
+        }
       }
 
       // Location 4: Harmonic Coral Polyps Swelling + Kelp Veil Parting + Bridge Lowering
@@ -3019,17 +3741,58 @@
         if (this.bellState.constellationLineMat) this.bellState.constellationLineMat.opacity = this.bellState.constellationAlpha * 0.65;
       }
 
-      // Sanctuary Hub Dynamic Astrolabe Rotation Proportional to City Progress (0/6..6/6)
+      // Sanctuary Hub: Individual 6-Pillar Activation + Travelling Golden Ring Energy + Note Emergence
       if (this.hubState && this.hubState.astrolabeGroup) {
-        const doneCount = Object.values(this.progress).filter(Boolean).length;
-        const spd = 0.28 + doneCount * 0.22;
+        const litCount = this.hubState.activated.filter(Boolean).length;
+        for (let i = 0; i < 6; i++) {
+          const tgt = this.hubState.activated[i] ? 1.0 : 0.0;
+          this.hubState.pillarActivT[i] += (tgt - this.hubState.pillarActivT[i]) * Math.min(1, delta * 4.2);
+          const po = this.hubState.pillarOrbs[i];
+          if (po) {
+            const pt = this.hubState.pillarActivT[i];
+            po.orb.position.y = po.baseY + pt * 0.24 + (pt > 0.1 ? Math.sin(elapsed * 2.2 + i) * 0.06 * pt : 0);
+            po.orb.rotation.y += delta * (0.4 + pt * 1.4);
+          }
+        }
+
+        if (litCount >= 6) {
+          this.hubState.glowIntensity = Math.min(1.0, this.hubState.glowIntensity + delta * 0.42);
+        }
+        const g = this.hubState.glowIntensity;
+        const spd = 0.28 + litCount * 0.12 + g * 1.15;
         this.hubState.astrolabeGroup.rotation.y += delta * spd;
+
+        if (this.hubState.r1Mat) {
+          const pulse1 = Math.sin(elapsed * 3.4) * 0.25 + 0.75;
+          this.hubState.r1Mat.emissive.setHex(litCount >= 6 ? 0xd97706 : 0x3f2a08);
+          this.hubState.r1Mat.emissiveIntensity = (litCount / 6) * 0.25 + g * (0.85 * pulse1);
+        }
+        if (this.hubState.r2Mat) {
+          const pulse2 = Math.sin(elapsed * 3.4 - 1.2) * 0.28 + 0.72;
+          this.hubState.r2Mat.emissive.setHex(0xfbbf24);
+          this.hubState.r2Mat.emissiveIntensity = 0.18 + g * (1.25 * pulse2);
+        }
         if (this.hubState.spireOrb) {
-          this.hubState.spireOrb.material.emissive.setHex(doneCount >= 6 ? 0xfbbf24 : 0x0ea5e9);
-          this.hubState.spireOrb.material.emissiveIntensity = 0.25 + (doneCount / 6) * 0.95;
+          this.hubState.spireOrb.material.emissive.setHex(litCount >= 6 ? 0xfde68a : 0x0ea5e9);
+          this.hubState.spireOrb.material.emissiveIntensity = 0.22 + (litCount / 6) * 0.45 + g * 1.25;
+        }
+        if (this.hubState.auraMesh) {
+          this.hubState.auraMesh.material.opacity = g * (0.28 + Math.sin(elapsed * 3.0) * 0.08);
+          this.hubState.auraMesh.scale.setScalar(0.85 + g * 0.55);
+        }
+        if (this.hubState.floatingNoteMesh && this.hubState.floatingNoteMesh.visible) {
+          this.hubState.floatingNoteMesh.position.y = Math.min(0.65, -0.2 + g * 0.85) + Math.sin(elapsed * 2.0) * 0.05;
+          this.hubState.floatingNoteMesh.rotation.y += delta * 0.9;
         }
         if (this.hubState.orbitSymbolsGroup && this.hubState.orbitSymbolsGroup.visible) {
-          this.hubState.orbitSymbolsGroup.rotation.y += delta * 0.55;
+          this.hubState.orbitSymbolsGroup.rotation.y += delta * 0.75;
+        }
+
+        if (this.hubState.seqActive) {
+          this.hubState.seqT += delta;
+          if (this.hubState.seqT >= 2.35 && !this.hubState.noteRevealed) {
+            this.openHubPersonalNote();
+          }
         }
       }
 
@@ -3066,11 +3829,20 @@
     updatePlayerAndCamera(delta, elapsed) {
       if (!this.active) return;
 
-      // Cinematic Guardian Memory Camera
+      // Cinematic Guardian Spellcast -> Light Man -> Kneel & Hold Hand -> 6 Connected Glitter Lights Camera
       if (this.guardianState.playingSeq) {
-        this._vCamTarget.set(42.0, 4.4, -15.5).applyMatrix4(this.cityMatrix);
-        this._vLookTarget.set(47.0, 5.8, -28.0).applyMatrix4(this.cityMatrix);
-        const d = 1.0 - Math.exp(-3.4 * delta);
+        const ph = this.guardianState.seqPhase;
+        if (ph === 'spellcast') {
+          this._vCamTarget.set(41.5, 4.8, -14.2).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(47.0, 5.2, -26.8).applyMatrix4(this.cityMatrix);
+        } else if (ph === 'light_descend' || ph === 'kneel_hold') {
+          this._vCamTarget.set(44.2, 0.48, -17.5).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(47.0, -0.25, -20.6).applyMatrix4(this.cityMatrix);
+        } else {
+          this._vCamTarget.set(44.2, 1.35, -14.8).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(47.0, 1.15, -21.6).applyMatrix4(this.cityMatrix);
+        }
+        const d = 1.0 - Math.exp(-3.8 * delta);
         this.camCurrentWorld.lerp(this._vCamTarget, d); this.camLookWorld.lerp(this._vLookTarget, d);
         this.camera.position.copy(this.camCurrentWorld); this.camera.lookAt(this.camLookWorld);
         this.evaluateNearbyInteraction();
@@ -3105,52 +3877,96 @@
 
       const len = Math.hypot(inFwd, inStrafe);
       const isRun = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
-      const targetSpd = len > 0.08 ? (isRun ? 10.8 : 6.4) : 0.0;
-      this.moveSpeedCurrent += (targetSpd - this.moveSpeedCurrent) * Math.min(1, delta * 9.5);
+      const targetSpd = len > 0.08 ? (isRun ? 7.4 : 4.2) : 0.0;
+      this.moveSpeedCurrent += (targetSpd - this.moveSpeedCurrent) * Math.min(1, delta * 9.0);
 
+      let turnDelta = 0;
       if (len > 0.08) {
         const nf = inFwd / Math.max(1, len), ns = inStrafe / Math.max(1, len);
         const fX = Math.cos(this.camYaw), fZ = Math.sin(this.camYaw);
         const vx = fX * nf + (-fZ) * ns, vz = fZ * nf + fX * ns;
-        this.playerPos.x += vx * this.moveSpeedCurrent * delta;
-        this.playerPos.z += vz * this.moveSpeedCurrent * delta;
-        this.resolveCollisions(this.playerPos);
+
+        // Sub-stepped swept horizontal motion + collision solving prevents wall clipping or corner snags
+        const moveDist = this.moveSpeedCurrent * delta;
+        const subSteps = Math.max(1, Math.min(5, Math.ceil(moveDist / 0.16)));
+        const stepX = (vx * moveDist) / subSteps, stepZ = (vz * moveDist) / subSteps;
+        for (let st = 0; st < subSteps; st++) {
+          this.playerPos.x += stepX;
+          this.playerPos.z += stepZ;
+          this.resolveCollisions(this.playerPos);
+        }
 
         const targetYaw = Math.atan2(vx, vz);
         let diff = targetYaw - this.playerYaw;
         while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
-        this.playerYaw += diff * Math.min(1, delta * 11.0);
-        this.walkCycle += delta * this.moveSpeedCurrent * 1.38;
+        turnDelta = diff;
+        this.playerYaw += diff * Math.min(1, delta * 10.5);
+        this.walkCycle += delta * this.moveSpeedCurrent * 1.95;
+      } else if (this.moveSpeedCurrent > 0.15) {
+        this.walkCycle += delta * this.moveSpeedCurrent * 1.95;
       }
 
-      const floorY = this.computeFloorHeight(this.playerPos.x, this.playerPos.z);
-      this.playerPos.y += (floorY - this.playerPos.y) * Math.min(1, delta * 14.0);
+      const floorY = this.sampleFootprintFloorHeight(this.playerPos.x, this.playerPos.z, this.playerPos.y);
+      const aheadY = this.sampleFootprintFloorHeight(
+        this.playerPos.x + Math.sin(this.playerYaw) * 0.44,
+        this.playerPos.z + Math.cos(this.playerYaw) * 0.44,
+        Math.max(this.playerPos.y, floorY)
+      );
+      if (floorY > this.playerPos.y) {
+        // Immediate step-up support so boots & legs strictly stay ON TOP of every stair riser and terrace
+        this.playerPos.y = floorY - this.playerPos.y > 0.02 ? THREE.MathUtils.lerp(this.playerPos.y, floorY, Math.min(1, delta * 28.0)) : floorY;
+        if (this.playerPos.y < floorY - 0.04) this.playerPos.y = floorY - 0.04;
+      } else {
+        this.playerPos.y += (floorY - this.playerPos.y) * Math.min(1, delta * 16.0);
+      }
       this.playerGroup.position.copy(this.playerPos); this.playerGroup.rotation.y = this.playerYaw;
 
-      const p = this.playerParts, moveRatio = Math.min(1.0, this.moveSpeedCurrent / 6.4), runRatio = Math.max(0.0, (this.moveSpeedCurrent - 6.4) / 4.4);
-      const swingAmp = 0.48 + runRatio * 0.34, sWave = Math.sin(this.walkCycle), cWave = Math.cos(this.walkCycle);
-      p.spine.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 2.1) * 0.022, 0.06 + runRatio * 0.11, moveRatio);
-      p.spine.rotation.z = -sWave * 0.032 * moveRatio;
-      p.pelvis.position.y = 0.87 + Math.abs(cWave) * 0.034 * moveRatio + Math.sin(elapsed * 2.1) * 0.005 * (1 - moveRatio);
-      p.pelvis.rotation.z = sWave * 0.040 * moveRatio;
+      const p = this.playerParts;
+      const moveRatio = Math.min(1.0, this.moveSpeedCurrent / 4.2);
+      const runRatio = Math.max(0.0, (this.moveSpeedCurrent - 4.2) / 3.2);
+      const slope = Math.max(-0.6, Math.min(0.85, (aheadY - floorY) / 0.44));
+      const climbRatio = Math.max(0.0, slope) * moveRatio;
+      const descRatio = Math.max(0.0, -slope) * moveRatio;
+
+      // Natural Human Locomotion Gait (matched stride length + swing-phase knee flexion + pelvic weight shift)
+      const swingAmp = 0.56 + runRatio * 0.24 + climbRatio * 0.14;
+      const phi = this.walkCycle;
+      const sWave = Math.sin(phi), cWave = Math.cos(phi);
+      const bankTilt = Math.max(-0.14, Math.min(0.14, turnDelta * 0.20 * moveRatio));
+
+      p.spine.rotation.x = THREE.MathUtils.lerp(Math.sin(elapsed * 1.9) * 0.015, 0.04 + runRatio * 0.10 + climbRatio * 0.12, moveRatio);
+      p.spine.rotation.z = -sWave * 0.022 * moveRatio - bankTilt;
+      p.pelvis.position.y = 0.87 - (Math.abs(sWave) * 0.018 * moveRatio) + Math.abs(cWave) * 0.022 * moveRatio + climbRatio * 0.03 + Math.sin(elapsed * 1.9) * 0.004 * (1 - moveRatio);
+      p.pelvis.rotation.z = sWave * 0.032 * moveRatio + bankTilt * 0.5;
       p.pelvis.rotation.y = cWave * 0.055 * moveRatio;
-      p.headPivot.rotation.y = Math.sin(elapsed * 0.65) * 0.055 * (1 - moveRatio);
-      p.headPivot.rotation.x = Math.sin(elapsed * 1.1) * 0.025 * (1 - moveRatio) - p.spine.rotation.x * 0.45;
+      p.headPivot.rotation.y = Math.sin(elapsed * 0.65) * 0.045 * (1 - moveRatio) + Math.max(-0.22, Math.min(0.22, turnDelta * 0.35 * moveRatio));
+      p.headPivot.rotation.x = Math.sin(elapsed * 1.05) * 0.02 * (1 - moveRatio) - p.spine.rotation.x * 0.45 - climbRatio * 0.08;
       if (p.eyelids) {
         const blinkPhase = elapsed % 3.9;
         const blinkClose = (blinkPhase > 3.74) ? Math.sin(((blinkPhase - 3.74) / 0.16) * Math.PI) : 0;
         for (const lid of p.eyelids) lid.rotation.x = -0.14 + blinkClose * 0.95;
       }
       if (p.tailPivot) {
-        p.tailPivot.rotation.x = 0.10 + moveRatio * 0.34 + Math.sin(this.walkCycle * 2.0) * 0.11 * moveRatio + Math.sin(elapsed * 1.5) * 0.03 * (1 - moveRatio);
-        p.tailPivot.rotation.z = sWave * 0.10 * moveRatio;
+        p.tailPivot.rotation.x = 0.10 + moveRatio * 0.30 + Math.sin(phi * 2.0) * 0.10 * moveRatio + Math.sin(elapsed * 1.5) * 0.03 * (1 - moveRatio);
+        p.tailPivot.rotation.z = sWave * 0.09 * moveRatio - bankTilt * 0.7;
       }
       if (p.tailMidPivot) {
-        p.tailMidPivot.rotation.x = moveRatio * 0.24 + Math.sin(this.walkCycle * 2.0 - 0.85) * 0.14 * moveRatio;
-        p.tailMidPivot.rotation.z = Math.sin(this.walkCycle - 0.85) * 0.12 * moveRatio;
+        p.tailMidPivot.rotation.x = moveRatio * 0.22 + Math.sin(phi * 2.0 - 0.85) * 0.13 * moveRatio;
+        p.tailMidPivot.rotation.z = Math.sin(phi - 0.85) * 0.11 * moveRatio;
       }
-      p.leftLeg.hip.rotation.x = sWave * swingAmp * moveRatio; p.rightLeg.hip.rotation.x = -sWave * swingAmp * moveRatio;
-      p.leftLeg.knee.rotation.x = Math.max(0, -cWave) * (0.62 + runRatio * 0.38) * moveRatio; p.rightLeg.knee.rotation.x = Math.max(0, cWave) * (0.62 + runRatio * 0.38) * moveRatio;
+
+      // Three.js +Z Forward Gait Math: negative hip.rotation.x = leg swings FORWARD (+Z); positive knee.rotation.x = anatomical bend!
+      const swingL = Math.max(0, -cWave), swingR = Math.max(0, cWave);
+      p.leftLeg.hip.rotation.x = (-sWave * swingAmp - climbRatio * 0.16 * swingL) * moveRatio;
+      p.rightLeg.hip.rotation.x = (sWave * swingAmp - climbRatio * 0.16 * swingR) * moveRatio;
+      p.leftLeg.knee.rotation.x = (0.06 + swingL * (0.64 + runRatio * 0.32 + climbRatio * 0.52 + descRatio * 0.26)) * moveRatio;
+      p.rightLeg.knee.rotation.x = (0.06 + swingR * (0.64 + runRatio * 0.32 + climbRatio * 0.52 + descRatio * 0.26)) * moveRatio;
+      if (p.leftLeg.ankle) {
+        p.leftLeg.ankle.rotation.x = (sWave * 0.22 - climbRatio * 0.20 * swingL) * moveRatio;
+      }
+      if (p.rightLeg.ankle) {
+        p.rightLeg.ankle.rotation.x = (-sWave * 0.22 - climbRatio * 0.20 * swingR) * moveRatio;
+      }
 
       if (this.interactAnim.type && this.interactAnim.timer < this.interactAnim.duration) {
         this.interactAnim.timer += delta;
@@ -3159,16 +3975,31 @@
         else if (this.interactAnim.type === 'wheel_turn') { p.leftArm.shoulder.rotation.x = -it * 1.2; p.rightArm.shoulder.rotation.x = -it * 1.2; p.spine.rotation.y = Math.sin(it * 4.0) * 0.22; }
         else if (this.interactAnim.type === 'pull_bell') { p.rightArm.shoulder.rotation.x = -it * 2.2; p.leftArm.shoulder.rotation.x = -it * 1.8; }
       } else {
-        this.interactAnim.type = null; p.spine.rotation.y = 0;
-        p.leftArm.shoulder.rotation.x = -sWave * swingAmp * 0.70 * moveRatio; p.rightArm.shoulder.rotation.x = sWave * swingAmp * 0.70 * moveRatio;
-        p.leftArm.elbow.rotation.x = -0.18 - Math.max(0, sWave) * 0.35 * moveRatio; p.rightArm.elbow.rotation.x = -0.18 - Math.max(0, -sWave) * 0.35 * moveRatio;
+        this.interactAnim.type = null;
+        p.spine.rotation.y = sWave * 0.08 * moveRatio;
+        p.leftArm.shoulder.rotation.x = (sWave * swingAmp * 0.62) * moveRatio;
+        p.rightArm.shoulder.rotation.x = (-sWave * swingAmp * 0.62) * moveRatio;
+        p.leftArm.elbow.rotation.x = -0.16 - Math.max(0, -sWave) * 0.34 * moveRatio;
+        p.rightArm.elbow.rotation.x = -0.16 - Math.max(0, sWave) * 0.34 * moveRatio;
       }
 
       const fwdX = Math.cos(this.camYaw), fwdZ = Math.sin(this.camYaw);
       const ax = this.playerPos.x, ay = this.playerPos.y + 1.50, az = this.playerPos.z;
       const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 1.9 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
-      this._vCamTarget.set(safe.x, safe.y, safe.z).applyMatrix4(this.cityMatrix);
-      this._vLookTarget.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
+      const camFloor = this.computeFloorHeight(safe.x, safe.z, this.playerPos.y + 0.5);
+      const safeCamY = Math.max(safe.y, camFloor + 0.55);
+      this._vCamTarget.set(safe.x, safeCamY, safe.z).applyMatrix4(this.cityMatrix);
+
+      if (this.hubState && this.hubState.seqActive) {
+        // Focus gently toward the glowing central golden mechanism during the 6/6 reveal without taking away player control!
+        const playerLookX = ax + fwdX * 1.6, playerLookY = ay, playerLookZ = az + fwdZ * 1.6;
+        const focusX = THREE.MathUtils.lerp(playerLookX, 64.0, 0.78);
+        const focusY = THREE.MathUtils.lerp(playerLookY, 2.25, 0.78);
+        const focusZ = THREE.MathUtils.lerp(playerLookZ, 0.0, 0.78);
+        this._vLookTarget.set(focusX, focusY, focusZ).applyMatrix4(this.cityMatrix);
+      } else {
+        this._vLookTarget.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
+      }
 
       const damp = 1.0 - Math.exp(-9.0 * delta);
       this.camCurrentWorld.lerp(this._vCamTarget, damp); this.camLookWorld.lerp(this._vLookTarget, damp);

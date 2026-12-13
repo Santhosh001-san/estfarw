@@ -86,17 +86,17 @@
       this.driveWheelAngle = 0;
       this.bogieWheelAngle = 0;
 
-      // Milestones & Architecture Hooks for 2 Future Stations (Section 7: prepare only, no station visuals yet)
+      // Journey Landmarks & Station 1 Anchor (Station 2 replaced by continuous Underwater Fish Farewell)
       this.landmarks = {
         starfieldStart: 0.30,
         earthStart: 0.47,
         descentStart: 0.65,
         aquariumPortal: 0.74,
-        aquariumEnd: 0.974
+        aquariumEnd: 0.992
       };
       this.stationHooks = {
-        stationOneU: 0.585, // Prepared orbital approach grade zone
-        stationTwoU: 0.968  // Prepared final aquarium sanctuary zone
+        stationOneU: 0.585, // Station 1 · The Lost Underwater City
+        farewellStartU: 0.875 // Trigger point after Station 1 for coordinated Fish Farewell
       };
 
       // Scene Groups
@@ -152,6 +152,20 @@
       this.marineParticles = null;
       this.seabedCausticTex = null;
       this.oceanChimePlayed = false;
+      this.farewellState = {
+        active: false,
+        completed: false,
+        timer: 0,
+        linesShown: [false, false, false],
+        whiteout: 0,
+        redirected: false,
+        escortFish: [],
+        lightGroup: null,
+        lightCoreMat: null,
+        lightHaloMat: null,
+        lightOuterMat: null,
+        pointLight: null
+      };
 
       // Lighting
       this.ambientLight = null;
@@ -198,8 +212,13 @@
         this.createAtmosphericCloudDeck();
         this.createOceanEntryAndAquariumWorld();
 
+        if (!this.lostCity && typeof window.LostCityStation !== 'undefined') {
+          this.lostCity = new window.LostCityStation(this);
+        }
+
         this.updateTrainTransform(0);
         this.snapCameraToCurrentView();
+        this.prewarmShaders();
         this.updateSceneVisibilityAndAtmosphere(0);
 
         this.bindEvents();
@@ -358,12 +377,12 @@
         new THREE.Vector3(1025, -460, -290), // r = 357m above interior Ocean Horizon
         new THREE.Vector3(905,  -512, -295), // Subsea Ocean Caisson Portal INSIDE Earth (r = 257m)
 
-        // 6. Panoramic 44m x 26m Coral Canyon Glass Aquarium Tunnel Ending Inside Earth (floor Y = -526)
+        // 6. Panoramic 44m x 26m Coral Canyon Glass Aquarium Tunnel (Open Ocean Horizon Ahead)
         new THREE.Vector3(775, -526, -345),  // r = 150m
         new THREE.Vector3(650, -526, -430),  // r = 109m deep Earth interior sanctuary
         new THREE.Vector3(555, -526, -540),  // r = 192m
-        new THREE.Vector3(495, -526, -660),  // r = 298m level terminal approach (future Station 2 zone)
-        new THREE.Vector3(465, -526, -770)   // r = 393m clean stop strictly inside Earth (< 520m)
+        new THREE.Vector3(495, -526, -660),  // r = 298m continuous underwater farewell corridor
+        new THREE.Vector3(465, -526, -770)   // r = 393m open deep ocean light horizon inside Earth
       ];
 
       this.masterCurve = new THREE.CatmullRomCurve3(waypoints, false, 'centripetal', 0.5);
@@ -393,11 +412,11 @@
       this.landmarks.descentStart = findNearestU(waypoints[10]);
       this.landmarks.surfaceCrossU = findNearestU(waypoints[11]);
       this.landmarks.aquariumPortal = findNearestU(waypoints[15]);
-      this.landmarks.aquariumEnd = 0.976;
+      this.landmarks.aquariumEnd = 0.992;
 
-      // Station 1 located in underwater aquarium sanctuary; Station 2 anchor reserved untouched for next phase
+      // Station 1 located in underwater aquarium sanctuary; followed continuously by Underwater Fish Farewell
       this.stationHooks.stationOneU = findNearestU(waypoints[17]);
-      this.stationHooks.stationTwoU = findNearestU(waypoints[19]);
+      this.stationHooks.farewellStartU = Math.min(0.90, this.stationHooks.stationOneU + 0.015);
     }
 
     /**
@@ -1989,7 +2008,7 @@
             gl_FragColor = vec4(finalCol, uGlobalOpacity);
           }
         `,
-        transparent: false,
+        transparent: true,
         depthWrite: true
       });
       this.earthMesh = new THREE.Mesh(earthGeom, this.earthMat);
@@ -2843,19 +2862,10 @@
       portal.quaternion.setFromRotationMatrix(mBasis);
       this.aquariumGroup.add(portal);
 
-      // Capped Observation Dome Rotunda at Tunnel End
+      // Open Observation Arch Portal into Deep Ocean Horizon Ahead
       this.getCurveBasis(uEnd, p, t, l, u);
       mBasis.makeBasis(l, u, t);
-      const endDome = new THREE.Mesh(
-        new THREE.SphereGeometry(25.0, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.55),
-        glassMat
-      );
-      endDome.position.copy(p);
-      endDome.quaternion.setFromRotationMatrix(mBasis);
-      endDome.rotateX(Math.PI * 0.45);
-      this.aquariumGroup.add(endDome);
-
-      const endFrameRing = new THREE.Mesh(new THREE.TorusGeometry(23.5, 1.2, 12, 36), ribMat);
+      const endFrameRing = new THREE.Mesh(new THREE.TorusGeometry(23.5, 1.1, 12, 36), ribMat);
       endFrameRing.position.copy(p);
       endFrameRing.quaternion.setFromRotationMatrix(mBasis);
       this.aquariumGroup.add(endFrameRing);
@@ -3159,68 +3169,247 @@
       }
     }
 
+    createFishScaleBumpTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#808080';
+      ctx.fillRect(0, 0, 128, 64);
+      // Staggered overlapping scale arcs + gill crease + subtle lateral line
+      for (let row = 0; row < 10; row++) {
+        const y = row * 6.5;
+        const off = (row % 2) * 4;
+        for (let col = 0; col < 18; col++) {
+          const x = col * 8 + off;
+          ctx.strokeStyle = 'rgba(210, 210, 210, 0.36)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(x, y, 4.2, -Math.PI * 0.45, Math.PI * 0.45);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(52, 52, 52, 0.34)';
+          ctx.beginPath();
+          ctx.arc(x + 1, y, 4.2, -Math.PI * 0.38, Math.PI * 0.38);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = '#3a3a3a';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(42, 32, 18, -0.75, 0.75); ctx.stroke();
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    createFinRayTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 64, 0);
+      g.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+      g.addColorStop(0.6, 'rgba(240, 248, 255, 0.62)');
+      g.addColorStop(1.0, 'rgba(220, 240, 255, 0.14)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 14; i++) {
+        const y = 4 + (i / 13) * 56;
+        ctx.beginPath(); ctx.moveTo(0, 32 + (y - 32) * 0.45); ctx.lineTo(64, y); ctx.stroke();
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
     createFishPatternTexture(species) {
       const c = document.createElement('canvas');
-      c.width = 128;
-      c.height = 64;
+      c.width = 256;
+      c.height = 128;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = species.hexBody;
-      ctx.fillRect(0, 0, 128, 64);
 
-      ctx.fillStyle = species.hexStripe;
+      // Marine countershading: rich oceanic dorsal ridge -> iridescent flank -> pearl-silver belly
+      const grad = ctx.createLinearGradient(0, 0, 0, 128);
+      grad.addColorStop(0.00, species.hexDorsal);
+      grad.addColorStop(0.32, species.hexBody);
+      grad.addColorStop(0.68, species.hexFlank);
+      grad.addColorStop(1.00, species.hexBelly);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 128);
+
+      // Soft lateral sheen streak & organic biological markings
       if (species.pattern === 'bars') {
-        for (const bx of [28, 60, 92]) ctx.fillRect(bx, 0, 12, 64);
+        for (const bx of [58, 108, 158]) {
+          const bg = ctx.createLinearGradient(bx - 12, 0, bx + 12, 0);
+          bg.addColorStop(0, 'rgba(255,255,255,0)');
+          bg.addColorStop(0.5, species.hexAccent);
+          bg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = bg;
+          ctx.fillRect(bx - 12, 6, 24, 104);
+        }
       } else if (species.pattern === 'tang') {
+        ctx.fillStyle = species.hexAccent;
         ctx.beginPath();
-        ctx.ellipse(64, 24, 34, 14, 0, 0, Math.PI * 2);
+        ctx.ellipse(122, 42, 64, 24, 0.08, 0, Math.PI * 2);
         ctx.fill();
-      } else {
-        const g = ctx.createLinearGradient(0, 0, 0, 64);
-        g.addColorStop(0, species.hexStripe);
-        g.addColorStop(0.5, species.hexBody);
-        g.addColorStop(1, '#e0f2fe');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 128, 64);
+      } else if (species.pattern === 'fusilier') {
+        const stG = ctx.createLinearGradient(0, 44, 0, 66);
+        stG.addColorStop(0, 'rgba(253, 224, 71, 0)');
+        stG.addColorStop(0.5, species.hexAccent);
+        stG.addColorStop(1, 'rgba(253, 224, 71, 0)');
+        ctx.fillStyle = stG;
+        ctx.fillRect(28, 44, 200, 22);
+      } else if (species.pattern === 'butterfly') {
+        // Vertical sable eye mask + delicate amber posterior crescent
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+        ctx.beginPath(); ctx.ellipse(212, 54, 9, 44, 0.18, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = species.hexAccent;
+        ctx.beginPath(); ctx.ellipse(72, 56, 16, 38, -0.1, 0, Math.PI * 2); ctx.fill();
       }
+
+      // Subtle pearlescent lateral shimmer & operculum rim
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.32)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(182, 64, 34, Math.PI * 0.65, Math.PI * 1.35);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(46, 58); ctx.quadraticCurveTo(132, 48, 198, 56);
+      ctx.stroke();
 
       const tex = new THREE.CanvasTexture(c);
       tex.encoding = THREE.sRGBEncoding;
       return tex;
     }
 
+    createLoftedFishBodyGeometry(isRearSection) {
+      // Biological multi-ring elliptical cross-sections (anterior or articulating posterior S-wave section)
+      const slices = isRearSection ? 9 : 11;
+      const radSegs = 16;
+      const zStart = isRearSection ? 0.0 : 1.32;
+      const zEnd = isRearSection ? -0.92 : 0.0;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      const profile = (z) => {
+        // z in [-0.92 .. +1.32]: snout at +1.32, broad mid-shoulder +0.42, slender peduncle -0.92
+        const t = (z + 0.92) / 2.24; // 0 (tail root) -> 1 (snout)
+        let rx, ry, yOff = 0;
+        if (t > 0.76) {
+          const s = (1.0 - t) / 0.24; // snout taper
+          const curve = Math.sqrt(Math.max(0.01, s));
+          rx = 0.018 + 0.24 * curve;
+          ry = 0.024 + 0.44 * curve;
+          yOff = (1.0 - curve) * -0.02;
+        } else if (t > 0.42) {
+          const s = (t - 0.42) / 0.34;
+          rx = 0.245 + 0.03 * Math.sin(s * Math.PI);
+          ry = 0.47 + 0.05 * Math.sin(s * Math.PI);
+        } else {
+          const s = t / 0.42; // peduncle taper
+          const powS = Math.pow(Math.max(0.04, s), 0.82);
+          rx = 0.055 + 0.19 * powS;
+          ry = 0.115 + 0.355 * powS;
+        }
+        return { rx, ry, yOff, uCoord: t };
+      };
+
+      for (let i = 0; i <= slices; i++) {
+        const z = zStart + (i / slices) * (zEnd - zStart);
+        const { rx, ry, yOff, uCoord } = profile(z);
+        for (let j = 0; j <= radSegs; j++) {
+          const ang = (j / radSegs) * Math.PI * 2;
+          const x = Math.sin(ang) * rx;
+          // Slightly fuller rounded dorsal ridge and streamlined belly curve
+          const cosA = Math.cos(ang);
+          const y = cosA * ry * (cosA > 0 ? 1.04 : 0.94) + yOff;
+          positions.push(x, y, z);
+          const v = 0.5 - Math.cos(ang) * 0.48;
+          uvs.push(uCoord, v);
+        }
+      }
+
+      const ringStride = radSegs + 1;
+      for (let i = 0; i < slices; i++) {
+        for (let j = 0; j < radSegs; j++) {
+          const a = i * ringStride + j;
+          const b = a + 1;
+          const c = a + ringStride;
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
     buildSculptedFish(species, sharedFish) {
       const fish = new THREE.Group();
 
-      const body = new THREE.Mesh(sharedFish.bodyGeom, species.bodyMat);
-      body.scale.set(0.48, 1.05, 1.0);
-      fish.add(body);
+      // Anterior body (snout to mid-torso)
+      const foreBody = new THREE.Mesh(sharedFish.foreGeom, species.bodyMat);
+      foreBody.scale.set(species.widthRatio, species.depthRatio, 1.0);
+      fish.add(foreBody);
 
+      // Swept Dorsal Fin
       const dorsal = new THREE.Mesh(sharedFish.dorsalGeom, species.finMat);
-      dorsal.position.set(0, 0.44, 0.25);
+      dorsal.position.set(0, 0.44 * species.depthRatio, 0.36);
       fish.add(dorsal);
 
+      // Delicate Belly / Pelvic & Anal Fins
+      const anal = new THREE.Mesh(sharedFish.analGeom, species.finMat);
+      anal.position.set(0, -0.34 * species.depthRatio, -0.10);
+      fish.add(anal);
+
+      // Articulated Left & Right Pectoral Fins (flutter smoothly while swimming)
+      const pecPivots = [];
       for (const sx of [-1, 1]) {
+        const pecPivot = new THREE.Group();
+        pecPivot.position.set(sx * 0.21 * species.widthRatio, -0.07 * species.depthRatio, 0.56);
         const pec = new THREE.Mesh(sharedFish.pecGeom, species.finMat);
-        pec.position.set(sx * 0.24, -0.05, 0.45);
-        pec.rotation.y = sx * 0.55;
-        fish.add(pec);
+        pec.rotation.y = sx * 0.52;
+        pec.rotation.x = 0.14;
+        pecPivot.add(pec);
+        fish.add(pecPivot);
+        pecPivots.push({ pivot: pecPivot, side: sx });
       }
 
-      for (const sx of [-0.18, 0.18]) {
+      // Recessed Glossy Anatomical Fish Eyes (no bulbous spheres!)
+      for (const sx of [-1, 1]) {
+        const eyePivot = new THREE.Group();
+        eyePivot.position.set(sx * 0.155 * species.widthRatio, 0.115 * species.depthRatio, 0.94);
+        eyePivot.rotation.y = sx * 1.18;
         const iris = new THREE.Mesh(sharedFish.irisGeom, sharedFish.irisMat);
-        iris.position.set(sx, 0.12, 0.96);
         const pupil = new THREE.Mesh(sharedFish.pupilGeom, sharedFish.eyeMat);
-        pupil.position.set(sx * 1.15, 0.12, 0.99);
-        fish.add(iris, pupil);
+        pupil.position.z = 0.008;
+        eyePivot.add(iris, pupil);
+        fish.add(eyePivot);
       }
+
+      // Articulated Two-Stage Rear Body Spine + Forked Caudal Tail Fin (authentic S-wave!)
+      const spinePivot = new THREE.Group();
+      spinePivot.position.set(0, 0, 0.0);
+      const rearBody = new THREE.Mesh(sharedFish.rearGeom, species.bodyMat);
+      rearBody.scale.set(species.widthRatio, species.depthRatio, 1.0);
+      spinePivot.add(rearBody);
 
       const tailPivot = new THREE.Group();
-      tailPivot.position.set(0, 0, -1.36);
+      tailPivot.position.set(0, 0, -0.90);
       const tailFin = new THREE.Mesh(sharedFish.tailGeom, species.finMat);
+      tailFin.scale.set(1.0, species.tailScale || 1.0, 1.0);
       tailPivot.add(tailFin);
-      fish.add(tailPivot);
+      spinePivot.add(tailPivot);
+      fish.add(spinePivot);
 
+      fish.userData.spinePivot = spinePivot;
       fish.userData.tailPivot = tailPivot;
+      fish.userData.pecPivots = pecPivots;
       fish.scale.setScalar(species.scale);
       return fish;
     }
@@ -3333,77 +3522,89 @@
     }
 
     createDetailedMarineLife(uStart, uEnd) {
-      // Shared fish geometries & materials across all 62 fish (dramatically cuts GPU memory & init time!)
-      const pts = [
-        new THREE.Vector2(0.00, 1.48),
-        new THREE.Vector2(0.25, 1.12),
-        new THREE.Vector2(0.46, 0.56),
-        new THREE.Vector2(0.52, 0.00),
-        new THREE.Vector2(0.36, -0.70),
-        new THREE.Vector2(0.14, -1.25),
-        new THREE.Vector2(0.04, -1.48)
-      ];
-      const bodyGeom = new THREE.LatheGeometry(pts, 14);
-      bodyGeom.rotateX(Math.PI / 2);
+      // Shared Biological Fish Geometries, Scale Bump Map & Translucent Fin-Ray Alpha Texture
+      const foreGeom = this.createLoftedFishBodyGeometry(false);
+      const rearGeom = this.createLoftedFishBodyGeometry(true);
+      const scaleBumpTex = this.createFishScaleBumpTexture();
+      const finRayTex = this.createFinRayTexture();
 
       const dorsalShape = new THREE.Shape();
       dorsalShape.moveTo(0, 0);
-      dorsalShape.lineTo(-0.98, 0.58);
-      dorsalShape.lineTo(-1.18, 0.05);
+      dorsalShape.quadraticCurveTo(-0.35, 0.52, -0.92, 0.34);
+      dorsalShape.quadraticCurveTo(-0.88, 0.08, -0.78, -0.04);
       dorsalShape.closePath();
       const dorsalGeom = new THREE.ShapeGeometry(dorsalShape);
       dorsalGeom.rotateY(Math.PI / 2);
 
+      const analShape = new THREE.Shape();
+      analShape.moveTo(0, 0);
+      analShape.quadraticCurveTo(-0.22, -0.26, -0.52, -0.18);
+      analShape.lineTo(-0.48, 0.02);
+      analShape.closePath();
+      const analGeom = new THREE.ShapeGeometry(analShape);
+      analGeom.rotateY(Math.PI / 2);
+
       const pecShape = new THREE.Shape();
       pecShape.moveTo(0, 0);
-      pecShape.lineTo(-0.55, -0.22);
-      pecShape.lineTo(-0.35, -0.46);
+      pecShape.quadraticCurveTo(-0.38, -0.10, -0.52, -0.32);
+      pecShape.quadraticCurveTo(-0.26, -0.44, -0.05, -0.18);
       pecShape.closePath();
       const pecGeom = new THREE.ShapeGeometry(pecShape);
 
       const tailShape = new THREE.Shape();
-      tailShape.moveTo(0, 0);
-      tailShape.lineTo(-0.88, 0.68);
-      tailShape.lineTo(-0.52, 0.0);
-      tailShape.lineTo(-0.88, -0.68);
+      tailShape.moveTo(0, 0.08);
+      tailShape.quadraticCurveTo(-0.46, 0.58, -0.82, 0.64);
+      tailShape.quadraticCurveTo(-0.56, 0.16, -0.38, 0.0);
+      tailShape.quadraticCurveTo(-0.56, -0.16, -0.82, -0.64);
+      tailShape.quadraticCurveTo(-0.46, -0.58, 0, -0.08);
       tailShape.closePath();
       const tailGeom = new THREE.ShapeGeometry(tailShape);
       tailGeom.rotateY(Math.PI / 2);
 
       const sharedFish = {
-        bodyGeom,
+        foreGeom,
+        rearGeom,
         dorsalGeom,
+        analGeom,
         pecGeom,
         tailGeom,
-        irisGeom: new THREE.SphereGeometry(0.075, 8, 8),
-        pupilGeom: new THREE.SphereGeometry(0.045, 8, 8),
-        eyeMat: new THREE.MeshBasicMaterial({ color: 0x0f172a }),
-        irisMat: new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        irisGeom: new THREE.CircleGeometry(0.068, 12),
+        pupilGeom: new THREE.CircleGeometry(0.036, 12),
+        eyeMat: new THREE.MeshBasicMaterial({ color: 0x090d16, side: THREE.DoubleSide }),
+        irisMat: new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.65, side: THREE.DoubleSide })
       };
 
       const species = [
-        { hexBody: '#f59e0b', hexStripe: '#fef08a', finColor: 0xfef08a, emissive: 0xd97706, pattern: 'bars', scale: 1.22, count: 16 },
-        { hexBody: '#0284c7', hexStripe: '#0f172a', finColor: 0xfacc15, emissive: 0x0369a1, pattern: 'tang', scale: 1.12, count: 16 },
-        { hexBody: '#f97316', hexStripe: '#ffffff', finColor: 0xfef08a, emissive: 0xc2410c, pattern: 'bars', scale: 0.88, count: 16 },
-        { hexBody: '#60a5fa', hexStripe: '#1e3a8a', finColor: 0xe0f2fe, emissive: 0x1d4ed8, pattern: 'pelagic', scale: 1.40, count: 14 }
+        { hexDorsal: '#1e3a8a', hexBody: '#0284c7', hexFlank: '#7dd3fc', hexBelly: '#e2e8f0', hexAccent: 'rgba(15,23,42,0.72)', finColor: 0xbae6fd, emissive: 0x075985, pattern: 'tang', widthRatio: 0.92, depthRatio: 1.05, tailScale: 1.0, scale: 1.05, count: 14 },
+        { hexDorsal: '#92400e', hexBody: '#d97706', hexFlank: '#fde68a', hexBelly: '#fef9c3', hexAccent: 'rgba(255,251,235,0.68)', finColor: 0xfef08a, emissive: 0x78350f, pattern: 'butterfly', widthRatio: 0.72, depthRatio: 1.28, tailScale: 0.92, scale: 0.98, count: 14 },
+        { hexDorsal: '#0f172a', hexBody: '#334155', hexFlank: '#94a3b8', hexBelly: '#f1f5f9', hexAccent: 'rgba(253,224,71,0.52)', finColor: 0xcbd5e1, emissive: 0x1e293b, pattern: 'fusilier', widthRatio: 1.08, depthRatio: 0.88, tailScale: 1.15, scale: 1.32, count: 12 },
+        { hexDorsal: '#9d174d', hexBody: '#e11d48', hexFlank: '#fda4af', hexBelly: '#ffe4e6', hexAccent: 'rgba(255,255,255,0.45)', finColor: 0xfecdd3, emissive: 0x881337, pattern: 'bars', widthRatio: 0.85, depthRatio: 1.08, tailScale: 0.95, scale: 0.78, count: 12 },
+        { hexDorsal: '#065f46', hexBody: '#0d9488', hexFlank: '#5eead4', hexBelly: '#ecfeff', hexAccent: 'rgba(167,243,208,0.45)', finColor: 0x99f6e4, emissive: 0x134e4a, pattern: 'fusilier', widthRatio: 0.96, depthRatio: 0.94, tailScale: 1.08, scale: 0.92, count: 12 }
       ];
 
       species.forEach((sp, sIdx) => {
         const tex = this.createFishPatternTexture(sp);
         sp.bodyMat = new THREE.MeshStandardMaterial({
           map: tex,
+          bumpMap: scaleBumpTex,
+          bumpScale: 0.038,
           color: 0xffffff,
-          roughness: 0.28,
-          metalness: 0.35,
+          roughness: 0.24,
+          metalness: 0.16,
+          envMapIntensity: 1.2,
           emissive: sp.emissive,
-          emissiveIntensity: 0.16
+          emissiveIntensity: 0.05
         });
         sp.finMat = new THREE.MeshStandardMaterial({
           color: sp.finColor,
-          roughness: 0.35,
+          map: finRayTex,
+          alphaMap: finRayTex,
+          roughness: 0.34,
+          metalness: 0.06,
           transparent: true,
-          opacity: 0.88,
-          side: THREE.DoubleSide
+          opacity: 0.78,
+          side: THREE.DoubleSide,
+          depthWrite: false
         });
 
         for (let k = 0; k < sp.count; k++) {
@@ -3412,17 +3613,72 @@
           const clampedU = Math.min(uEnd - 0.02, Math.max(uStart + 0.02, frac));
           Object.assign(fish.userData, {
             baseU: clampedU,
-            orbitRadius: 27.5 + (k % 5) * 4.5 + Math.random() * 3.5,
+            orbitRadius: 26.5 + (k % 5) * 4.5 + Math.random() * 3.5,
             orbitAngle: Math.random() * Math.PI * 2,
-            orbitSpeed: (0.24 + Math.random() * 0.22) * (k % 2 === 0 ? 1 : -1),
-            verticalBias: 6.5 + (k % 3) * 6.5,
-            tailFreq: 6.2 + sp.scale * 1.8,
+            orbitSpeed: (0.20 + Math.random() * 0.18) * (k % 2 === 0 ? 1 : -1),
+            verticalBias: 5.8 + (k % 3) * 6.2,
+            tailFreq: 5.4 + (1.4 - sp.scale) * 2.2,
             phase: Math.random() * Math.PI * 2
           });
           this.fishSchools.push(fish);
           this.aquariumGroup.add(fish);
         }
       });
+
+      // Build 18 Realistic Farewell Escort Fish + Final White-Golden Light Ahead (hidden until farewell sequence)
+      const glowC = document.createElement('canvas'); glowC.width = 128; glowC.height = 128;
+      const gCtx = glowC.getContext('2d');
+      const rg = gCtx.createRadialGradient(64, 64, 2, 64, 64, 62);
+      rg.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      rg.addColorStop(0.28, 'rgba(255, 251, 224, 0.92)');
+      rg.addColorStop(0.62, 'rgba(253, 224, 71, 0.38)');
+      rg.addColorStop(1.0, 'rgba(251, 191, 36, 0.0)');
+      gCtx.fillStyle = rg; gCtx.fillRect(0, 0, 128, 128);
+      const glowTex = new THREE.CanvasTexture(glowC);
+
+      for (let i = 0; i < 18; i++) {
+        const sp = species[i % species.length];
+        const fish = this.buildSculptedFish({ ...sp, scale: sp.scale * (0.88 + (i % 3) * 0.14) }, sharedFish);
+        fish.visible = false;
+        const side = (i % 2 === 0) ? -1 : 1;
+        const rank = Math.floor(i / 2); // 0..8 symmetrical wing formation!
+        // Keep formation cleanly outside upper-center viewport band so farewell typography stays 100% unobstructed
+        const targetLeft = side * (8.4 + rank * 0.95);
+        const targetUp = -0.3 + Math.sin(rank * 0.55) * 1.15 - rank * 0.10;
+        const targetFwd = 15.5 - rank * 2.25;
+        Object.assign(fish.userData, {
+          escortIdx: i,
+          appearDelay: i * 0.42,
+          side,
+          targetLeft,
+          targetUp,
+          targetFwd,
+          entryLeft: targetLeft * 2.8 + side * 6.0,
+          entryUp: targetUp + 6.5,
+          entryFwd: targetFwd + 28.0,
+          tailFreq: 5.2 + (i % 4) * 0.45,
+          phase: i * 0.72
+        });
+        this.farewellState.escortFish.push(fish);
+        this.aquariumGroup.add(fish);
+      }
+
+      const lGrp = new THREE.Group(); lGrp.visible = false;
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });
+      const coreMesh = new THREE.Mesh(new THREE.SphereGeometry(2.8, 24, 18), coreMat);
+      const innerHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xfffbeb, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const innerHalo = new THREE.Sprite(innerHaloMat); innerHalo.scale.set(22, 22, 1);
+      const outerHaloMat = new THREE.SpriteMaterial({ map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const outerHalo = new THREE.Sprite(outerHaloMat); outerHalo.scale.set(52, 52, 1);
+      const ptLight = new THREE.PointLight(0xfff7d6, 0.0, 140, 1.2);
+      lGrp.add(outerHalo, innerHalo, coreMesh, ptLight);
+      this.aquariumGroup.add(lGrp);
+
+      this.farewellState.lightGroup = lGrp;
+      this.farewellState.lightCoreMat = coreMat;
+      this.farewellState.lightHaloMat = innerHaloMat;
+      this.farewellState.lightOuterMat = outerHaloMat;
+      this.farewellState.pointLight = ptLight;
 
       // 4 Graceful Manta Rays cruising overhead outside the 26m glass dome
       for (let m = 0; m < 4; m++) {
@@ -3623,6 +3879,43 @@
       }
     }
 
+    prewarmShaders() {
+      if (!this.renderer || !this.scene || !this.camera) return;
+      try {
+        const mw = this.milkyWayGroup.visible;
+        const ev = this.earthGroup.visible;
+        const cv = this.cloudDescentGroup.visible;
+        const av = this.aquariumGroup.visible;
+        const lcCity = this.lostCity && this.lostCity.cityGroup ? this.lostCity.cityGroup.visible : false;
+        const lcPl = this.lostCity && this.lostCity.playerGroup ? this.lostCity.playerGroup.visible : false;
+        const lcLm = this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup ? this.lostCity.guardianState.lightManGroup.visible : false;
+        const fwLight = this.farewellState && this.farewellState.lightGroup ? this.farewellState.lightGroup.visible : false;
+        const fwFish0 = this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0] ? this.farewellState.escortFish[0].visible : false;
+
+        this.milkyWayGroup.visible = true;
+        this.earthGroup.visible = true;
+        this.cloudDescentGroup.visible = true;
+        this.aquariumGroup.visible = true;
+        if (this.lostCity && this.lostCity.cityGroup) this.lostCity.cityGroup.visible = true;
+        if (this.lostCity && this.lostCity.playerGroup) this.lostCity.playerGroup.visible = true;
+        if (this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup) this.lostCity.guardianState.lightManGroup.visible = true;
+        if (this.farewellState && this.farewellState.lightGroup) this.farewellState.lightGroup.visible = true;
+        if (this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0]) this.farewellState.escortFish[0].visible = true;
+
+        this.renderer.compile(this.scene, this.camera);
+
+        this.milkyWayGroup.visible = mw;
+        this.earthGroup.visible = ev;
+        this.cloudDescentGroup.visible = cv;
+        this.aquariumGroup.visible = av;
+        if (this.lostCity && this.lostCity.cityGroup) this.lostCity.cityGroup.visible = lcCity;
+        if (this.lostCity && this.lostCity.playerGroup) this.lostCity.playerGroup.visible = lcPl;
+        if (this.lostCity && this.lostCity.guardianState && this.lostCity.guardianState.lightManGroup) this.lostCity.guardianState.lightManGroup.visible = lcLm;
+        if (this.farewellState && this.farewellState.lightGroup) this.farewellState.lightGroup.visible = fwLight;
+        if (this.farewellState && this.farewellState.escortFish && this.farewellState.escortFish[0]) this.farewellState.escortFish[0].visible = fwFish0;
+      } catch (e) {}
+    }
+
     // ========================================================================
     // 9. ATMOSPHERE BLENDING & MARINE ANIMATIONS
     // ========================================================================
@@ -3630,23 +3923,19 @@
       const u = this.trainProgress;
       const inDescent = u >= this.landmarks.descentStart && u < this.landmarks.aquariumPortal - 0.015;
       const inAquarium = u >= this.landmarks.aquariumPortal - 0.015;
-      const nearEarth = u >= this.landmarks.starfieldStart - 0.14;
 
       const crossU = this.landmarks.surfaceCrossU || (this.landmarks.descentStart + 0.04);
       this.milkyWayGroup.visible = u < this.landmarks.aquariumPortal + 0.02;
-      this.earthGroup.visible = nearEarth && u < this.landmarks.aquariumPortal + 0.005;
+      // Keep Earth steadily rendered from frame 0 right through portal entry — ZERO start pop/flicker!
+      this.earthGroup.visible = u < this.landmarks.aquariumPortal + 0.005;
       this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.02 && u < this.landmarks.aquariumPortal + 0.04;
       // Strict requirement: Aquarium appears ONLY AFTER track enters inside Earth (r < 520m)!
       this.aquariumGroup.visible = u >= crossU + 0.045;
-      // Lazy-build Station 1 Lost Underwater City only once approaching/inside underwater sanctuary
-      if (!this.lostCity && u >= this.landmarks.aquariumPortal - 0.03 && typeof window.LostCityStation !== 'undefined') {
-        this.lostCity = new window.LostCityStation(this);
-      }
       if (this.lostCity && this.lostCity.cityGroup) {
         this.lostCity.cityGroup.visible = this.aquariumGroup.visible;
       }
 
-      // Fade Earth smoothly right after crossing inside Earth's cloud shell (r < 520 -> aquariumPortal)
+      // Fade Earth smoothly right after crossing inside Earth's cloud shell (without shader recompile!)
       let earthAlpha = 1.0;
       if (u > crossU) {
         const fadeEnd = this.landmarks.aquariumPortal - 0.012;
@@ -3655,12 +3944,7 @@
       }
       if (this.earthMat) {
         this.earthMat.uniforms.uGlobalOpacity.value = earthAlpha;
-        const needFade = earthAlpha < 0.995;
-        if (this.earthMat.transparent !== needFade) {
-          this.earthMat.transparent = needFade;
-          this.earthMat.depthWrite = !needFade;
-          this.earthMat.needsUpdate = true;
-        }
+        this.earthMat.depthWrite = earthAlpha >= 0.99;
       }
       if (this.cloudMat && this.cloudMat.uniforms) this.cloudMat.uniforms.uGlobalOpacity.value = earthAlpha;
       if (this.atmoMat) this.atmoMat.uniforms.uGlobalOpacity.value = earthAlpha;
@@ -3771,12 +4055,21 @@
         } else if (mode === 'turtle' && fd.flippers) {
           const stroke = Math.sin(elapsed * 2.1 + fd.phase) * 0.42;
           for (let fl of fd.flippers) fl.pivot.rotation.z = fl.side * stroke;
-        } else if (fd.tailPivot) {
-          fd.tailPivot.rotation.y = Math.sin(elapsed * fd.tailFreq + fd.phase) * 0.42;
+        } else {
+          // Multi-segment biological S-wave swimming & pectoral fin flutter
+          const waveBase = elapsed * (fd.tailFreq || 6.0) + (fd.phase || 0);
+          if (fd.spinePivot) fd.spinePivot.rotation.y = Math.sin(waveBase - 0.45) * 0.16;
+          if (fd.tailPivot) fd.tailPivot.rotation.y = Math.sin(waveBase) * 0.34;
+          if (fd.pecPivots) {
+            const pFlutter = Math.sin(waveBase * 0.55) * 0.26;
+            for (const pc of fd.pecPivots) pc.pivot.rotation.y = pc.side * pFlutter;
+          }
+          swimmer.rotation.z = Math.sin(elapsed * 1.4 + (fd.phase || 0)) * 0.08;
         }
       };
 
       for (let fish of this.fishSchools) updateSwimmer(fish, 'fish');
+      this.updateFishFarewellSequence(delta, elapsed);
       for (let manta of this.mantaRays) updateSwimmer(manta, 'manta');
       for (let turtle of this.seaTurtles) updateSwimmer(turtle, 'turtle');
 
@@ -3817,6 +4110,128 @@
       }
     }
 
+    updateFishFarewellSequence(delta, elapsed) {
+      const fs = this.farewellState;
+      if (!fs || !fs.active) return;
+
+      fs.timer += delta;
+      const tSeq = fs.timer;
+
+      const p = this._vPos, tan = this._vTan, l = this._vLeft, u = this._vUp;
+      this.getCurveBasis(this.trainProgress, p, tan, l, u);
+
+      // 1. Staggered Coordinated 18-Fish Farewell Wing Formation Alongside & Ahead of Train
+      const nextVec = new THREE.Vector3();
+      for (let i = 0; i < fs.escortFish.length; i++) {
+        const fish = fs.escortFish[i];
+        const fd = fish.userData;
+        if (tSeq < fd.appearDelay) {
+          fish.visible = false;
+          continue;
+        }
+        fish.visible = true;
+        const age = tSeq - fd.appearDelay;
+        const formT = Math.min(1.0, age / 3.8);
+        const s = formT * formT * (3 - 2 * formT);
+
+        // Swim in smoothly from deep water outside tunnel into symmetric V-crescent flanking the locomotive
+        const curLeft = THREE.MathUtils.lerp(fd.entryLeft, fd.targetLeft, s) + Math.sin(elapsed * 1.1 + fd.phase) * 0.42;
+        const curUp = THREE.MathUtils.lerp(fd.entryUp, fd.targetUp, s) + Math.cos(elapsed * 1.4 + fd.phase) * 0.34;
+        const curFwd = THREE.MathUtils.lerp(fd.entryFwd, fd.targetFwd, s) + Math.sin(elapsed * 0.8 + fd.phase) * 0.48;
+
+        fish.position.copy(p)
+          .addScaledVector(l, curLeft)
+          .addScaledVector(u, curUp)
+          .addScaledVector(tan, curFwd);
+
+        // Aim forward smoothly along approach tangent while easing into train escort heading
+        nextVec.copy(p)
+          .addScaledVector(l, curLeft * (1.0 - 0.14 * (1.0 - s)))
+          .addScaledVector(u, curUp)
+          .addScaledVector(tan, curFwd + 12.0);
+        fish.up.set(0, 1, 0);
+        fish.lookAt(nextVec);
+
+        const waveBase = elapsed * fd.tailFreq + fd.phase;
+        if (fd.spinePivot) fd.spinePivot.rotation.y = Math.sin(waveBase - 0.45) * 0.16;
+        if (fd.tailPivot) fd.tailPivot.rotation.y = Math.sin(waveBase) * 0.35;
+        if (fd.pecPivots) {
+          const pf = Math.sin(waveBase * 0.55) * 0.25;
+          for (const pc of fd.pecPivots) pc.pivot.rotation.y = pc.side * pf;
+        }
+      }
+
+      // 2. Progressive Verbatim Farewell Message Reveal
+      const msgOverlay = document.getElementById('fishFarewellOverlay');
+      if (msgOverlay && msgOverlay.hidden) msgOverlay.hidden = false;
+
+      if (tSeq >= 2.0 && !fs.linesShown[0]) {
+        fs.linesShown[0] = true;
+        const l1 = document.getElementById('farewellLine1');
+        if (l1) l1.classList.add('visible');
+      }
+      if (tSeq >= 5.2 && !fs.linesShown[1]) {
+        fs.linesShown[1] = true;
+        const l2 = document.getElementById('farewellLine2');
+        if (l2) l2.classList.add('visible');
+      }
+      if (tSeq >= 9.8 && !fs.linesShown[2]) {
+        fs.linesShown[2] = true;
+        const l3 = document.getElementById('farewellLine3');
+        if (l3) l3.classList.add('visible');
+      }
+
+      // 3. Final White-Golden Light Reveal -> Grows Until Filling Whole Screen -> Returns to index.html
+      if (tSeq >= 14.0 && fs.lightGroup) {
+        const lProgress = Math.max(0, (tSeq - 14.0) / 5.8);
+        const smL = Math.min(1.0, lProgress);
+        const easeL = smL * smL * (3 - 2 * smL);
+
+        fs.lightGroup.visible = true;
+        const distAhead = THREE.MathUtils.lerp(56.0, 6.0, easeL);
+        fs.lightGroup.position.copy(p)
+          .addScaledVector(tan, distAhead)
+          .addScaledVector(u, THREE.MathUtils.lerp(4.2, 2.5, easeL));
+
+        const growScale = 1.0 + Math.pow(easeL, 1.5) * 14.0;
+        fs.lightGroup.scale.setScalar(growScale);
+        if (fs.lightCoreMat) fs.lightCoreMat.opacity = Math.min(1.0, easeL * 1.45);
+        if (fs.lightHaloMat) fs.lightHaloMat.opacity = Math.min(1.0, easeL * 1.35);
+        if (fs.lightOuterMat) fs.lightOuterMat.opacity = Math.min(0.95, easeL * 1.15);
+        if (fs.pointLight) fs.pointLight.intensity = easeL * 9.5;
+      }
+
+      if (tSeq >= 16.4) {
+        const wT = Math.min(1.0, (tSeq - 16.4) / 3.4);
+        const wSmooth = wT * wT * (3 - 2 * wT);
+        fs.whiteout = wSmooth;
+
+        const whiteoutEl = document.getElementById('farewellWhiteout');
+        if (whiteoutEl) {
+          whiteoutEl.hidden = false;
+          whiteoutEl.style.opacity = String(wSmooth);
+          if (wSmooth >= 0.75) whiteoutEl.classList.add('blocking');
+        }
+
+        const hudEl = document.getElementById('galaxyHud');
+        const camEl = document.getElementById('cameraSelector');
+        const fadeOutHud = Math.max(0, 1.0 - wSmooth * 1.6);
+        if (msgOverlay) msgOverlay.style.opacity = String(fadeOutHud);
+        if (hudEl) hudEl.style.opacity = String(fadeOutHud);
+        if (camEl) camEl.style.opacity = String(fadeOutHud);
+
+        if (wT >= 1.0 && !fs.completed) {
+          fs.completed = true;
+          this.playStarlightChime();
+          window.dispatchEvent(new CustomEvent('train:farewell_completed', { detail: { target: 'index.html' } }));
+          if (!fs.redirected && !this.options.disableAutoRedirect) {
+            fs.redirected = true;
+            setTimeout(() => { window.location.href = 'index.html'; }, 550);
+          }
+        }
+      }
+    }
+
     // ========================================================================
     // 10. 5 LIVE CAMERA FOCUS VIEWS (CINEMATIC, CHASE, FRONT, SIDE, OVERHEAD)
     // ========================================================================
@@ -3852,75 +4267,73 @@
       let earthWeight = 0.0;
 
       if (mode === 'chase') {
-        // Follows cleanly directly behind the observation coach looking ahead down the tracks
+        // Follows cleanly directly behind the observation coach framing the full 4-car train ahead
         leftOff = 0.0;
-        upOff = THREE.MathUtils.lerp(8.2, 6.8, wDive);
-        fwdOff = -38.0;
-        lookFwd = 16.0;
-        lookUp = 2.4;
+        upOff = THREE.MathUtils.lerp(7.6, 6.4, wDive);
+        fwdOff = -40.0;
+        lookFwd = -8.5;
+        lookUp = 2.0;
       } else if (mode === 'front') {
-        // Ahead of locomotive facing the oncoming front headlamp & coaches
-        leftOff = THREE.MathUtils.lerp(-5.2, -4.4, wDive);
-        upOff = 4.4;
-        fwdOff = 23.0;
-        lookFwd = -4.0;
-        lookUp = 2.2;
+        // Ahead of locomotive facing the oncoming front headlamp & coaches cleanly
+        leftOff = THREE.MathUtils.lerp(-6.2, -5.0, wDive);
+        upOff = 4.6;
+        fwdOff = 23.5;
+        lookFwd = -7.5;
+        lookUp = 2.1;
       } else if (mode === 'side') {
-        // Broadside tracking view highlighting all 12-spoke wheels, rods & lit passenger windows
-        leftOff = THREE.MathUtils.lerp(-21.0, -15.8, wDive);
-        upOff = 4.2;
-        fwdOff = -10.0;
-        lookFwd = -7.0;
+        // Broadside tracking view centering all cars, 12-spoke wheels & lit windows
+        leftOff = THREE.MathUtils.lerp(-20.5, -15.5, wDive);
+        upOff = 4.3;
+        fwdOff = -11.5;
+        lookFwd = -10.5;
         lookUp = 2.0;
       } else if (mode === 'overhead') {
-        // Elevated bird's-eye angle showing whole 4-car train, curved track & surrounding world
-        leftOff = -3.0;
-        upOff = THREE.MathUtils.lerp(32.0, 20.0, wDive); // Safely under 26m glass arch crown!
-        fwdOff = -14.0;
-        lookFwd = -6.0;
-        lookUp = 1.5;
+        // Elevated bird's-eye angle centered squarely on whole 4-car train
+        leftOff = -2.5;
+        upOff = THREE.MathUtils.lerp(31.0, 20.0, wDive); // Safely under 26m glass arch crown!
+        fwdOff = -13.5;
+        lookFwd = -11.5;
+        lookUp = 1.2;
       } else {
-        // 'cinematic' (Default Hero View)
+        // 'cinematic' (Default Hero View — keeps train squarely framed in center through every sector)
         if (this.journeyState === 'parked') {
-          // 3/4 rear-right view framing all 4 cars + viaduct tracks in open sky with Milky Way core ahead!
           leftOff = -21.5;
           upOff = 8.4;
           fwdOff = -24.5;
-          lookFwd = 12.0;
-          lookUp = 1.2;
+          lookFwd = -4.0;
+          lookUp = 1.5;
         } else if (this.journeyState === 'activating') {
           const ease = Math.min(1.0, this.activationTimer / 2.8);
           const s = ease * ease * (3 - 2 * ease);
-          leftOff = THREE.MathUtils.lerp(-21.5, -16.0, s);
-          upOff = THREE.MathUtils.lerp(8.4, 5.2, s);
-          fwdOff = THREE.MathUtils.lerp(-24.5, 16.0, s);
-          lookFwd = THREE.MathUtils.lerp(12.0, 2.5, s);
-          lookUp = 2.2;
+          leftOff = THREE.MathUtils.lerp(-21.5, -16.8, s);
+          upOff = THREE.MathUtils.lerp(8.4, 5.8, s);
+          fwdOff = THREE.MathUtils.lerp(-24.5, -15.5, s);
+          lookFwd = THREE.MathUtils.lerp(-4.0, -7.5, s);
+          lookUp = 1.9;
         } else {
           const wStar = smoothstep(this.landmarks.starfieldStart - 0.04, this.landmarks.starfieldStart + 0.05, prog);
           const wEarth = smoothstep(this.landmarks.earthStart - 0.04, this.landmarks.earthStart + 0.06, prog);
           const wDesc = smoothstep(this.landmarks.descentStart - 0.02, this.landmarks.descentStart + 0.04, prog);
-          const sweep = Math.sin(elapsed * 0.22) * 3.8 * (1.0 - wDive);
+          const sweep = Math.sin(elapsed * 0.22) * 3.4 * (1.0 - wDive);
 
-          // Smoothly glide from +19.5 (Earth Orbit) to +9.8 (Aquarium) on the SAME side — ZERO side flip or flow snap!
-          const archClimb = Math.sin(wEarth * Math.PI) * (1.0 - wDive) * 7.5;
+          const archClimb = Math.sin(wEarth * Math.PI) * (1.0 - wDive) * 6.5;
 
-          leftOff = THREE.MathUtils.lerp(-16.0 + sweep, -17.0, wStar);
-          leftOff = THREE.MathUtils.lerp(leftOff, 19.5, wEarth);
-          leftOff = THREE.MathUtils.lerp(leftOff, 9.8, wDive); // Smooth continuous glide inside 22m glass dome!
+          leftOff = THREE.MathUtils.lerp(-16.8 + sweep, -17.5, wStar);
+          leftOff = THREE.MathUtils.lerp(leftOff, 18.8, wEarth);
+          leftOff = THREE.MathUtils.lerp(leftOff, 10.4, wDive);
 
-          upOff = THREE.MathUtils.lerp(6.0, 5.2, wStar);
-          upOff = THREE.MathUtils.lerp(upOff, 10.2, wEarth) + archClimb;
-          upOff = THREE.MathUtils.lerp(upOff, 7.6, wDive);
+          upOff = THREE.MathUtils.lerp(5.8, 5.4, wStar);
+          upOff = THREE.MathUtils.lerp(upOff, 9.6, wEarth) + archClimb;
+          upOff = THREE.MathUtils.lerp(upOff, 7.2, wDive);
 
-          fwdOff = THREE.MathUtils.lerp(-12.5, -11.5, wStar);
-          fwdOff = THREE.MathUtils.lerp(fwdOff, -15.5, wEarth);
-          fwdOff = THREE.MathUtils.lerp(fwdOff, THREE.MathUtils.lerp(-15.5, -18.5, wDesc), wDesc);
-          fwdOff = THREE.MathUtils.lerp(fwdOff, -16.5, wDive);
+          fwdOff = THREE.MathUtils.lerp(-15.5, -14.5, wStar);
+          fwdOff = THREE.MathUtils.lerp(fwdOff, -17.0, wEarth);
+          fwdOff = THREE.MathUtils.lerp(fwdOff, THREE.MathUtils.lerp(-17.0, -19.0, wDesc), wDesc);
+          fwdOff = THREE.MathUtils.lerp(fwdOff, -18.5, wDive);
 
-          lookFwd = THREE.MathUtils.lerp(16.0, 8.0, wEarth * (1.0 - wDive));
-          lookUp = THREE.MathUtils.lerp(2.2, 0.8, wEarth * (1.0 - wDive));
-          earthWeight = wEarth * (1.0 - wDive) * 0.025;
+          lookFwd = THREE.MathUtils.lerp(-6.5, -8.5, wEarth * (1.0 - wDive));
+          lookUp = THREE.MathUtils.lerp(2.0, 1.4, wEarth * (1.0 - wDive));
+          earthWeight = 0.0;
         }
       }
 
@@ -4051,6 +4464,23 @@
       const promptEl = document.getElementById('stationArrivalPrompt');
       const hudEl = document.getElementById('galaxyHud');
       const camEl = document.getElementById('cameraSelector');
+      if (this.farewellState) {
+        const fs = this.farewellState;
+        fs.active = false; fs.completed = false; fs.timer = 0; fs.whiteout = 0; fs.redirected = false;
+        fs.linesShown = [false, false, false];
+        for (const ef of fs.escortFish) ef.visible = false;
+        if (fs.lightGroup) fs.lightGroup.visible = false;
+        if (fs.pointLight) fs.pointLight.intensity = 0;
+        const msgOverlay = document.getElementById('fishFarewellOverlay');
+        if (msgOverlay) { msgOverlay.hidden = true; msgOverlay.style.opacity = '1'; }
+        for (const lid of ['farewellLine1', 'farewellLine2', 'farewellLine3']) {
+          const el = document.getElementById(lid); if (el) el.classList.remove('visible');
+        }
+        const whiteoutEl = document.getElementById('farewellWhiteout');
+        if (whiteoutEl) { whiteoutEl.hidden = true; whiteoutEl.style.opacity = '0'; whiteoutEl.classList.remove('blocking'); }
+        const hudElR = document.getElementById('galaxyHud'); if (hudElR) hudElR.style.opacity = '1';
+        const camElR = document.getElementById('cameraSelector'); if (camElR) camElR.style.opacity = '1';
+      }
       if (promptEl) promptEl.hidden = true;
       if (hudEl) hudEl.hidden = true;
       if (camEl) camEl.hidden = true;
@@ -4065,6 +4495,23 @@
       const promptEl = document.getElementById('stationArrivalPrompt');
       const hudEl = document.getElementById('galaxyHud');
       const camEl = document.getElementById('cameraSelector');
+      if (this.farewellState) {
+        const fs = this.farewellState;
+        fs.active = false; fs.completed = false; fs.timer = 0; fs.whiteout = 0; fs.redirected = false;
+        fs.linesShown = [false, false, false];
+        for (const ef of fs.escortFish) ef.visible = false;
+        if (fs.lightGroup) fs.lightGroup.visible = false;
+        if (fs.pointLight) fs.pointLight.intensity = 0;
+        const msgOverlay = document.getElementById('fishFarewellOverlay');
+        if (msgOverlay) { msgOverlay.hidden = true; msgOverlay.style.opacity = '1'; }
+        for (const lid of ['farewellLine1', 'farewellLine2', 'farewellLine3']) {
+          const el = document.getElementById(lid); if (el) el.classList.remove('visible');
+        }
+        const whiteoutEl = document.getElementById('farewellWhiteout');
+        if (whiteoutEl) { whiteoutEl.hidden = true; whiteoutEl.style.opacity = '0'; whiteoutEl.classList.remove('blocking'); }
+        const hudElR = document.getElementById('galaxyHud'); if (hudElR) hudElR.style.opacity = '1';
+        const camElR = document.getElementById('cameraSelector'); if (camElR) camElR.style.opacity = '1';
+      }
       if (promptEl) promptEl.hidden = true;
       if (hudEl) hudEl.hidden = false;
       if (camEl) camEl.hidden = false;
@@ -4091,6 +4538,23 @@
       const promptEl = document.getElementById('stationArrivalPrompt');
       const hudEl = document.getElementById('galaxyHud');
       const camEl = document.getElementById('cameraSelector');
+      if (this.farewellState) {
+        const fs = this.farewellState;
+        fs.active = false; fs.completed = false; fs.timer = 0; fs.whiteout = 0; fs.redirected = false;
+        fs.linesShown = [false, false, false];
+        for (const ef of fs.escortFish) ef.visible = false;
+        if (fs.lightGroup) fs.lightGroup.visible = false;
+        if (fs.pointLight) fs.pointLight.intensity = 0;
+        const msgOverlay = document.getElementById('fishFarewellOverlay');
+        if (msgOverlay) { msgOverlay.hidden = true; msgOverlay.style.opacity = '1'; }
+        for (const lid of ['farewellLine1', 'farewellLine2', 'farewellLine3']) {
+          const el = document.getElementById(lid); if (el) el.classList.remove('visible');
+        }
+        const whiteoutEl = document.getElementById('farewellWhiteout');
+        if (whiteoutEl) { whiteoutEl.hidden = true; whiteoutEl.style.opacity = '0'; whiteoutEl.classList.remove('blocking'); }
+        const hudElR = document.getElementById('galaxyHud'); if (hudElR) hudElR.style.opacity = '1';
+        const camElR = document.getElementById('cameraSelector'); if (camElR) camElR.style.opacity = '1';
+      }
       if (promptEl) promptEl.hidden = true;
       if (hudEl) hudEl.hidden = false;
       if (camEl) camEl.hidden = false;
@@ -4381,7 +4845,15 @@
                 window.dispatchEvent(new CustomEvent('train:station_arrived', { detail: { station: 1 } }));
               }
             } else {
-              targetSpeed = 17.5;
+              // Continuous underwater travel (Station 2 removed) -> launches Underwater Fish Farewell & Light Reveal
+              targetSpeed = (this.farewellState && this.farewellState.active) ? 11.2 : 17.0;
+              if (u >= this.stationHooks.farewellStartU && this.farewellState && !this.farewellState.active) {
+                this.farewellState.active = true;
+                this.farewellState.timer = 0;
+                const hudEl = document.getElementById('galaxyHud');
+                if (hudEl) hudEl.style.opacity = '0';
+                window.dispatchEvent(new CustomEvent('train:farewell_started', { detail: { progress: u } }));
+              }
               if (this.journeyState !== 'aquarium') {
                 this.journeyState = 'aquarium';
                 this.playOceanChime();
@@ -4396,17 +4868,11 @@
               }
             }
           } else {
-            targetSpeed = 0.0;
-            if (this.journeyState !== 'completed') {
-              this.journeyState = 'completed';
-              this.updateHUD(
-                '↻ Journey Complete · Replay Journey',
-                'Deep Marine Sanctuary · Until We Meet Again',
-                'aquarium',
-                true,
-                true
-              );
-              window.dispatchEvent(new CustomEvent('train:journey_completed', { detail: { scene: 'aquarium' } }));
+            // Keep train gently moving forward inside deep light corridor (no abrupt Station 2 halt)
+            targetSpeed = 8.5;
+            if (this.farewellState && !this.farewellState.active) {
+              this.farewellState.active = true;
+              this.farewellState.timer = 0;
             }
           }
 
