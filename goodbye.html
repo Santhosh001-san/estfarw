@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <meta name="description" content="Until We Meet Again — A cosmic farewell wish for Estelle, my Commander.">
   <title>Until We Meet Again — For Estelle, My Commander 🌌</title>
-  <link rel="stylesheet" href="shared.css?v=18.0">
+  <link rel="stylesheet" href="shared.css?v=19.0">
 </head>
 <body>
   <!-- Full-Screen Photorealistic 3D Milky Way Galaxy World -->
@@ -72,20 +72,19 @@
       <div class="symbol-tracker" id="symbolTracker" aria-label="Lost City Milestones">
         <span class="tracker-label">City Secrets</span>
         <div class="tracker-dots" id="cityMilestoneDots">
-          <span class="seal-dot" data-task="gate" title="The Ancient Gate"></span>
-          <span class="seal-dot" data-task="guardian" title="The Guardian Statue"></span>
-          <span class="seal-dot" data-task="library" title="The Lost Library (3 Tablets)"></span>
-          <span class="seal-dot" data-task="coral" title="The Coral Garden"></span>
-          <span class="seal-dot" data-task="treasure" title="The Forgotten Treasure"></span>
-          <span class="seal-dot" data-task="bell" title="The Sunken Bell Tower"></span>
-          <span class="seal-dot" data-task="puzzle" title="The Ancient Symbol Puzzle"></span>
+          <span class="seal-dot" data-task="gate" title="1. The Living Gate"></span>
+          <span class="seal-dot" data-task="guardian" title="2. The Awakening Guardian"></span>
+          <span class="seal-dot" data-task="library" title="3. The Memory Explorer"></span>
+          <span class="seal-dot" data-task="coral" title="4. The Living Coral Symphony"></span>
+          <span class="seal-dot" data-task="treasure" title="5. The Personal Treasure"></span>
+          <span class="seal-dot" data-task="bell" title="6. The Bell of a Thousand Stars"></span>
         </div>
-        <span class="tracker-count" id="sealCountText">0 / 7</span>
+        <span class="tracker-count" id="sealCountText">0 / 6</span>
       </div>
-      <div class="explore-objective" id="exploreObjective">Turn the two mechanical wheels to unseal the Ancient Gate</div>
+      <div class="explore-objective" id="exploreObjective">Open the three forecourt sluice valves at the Living Gate of Estelle</div>
       <div class="explore-relic-strip" id="exploreRelicStrip" hidden>
         <span class="relic-chip" id="chipSeal" hidden>✦ Guardian Crest</span>
-        <span class="relic-chip" id="chipClue" hidden>📜 Alignment: ☽ · ☀ · 〰</span>
+        <span class="relic-chip" id="chipClue" hidden>📖 Memory Seal Clue</span>
         <span class="relic-chip" id="chipLetter" hidden>💌 Unsent Letter</span>
         <span class="relic-chip" id="chipPhoto" hidden>🖼 Memory Keepsake</span>
       </div>
@@ -179,45 +178,22 @@
       <span class="prompt-key" id="explorePromptKey">E</span>
       <div class="prompt-copy">
         <span class="prompt-name" id="explorePromptName">Mechanical Wheel</span>
-        <span class="prompt-text" id="explorePromptText">Press E to rotate wheel</span>
+        <span class="prompt-text" id="explorePromptText">Press E to interact</span>
+        <div class="prompt-meter" id="explorePromptMeter" hidden>
+          <div class="prompt-meter-fill" id="explorePromptMeterFill"></div>
+        </div>
       </div>
     </div>
 
-    <!-- Lost Library Illustrated Visual Mural Card (Compact, non-blocking) -->
+    <!-- Lost Library Illustrated Visual Tome Card (Opens alongside 3D hinged book) -->
     <div class="library-mural-card" id="libraryMuralCard" hidden>
       <div class="mural-header">
-        <span class="mural-tag" id="muralTag">Ancient Tablet I of III</span>
-        <button type="button" class="mural-close-btn" id="btnCloseMural" aria-label="Close Tablet View">✕</button>
+        <span class="mural-tag" id="muralTag">Memory Tome I of VI</span>
+        <button type="button" class="mural-close-btn" id="btnCloseMural" aria-label="Close Memory Tome">✕</button>
       </div>
       <canvas id="muralCanvas" class="mural-canvas" width="380" height="146"></canvas>
-      <h3 class="mural-title" id="muralTitle">The Starfarers' Oath</h3>
+      <h3 class="mural-title" id="muralTitle">The Quiet Spark</h3>
       <p class="mural-caption" id="muralCaption"></p>
-    </div>
-
-    <!-- Central Ancient Symbol Puzzle Compact Tuner (Bottom-centered so 3D Dials stay in full view) -->
-    <div class="symbol-puzzle-panel" id="symbolPuzzlePanel" hidden>
-      <div class="puzzle-panel-head">
-        <span>Central Symbol Alignment</span>
-        <span class="puzzle-clue-hint" id="puzzleClueHint">Clue: Discover 3 Library Tablets</span>
-        <button type="button" class="mural-close-btn" id="btnClosePuzzle" aria-label="Close Puzzle">✕</button>
-      </div>
-      <div class="puzzle-wheels-row">
-        <button type="button" class="puzzle-wheel-btn" data-dial="0">
-          <span class="dial-label">Seal I</span>
-          <span class="dial-glyph" id="dialGlyph0">☽</span>
-          <span class="dial-step">↻ Rotate</span>
-        </button>
-        <button type="button" class="puzzle-wheel-btn" data-dial="1">
-          <span class="dial-label">Seal II</span>
-          <span class="dial-glyph" id="dialGlyph1">🔱</span>
-          <span class="dial-step">↻ Rotate</span>
-        </button>
-        <button type="button" class="puzzle-wheel-btn" data-dial="2">
-          <span class="dial-label">Seal III</span>
-          <span class="dial-glyph" id="dialGlyph2">☀</span>
-          <span class="dial-step">↻ Rotate</span>
-        </button>
-      </div>
     </div>
 
     <div class="explore-controls-bar">
@@ -245,8 +221,8 @@
   <!-- Three.js, Shared Config (Original Letter + Photo) & Station 1 + Milky Way Engines -->
   <script src="assets/three.min.js?v=128"></script>
   <script src="shared.js?v=11.0"></script>
-  <script src="station1_puzzles.js?v=3.0"></script>
-  <script src="station1.js?v=4.0"></script>
+  <script src="station1_puzzles.js?v=4.0"></script>
+  <script src="station1.js?v=5.0"></script>
   <script src="milkyway.js?v=14.1"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
