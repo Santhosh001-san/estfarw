@@ -27,11 +27,16 @@
       }
 
       this.isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
+      this.qualityProfile = this.detectQualityProfile();
+      this.qualityTier = this.qualityProfile.tier;
+      this.frameIntervalMs = this.qualityProfile.frameIntervalMs;
+      this._lastAnimTs = 0;
+      this._perfMonitor = { avgMs: 16.7, slowFrames: 0, cooldownFrames: 0 };
 
       this.options = Object.assign({
-        galaxyStarCount: this.isMobile ? 22000 : 48000,
-        coreStarCount: this.isMobile ? 6000 : 14000,
-        deepStarCount: this.isMobile ? 3200 : 6500,
+        galaxyStarCount: this.qualityProfile.starCount,
+        coreStarCount: this.qualityProfile.coreCount,
+        deepStarCount: this.qualityProfile.deepCount,
         galaxyRadius: 330,
         galaxyHeight: 34,
         arms: 4,
@@ -233,6 +238,83 @@
     // ========================================================================
     // 1. RENDERER, 3-POINT LIGHTING & BRIGHT STUDIO/COSMIC PMREM MAP
     // ========================================================================
+    getQualityPreset(tier) {
+      const presets = {
+        high: {
+          tier: 'high', starCount: 48000, coreCount: 14000, deepCount: 6500, clusterCount: 4400,
+          cloudNebula: 96, cloudDust: 85, cloudDeck: 44, reefClusters: 58, fishMult: 1.0, jellyCount: 16,
+          aquariumParticles: 2400, trackSamples: 820, tieStep: 1.45, earthSegs: [96, 72], cloudSegs: [80, 60],
+          maxDpr: 2.0, frameIntervalMs: 0, maxAniso: 8, antialias: true,
+          st1Lights: 'full', st1TexSize: 512, st1CharSkinSize: 1024
+        },
+        balanced: {
+          tier: 'balanced', starCount: 15000, coreCount: 4200, deepCount: 2200, clusterCount: 1600,
+          cloudNebula: 38, cloudDust: 32, cloudDeck: 24, reefClusters: 30, fishMult: 0.50, jellyCount: 10,
+          aquariumParticles: 950, trackSamples: 720, tieStep: 1.75, earthSegs: [64, 48], cloudSegs: [52, 40],
+          maxDpr: 1.25, frameIntervalMs: 20, maxAniso: 2, antialias: false,
+          st1Lights: 'balanced', st1TexSize: 256, st1CharSkinSize: 512
+        },
+        performance: {
+          tier: 'performance', starCount: 8500, coreCount: 2400, deepCount: 1200, clusterCount: 900,
+          cloudNebula: 22, cloudDust: 18, cloudDeck: 14, reefClusters: 18, fishMult: 0.28, jellyCount: 6,
+          aquariumParticles: 500, trackSamples: 640, tieStep: 2.05, earthSegs: [48, 36], cloudSegs: [40, 30],
+          maxDpr: 1.0, frameIntervalMs: 32, maxAniso: 1, antialias: false,
+          st1Lights: 'performance', st1TexSize: 256, st1CharSkinSize: 512
+        }
+      };
+      return presets[tier] || presets.balanced;
+    }
+
+    detectQualityProfile() {
+      const mem = Number(navigator.deviceMemory || 0);
+      const cores = Number(navigator.hardwareConcurrency || 0);
+      const dpr = window.devicePixelRatio || 1;
+      const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      if (reduced) return this.getQualityPreset('performance');
+      if (this.isMobile) {
+        if ((mem > 0 && mem <= 3) || (cores > 0 && cores <= 4) || (cores === 0 && dpr <= 2 && window.innerWidth <= 420)) {
+          return this.getQualityPreset('performance');
+        }
+        return this.getQualityPreset('balanced');
+      }
+      if ((mem > 0 && mem <= 2) || (cores > 0 && cores <= 2)) {
+        return this.getQualityPreset('performance');
+      }
+      if ((mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) {
+        return this.getQualityPreset('balanced');
+      }
+      return this.getQualityPreset('high');
+    }
+
+    setQualityTier(tier) {
+      const next = this.getQualityPreset(tier);
+      this.qualityProfile = next;
+      this.qualityTier = next.tier;
+      this.frameIntervalMs = next.frameIntervalMs;
+      if (this.renderer) {
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, next.maxDpr));
+        const pr = this.renderer.getPixelRatio();
+        if (this.galaxyMaterial) this.galaxyMaterial.uniforms.uPixelRatio.value = pr;
+        if (this.deepStarMaterial) this.deepStarMaterial.uniforms.uPixelRatio.value = pr;
+        if (this.clusterMaterial) this.clusterMaterial.uniforms.uPixelRatio.value = pr;
+      }
+      // Adjust decorative reef/cloud particle visibility cleanly without ever modifying track or character geometry!
+      if (this.nebulaSprites) {
+        for (let i = 0; i < this.nebulaSprites.length; i++) {
+          this.nebulaSprites[i].visible = i < next.cloudNebula + 6;
+        }
+      }
+      if (this.dustSprites) {
+        for (let i = 0; i < this.dustSprites.length; i++) {
+          this.dustSprites[i].visible = i < next.cloudDust;
+        }
+      }
+      if (this.lostCity && typeof this.lostCity.applyQualityTier === 'function') {
+        this.lostCity.applyQualityTier(next.tier);
+      }
+      return this.qualityTier;
+    }
+
     initRendererAndScene() {
       const width = this.container.clientWidth || window.innerWidth;
       const height = this.container.clientHeight || window.innerHeight;
@@ -243,14 +325,16 @@
 
       this.camera = new THREE.PerspectiveCamera(48, width / height, 0.5, 7600);
 
+      // CRITICAL: Always use precision:'highp' even on mobile — WebGL mediump (10-bit mantissa)
+      // quantizes distant world vertices around x=1100, breaking train rails, wheels & 3D architecture!
       this.renderer = new THREE.WebGLRenderer({
-        antialias: !this.isMobile,
+        antialias: this.qualityProfile.antialias,
         alpha: false,
         powerPreference: 'high-performance',
-        precision: this.isMobile ? 'mediump' : 'highp'
+        precision: 'highp'
       });
       this.renderer.setSize(width, height);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.qualityProfile.maxDpr));
       this.renderer.outputEncoding = THREE.sRGBEncoding;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.24;
@@ -812,7 +896,7 @@
         discGroup.add(sp);
       }
 
-      const cloudCount = this.isMobile ? 50 : 96;
+      const cloudCount = this.qualityProfile.cloudNebula;
       for (let i = 0; i < cloudCount; i++) {
         const arm = i % this.options.arms;
         const distNorm = 0.14 + Math.random() * 0.82;
@@ -838,7 +922,7 @@
         blending: THREE.NormalBlending,
         depthWrite: false
       });
-      const dustCount = this.isMobile ? 42 : 85;
+      const dustCount = this.qualityProfile.cloudDust;
       for (let d = 0; d < dustCount; d++) {
         const arm = d % this.options.arms;
         const distNorm = 0.12 + Math.random() * 0.72;
@@ -858,7 +942,7 @@
     }
 
     createStarfieldClusters() {
-      const count = this.isMobile ? 2200 : 4400;
+      const count = this.qualityProfile.clusterCount;
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
       const sizes = new Float32Array(count);
@@ -1005,7 +1089,7 @@
     createRailwayInfrastructure() {
       const GAUGE = 2.0; // Wheels sit centered on x = +/- 1.0
       const halfG = GAUGE * 0.5;
-      const samples = 820;
+      const samples = this.qualityProfile ? this.qualityProfile.trackSamples : 820;
 
       const buildSweptBoxStrip = (xOffset, halfW, yBottom, yTop, includeUV) => {
         const profile = [
@@ -1112,7 +1196,7 @@
       }
 
       // Instanced Oak Timber Sleepers + Iron Rail Chairs
-      const tieCount = Math.min(2400, Math.floor(this.totalTrackLength / 1.45));
+      const tieCount = Math.min(2400, Math.floor(this.totalTrackLength / (this.qualityProfile ? this.qualityProfile.tieStep : 1.45)));
       const tieGeom = new THREE.BoxGeometry(3.32, 0.16, 0.40);
       const tieMat = new THREE.MeshStandardMaterial({
         map: this.createSleeperTexture(),
@@ -1917,7 +2001,8 @@
       this.earthGroup.rotation.set(1.22, 0.45, -0.35);
 
       const { dayTex, specTex, nightTex, cloudTex } = this.generateEarthTextureSet();
-      const earthGeom = new THREE.SphereGeometry(this.earthRadius, this.isMobile ? 64 : 96, this.isMobile ? 48 : 72);
+      const [eSegW, eSegH] = this.qualityProfile.earthSegs;
+      const earthGeom = new THREE.SphereGeometry(this.earthRadius, eSegW, eSegH);
       const sunDirWorld = this.sunLight.position.clone().normalize();
 
       this.earthMat = new THREE.ShaderMaterial({
@@ -2024,7 +2109,8 @@
       this.earthGroup.add(this.earthMesh);
 
       // Sunlit Cloud Sphere Shader (dark on Earth night side, crisp snow-white on sunlit side!)
-      const cloudGeom = new THREE.SphereGeometry(this.earthRadius + 5.2, this.isMobile ? 56 : 80, this.isMobile ? 40 : 60);
+      const [cSegW, cSegH] = this.qualityProfile.cloudSegs;
+      const cloudGeom = new THREE.SphereGeometry(this.earthRadius + 5.2, cSegW, cSegH);
       this.cloudMat = new THREE.ShaderMaterial({
         uniforms: {
           uCloudTex: { value: cloudTex },
@@ -2131,7 +2217,7 @@
       // Upgrade asynchronously to genuine 2048x1024 NASA Blue Marble + Black Marble + Normal + Specular + Clouds in Browser
       if (typeof THREE.TextureLoader !== 'undefined' && typeof Image !== 'undefined') {
         const loader = new THREE.TextureLoader();
-        const maxAniso = this.renderer && this.renderer.capabilities ? Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) : 4;
+        const maxAniso = this.renderer && this.renderer.capabilities ? Math.min(this.qualityProfile.maxAniso, this.renderer.capabilities.getMaxAnisotropy()) : 2;
         const configureTex = (tex, isColor, wrapX) => {
           tex.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
           tex.anisotropy = maxAniso;
@@ -2141,7 +2227,9 @@
 
         loader.load('assets/earth_day.jpg', (tex) => {
           configureTex(tex, true, false);
+          const prev = this.earthMat.uniforms.uDayTex.value;
           this.earthMat.uniforms.uDayTex.value = tex;
+          if (prev && prev !== tex && prev.dispose) prev.dispose();
         });
         loader.load('assets/earth_normal.jpg', (tex) => {
           configureTex(tex, false, false);
@@ -2150,21 +2238,29 @@
         });
         loader.load('assets/earth_specular.jpg', (tex) => {
           configureTex(tex, false, false);
+          const prev = this.earthMat.uniforms.uSpecTex.value;
           this.earthMat.uniforms.uSpecTex.value = tex;
+          if (prev && prev !== tex && prev !== this.earthMat.uniforms.uNormalTex.value && prev.dispose) prev.dispose();
         });
         loader.load('assets/earth_lights.png', (tex) => {
           configureTex(tex, true, false);
+          const prev = this.earthMat.uniforms.uNightTex.value;
           this.earthMat.uniforms.uNightTex.value = tex;
+          if (prev && prev !== tex && prev.dispose) prev.dispose();
         });
         loader.load('assets/earth_clouds.png', (tex) => {
           configureTex(tex, true, true);
+          const prev = this.earthMat.uniforms.uCloudTex.value;
           this.earthMat.uniforms.uCloudTex.value = tex;
           this.cloudMat.uniforms.uCloudTex.value = tex;
+          if (prev && prev !== tex && prev.dispose) prev.dispose();
         });
         loader.load('assets/moon.jpg', (tex) => {
           configureTex(tex, true, false);
+          const prev = moonMat.map;
           moonMat.map = tex;
           moonMat.needsUpdate = true;
+          if (prev && prev !== tex && prev.dispose) prev.dispose();
         });
       }
     }
@@ -2173,7 +2269,7 @@
       // Multi-layered volumetric 3D cloud banks along atmospheric entry corridor (u = descentStart -> portal)
       const mistTex = this.createSoftParticleTexture('rgba(241, 248, 255, 0.62)');
       const warmMistTex = this.createSoftParticleTexture('rgba(224, 242, 254, 0.54)');
-      const count = this.isMobile ? 28 : 44;
+      const count = this.qualityProfile.cloudDeck;
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
 
       for (let i = 0; i < count; i++) {
@@ -3048,7 +3144,7 @@
       });
 
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
-      const totalClusters = this.isMobile ? 34 : 58;
+      const totalClusters = this.qualityProfile.reefClusters;
 
       for (let i = 0; i < totalClusters; i++) {
         const frac = uStart + 0.02 + (i / totalClusters) * (uEnd - uStart - 0.04);
@@ -3615,9 +3711,10 @@
           depthWrite: false
         });
 
-        for (let k = 0; k < sp.count; k++) {
+        const speciesCount = Math.max(3, Math.round(sp.count * this.qualityProfile.fishMult));
+        for (let k = 0; k < speciesCount; k++) {
           const fish = this.buildSculptedFish(sp, sharedFish);
-          const frac = uStart + 0.03 + ((k / sp.count) * 0.85 + sIdx * 0.04) * (uEnd - uStart - 0.06);
+          const frac = uStart + 0.03 + ((k / speciesCount) * 0.85 + sIdx * 0.04) * (uEnd - uStart - 0.06);
           const clampedU = Math.min(uEnd - 0.02, Math.max(uStart + 0.02, frac));
           Object.assign(fish.userData, {
             baseU: clampedU,
@@ -3755,9 +3852,10 @@
       }));
 
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
-      for (let j = 0; j < 16; j++) {
+      const jellyTotal = this.qualityProfile.jellyCount;
+      for (let j = 0; j < jellyTotal; j++) {
         const jf = this.buildSculptedJellyfish(jfColors[j % jfColors.length], sharedJf);
-        const frac = uStart + 0.04 + (j / 16) * (uEnd - uStart - 0.08);
+        const frac = uStart + 0.04 + (j / jellyTotal) * (uEnd - uStart - 0.08);
         this.getCurveBasis(frac, p, t, l, u);
 
         const sideSign = j % 2 === 0 ? 1 : -1;
@@ -3774,7 +3872,7 @@
     }
 
     createUnderwaterParticles(uStart, uEnd) {
-      const count = this.isMobile ? 1200 : 2500;
+      const count = this.qualityProfile.aquariumParticles;
       const pos = new Float32Array(count * 3);
       const p = new THREE.Vector3(), t = new THREE.Vector3(), l = new THREE.Vector3(), u = new THREE.Vector3();
       let minPy = Infinity;
@@ -4049,13 +4147,19 @@
     updateMarineAnimations(delta, elapsed) {
       if (!this.aquariumGroup.visible) return;
 
-      if (this.oceanSurfaceMat) {
+      const exploringStation = this.stationOneMode === 'exploring';
+      if (this.oceanSurfaceMesh) this.oceanSurfaceMesh.visible = !exploringStation;
+
+      if (this.oceanSurfaceMat && !exploringStation) {
         this.oceanSurfaceMat.uniforms.uTime.value = elapsed;
       }
-      if (this.seabedCausticTex) {
+      if (this.seabedCausticTex && !exploringStation) {
         this.seabedCausticTex.offset.x = Math.sin(elapsed * 0.12) * 0.15;
         this.seabedCausticTex.offset.y = elapsed * 0.03;
       }
+
+      // When Estelle is exploring inside Station 1, pause distant tunnel fish/kelp/particle updates to save mobile CPU/GPU & heat!
+      if (exploringStation) return;
 
       if (!this._mP) {
         this._mP = new THREE.Vector3(); this._mT = new THREE.Vector3();
@@ -4879,16 +4983,22 @@
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(width, height);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.qualityProfile ? this.qualityProfile.maxDpr : (this.isMobile ? 1.25 : 2)));
       const pr = this.renderer.getPixelRatio();
       if (this.galaxyMaterial) this.galaxyMaterial.uniforms.uPixelRatio.value = pr;
       if (this.deepStarMaterial) this.deepStarMaterial.uniforms.uPixelRatio.value = pr;
       if (this.clusterMaterial) this.clusterMaterial.uniforms.uPixelRatio.value = pr;
     }
 
-    animate() {
+    animate(now = 0) {
       if (this.isDisposed || this.useFallback2D) return;
-      this.animId = requestAnimationFrame(() => this.animate());
+      this.animId = requestAnimationFrame((ts) => this.animate(ts));
+
+      if (this.frameIntervalMs > 0 && now > 0 && this._lastAnimTs > 0 && (now - this._lastAnimTs) < this.frameIntervalMs) {
+        return;
+      }
+      this._lastAnimTs = now || performance.now();
+      const frameStartMs = performance.now();
 
       const delta = Math.min(0.05, this.clock.getDelta());
       const elapsed = this.clock.elapsedTime;
@@ -5062,6 +5172,26 @@
       }
 
       this.renderer.render(this.scene, this.camera);
+
+      // Automatic Thermal / Sustained Slow-Frame Safeguard (steps quality down smoothly if hardware struggles, never distorting 3D geometry!)
+      const frameCost = performance.now() - frameStartMs;
+      if (this._perfMonitor && this.qualityTier !== 'performance') {
+        const pm = this._perfMonitor;
+        pm.avgMs = pm.avgMs * 0.90 + frameCost * 0.10;
+        if (pm.cooldownFrames > 0) {
+          pm.cooldownFrames--;
+        } else if (pm.avgMs > 42.0) {
+          pm.slowFrames++;
+          if (pm.slowFrames >= 55) {
+            pm.slowFrames = 0;
+            pm.cooldownFrames = 140;
+            const nextTier = this.qualityTier === 'high' ? 'balanced' : 'performance';
+            this.setQualityTier(nextTier);
+          }
+        } else {
+          pm.slowFrames = Math.max(0, pm.slowFrames - 1);
+        }
+      }
     }
 
     initCanvasFallback() {
@@ -5122,6 +5252,11 @@
         window.removeEventListener('resize', this._fallbackResizeListener);
       }
       document.removeEventListener('visibilitychange', this._visListener);
+      if (this._outsideMenuListener) document.removeEventListener('pointerdown', this._outsideMenuListener);
+      if (this._audioPrewarmListener) {
+        window.removeEventListener('pointerdown', this._audioPrewarmListener);
+        window.removeEventListener('keydown', this._audioPrewarmListener);
+      }
       if (this.audioCtx) {
         this.audioCtx.close().catch(() => {});
       }
@@ -5130,6 +5265,22 @@
       }
       if (this.lostCity && typeof this.lostCity.dispose === 'function') {
         this.lostCity.dispose();
+      }
+      if (this.scene) {
+        const texSlots = ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'bumpMap', 'alphaMap', 'envMap', 'lightMap', 'aoMap', 'specularMap'];
+        this.scene.traverse((obj) => {
+          if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (!m) continue;
+              for (const s of texSlots) {
+                if (m[s] && m[s].isTexture && typeof m[s].dispose === 'function') m[s].dispose();
+              }
+              if (typeof m.dispose === 'function') m.dispose();
+            }
+          }
+        });
       }
       if (this.renderer) {
         this.renderer.dispose();

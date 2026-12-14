@@ -56,6 +56,10 @@ const SITE_CONFIG = {
       "What I truly wish for is a beautiful life for you and your family. May you and your parents always enjoy good health. May your home always be filled with peace, laughter, love, and togetherness. May every member of your family achieve their dreams and live without worries. I hope you all enjoy success without losing the simple happiness of being together. May your family always have reasons to celebrate, smile, and feel proud of one another.",
       "I wish you a life with the right balance between your dreams, your responsibilities, your relationships, and your own happiness. I hope you never lose your peace of mind while chasing success. Whatever you achieve, I wish you could enjoy it surrounded by the people you love. Your happiness and your family's happiness are genuinely what I pray for, Commander.",
       "I have confessed these feelings because I wanted you to know what has been in my heart. I don't know what your response will be, and I understand that there may be no chance of these feelings being returned. But please don't worry about that. Whether this dream comes true or not, I sincerely want only good things to happen to you and your family.",
+      "Commander, there is something else I have been holding back. I never wanted to place my feelings upon you or make your life uncomfortable by expressing them.",
+      "If you truly don't feel the same way, I wish you could tell me honestly, even if your answer is simply, 'No, I can't love you in that way.'",
+      "Perhaps hearing those words clearly would help my heart understand and accept what I need to.",
+      "Please forgive me, Commander, for having the courage to say something so personal. I never wanted my feelings to become a burden to you.",
       "Commander, nothing bad will ever happen to you, because I have already placed my heart with you—and I believe it will gently watch over both you and your family, keeping everyone safe and free from trouble. And if anything ever happens beyond all that, please open and look at my photograph or the gift I gave you, Commander; whether you are carrying worries, fear, or anything else at that moment, I truly believe everything will calm down and turn out alright, Commander. It is not a promise that you owe me anything; it is simply my way of expressing something I could not properly say before.",
       "And Commander, I want you to remember one thing: somewhere, there will always be someone sincerely wishing for your happiness. Please don't forget to take care of yourself, your parents, your family, and the friends around you. Never neglect your own peace and happiness while looking after everyone else.",
       "I still have a little hope that someday life may surprise us and bring our paths together. Perhaps we may achieve something wonderful together, something both our families can be proud of. I don't know whether that day will ever come, but I will always carry that hope without expecting you to make it happen.",
@@ -163,17 +167,29 @@ class Starfield {
     this.mode = options.mode || 'ambient'; // 'ambient' or 'upward'
     this.stars = [];
     this.shootingStars = [];
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.isMobile = /Android|iPhone|iPad|iPod|webOS/i.test(navigator.userAgent) || window.innerWidth < 768;
+    this.dpr = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.25 : 1.75);
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.isRunning = false;
     this.animationId = null;
+    this._lastFrameTime = 0;
 
     this.init();
   }
 
   init() {
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    this._resizeHandler = () => this.resize();
+    window.addEventListener('resize', this._resizeHandler);
+
+    this._visHandler = () => {
+      if (document.hidden) {
+        this.stop();
+      } else {
+        this.start();
+      }
+    };
+    document.addEventListener('visibilitychange', this._visHandler);
 
     // Listen for changes in reduced motion preference
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (e) => {
@@ -371,20 +387,25 @@ class Starfield {
   start() {
     if (this.isRunning) return;
     this.isRunning = true;
+    const minInterval = this.isMobile ? 32 : 0; // ~30fps cap on mobile 2D backdrops reduces battery heat
 
-    const loop = () => {
+    const loop = (now) => {
+      if (!this.isRunning) return;
+      this.animationId = requestAnimationFrame(loop);
+      if (minInterval && now && (now - this._lastFrameTime) < minInterval) return;
+      this._lastFrameTime = now || performance.now();
       this.update();
       this.draw();
-      this.animationId = requestAnimationFrame(loop);
     };
 
-    loop();
+    this.animationId = requestAnimationFrame(loop);
   }
 
   stop() {
     this.isRunning = false;
     if (this.animationId) {
       cancelAnimationFrame(this.animationId);
+      this.animationId = null;
     }
   }
 }

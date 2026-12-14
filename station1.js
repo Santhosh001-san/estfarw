@@ -28,7 +28,9 @@
       this.scene = engine.scene;
       this.camera = engine.camera;
       this.isMobile = !!engine.isMobile;
-      this.isLowPerf = this.isMobile || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+      this.qualityTier = engine.qualityTier || (this.isMobile ? 'balanced' : 'high');
+      this.qualityProfile = engine.qualityProfile || { st1Lights: this.isMobile ? 'balanced' : 'full', st1TexSize: this.isMobile ? 256 : 512, st1CharSkinSize: this.isMobile ? 512 : 1024 };
+      this.isLowPerf = this.qualityTier !== 'high' || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
       this.disposed = false;
       this.active = false;
 
@@ -71,6 +73,8 @@
       this.camYaw = 0.0;
       this.camPitch = 0.22;
       this.camDist = 6.6;
+      this.camDistTarget = 6.6;
+      this.charInspect = { active: false, savedDist: 6.6, savedYaw: 0.0, savedPitch: 0.22 };
       this.camCurrentWorld = new THREE.Vector3();
       this.camLookWorld = new THREE.Vector3();
       this.playerRadius = 0.54;
@@ -84,6 +88,8 @@
       this.lookPointerId = null;
       this.joyPointerId = null;
       this.lastLook = { x: 0, y: 0 };
+      this._activePointers = new Map();
+      this._pinchPrevDist = 0;
 
       this.audioMuted = false;
       this.ambienceNodes = null;
@@ -363,28 +369,58 @@
         if (obj && obj.isLight) lights.push(obj);
       });
       const wp = new THREE.Vector3();
+      const lightBudget = (this.qualityProfile && this.qualityProfile.st1Lights) || (this.isLowPerf ? 'balanced' : 'full');
+      const keepInBalanced = new Set([
+        this.libraryState && this.libraryState.libLight,
+        this.coralState && this.coralState.gLight,
+        this.bellState && this.bellState.bellLight
+      ].filter(Boolean));
+      // Keep strict PointLight count low on mobile to eliminate 13-light per-fragment thermal overload without recompiling shaders!
+      let fallbackPrimaryLight = null;
       for (const lt of lights) {
         if (lt.isDirectionalLight) {
           this.rimKeyLight = lt;
-          lt.userData.baseIntensity = lt.intensity;
+          lt.userData.baseIntensity = lightBudget === 'full' ? lt.intensity : Math.max(0.46, lt.intensity * 1.35);
           lt.intensity = (this.engine.aquariumGroup && this.engine.aquariumGroup.visible) ? lt.userData.baseIntensity : 0;
           this.cityLightsGroup.add(lt);
-        } else {
-          if (lt.parent === this.playerGroup) {
-            this.heroLight = lt;
-            lt.userData.baseIntensity = lt.intensity;
-            lt.intensity = this.active ? lt.userData.baseIntensity : 0;
-            lt.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
-          } else {
-            lt.getWorldPosition(wp);
-            wp.applyMatrix4(this.cityMatrixInv);
-            lt.position.copy(wp);
-            if (this.libraryState && this.libraryState.floorPuzzle && this.libraryState.floorPuzzle.fireworkLight === lt) {
-              lt.userData.libBase = new THREE.Vector3(86, -1.20, -30);
-            }
-          }
+        } else if (lt.parent === this.playerGroup) {
+          this.heroLight = lt;
+          lt.userData.baseIntensity = lightBudget === 'full' ? lt.intensity : 0.22;
+          lt.intensity = this.active ? lt.userData.baseIntensity : 0;
+          lt.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
           this.cityLightsGroup.add(lt);
+        } else {
+          lt.getWorldPosition(wp);
+          wp.applyMatrix4(this.cityMatrixInv);
+          lt.position.copy(wp);
+          if (this.libraryState && this.libraryState.floorPuzzle && this.libraryState.floorPuzzle.fireworkLight === lt) {
+            lt.userData.libBase = new THREE.Vector3(86, -1.20, -30);
+          }
+          if (lightBudget === 'full') {
+            this.cityLightsGroup.add(lt);
+          } else if (lightBudget === 'balanced' && (keepInBalanced.has(lt) || (!fallbackPrimaryLight && (fallbackPrimaryLight = lt)))) {
+            this.cityLightsGroup.add(lt);
+          } else if (lightBudget === 'performance') {
+            if (!fallbackPrimaryLight && lt === (this.libraryState && this.libraryState.libLight)) {
+              fallbackPrimaryLight = lt;
+              lt.userData.dynamicZone = true;
+              this.cityLightsGroup.add(lt);
+            } else {
+              if (lt.parent) lt.parent.remove(lt);
+            }
+          } else {
+            if (lt.parent) lt.parent.remove(lt);
+          }
         }
+      }
+      this._dynamicZoneLight = (lightBudget === 'performance') ? fallbackPrimaryLight : null;
+    }
+
+    applyQualityTier(tier) {
+      this.qualityTier = tier;
+      this.isLowPerf = tier !== 'high';
+      if (this.marineDust) {
+        this.marineDust.visible = tier !== 'performance';
       }
     }
 
@@ -416,15 +452,18 @@
     // 1. PROCEDURAL PBR & CARVED RELIEF TEXTURES
     // ------------------------------------------------------------------------
     createProceduralTextures() {
-      const sz = 512;
+      const sz = (this.qualityProfile && this.qualityProfile.st1TexSize) || (this.isLowPerf ? 256 : 512);
+      const texScale = sz / 512;
 
       // Limestone Ashlar + Bump
       const colC = document.createElement('canvas'), bmpC = document.createElement('canvas');
       colC.width = bmpC.width = sz; colC.height = bmpC.height = sz;
       const cCtx = colC.getContext('2d'), bCtx = bmpC.getContext('2d');
-      cCtx.fillStyle = '#334656'; cCtx.fillRect(0, 0, sz, sz);
-      bCtx.fillStyle = '#808080'; bCtx.fillRect(0, 0, sz, sz);
-      const rows = 8, rowH = sz / rows;
+      cCtx.save(); bCtx.save();
+      cCtx.scale(texScale, texScale); bCtx.scale(texScale, texScale);
+      cCtx.fillStyle = '#334656'; cCtx.fillRect(0, 0, 512, 512);
+      bCtx.fillStyle = '#808080'; bCtx.fillRect(0, 0, 512, 512);
+      const rows = 8, rowH = 512 / rows;
       for (let r = 0; r < rows; r++) {
         const y = r * rowH, off = (r % 2) * 64;
         for (let col = 0; col < 5; col++) {
@@ -432,16 +471,17 @@
           cCtx.fillStyle = `rgb(${50 + s},${68 + s},${82 + s})`; cCtx.fillRect(x + 2, y + 2, 124, rowH - 4);
           const bv = 152 + s * 2; bCtx.fillStyle = `rgb(${bv},${bv},${bv})`; bCtx.fillRect(x + 3, y + 3, 122, rowH - 6);
         }
-        cCtx.fillStyle = '#19232c'; cCtx.fillRect(0, y, sz, 3);
-        bCtx.fillStyle = '#222222'; bCtx.fillRect(0, y, sz, 4);
+        cCtx.fillStyle = '#19232c'; cCtx.fillRect(0, y, 512, 3);
+        bCtx.fillStyle = '#222222'; bCtx.fillRect(0, y, 512, 4);
       }
-      for (let i = 0; i < 1100; i++) {
-        const px = (i * 197) % sz, py = (i * 313) % sz, rad = 1 + (i % 5);
+      for (let i = 0; i < (texScale < 1 ? 520 : 1100); i++) {
+        const px = (i * 197) % 512, py = (i * 313) % 512, rad = 1 + (i % 5);
         cCtx.fillStyle = i % 6 === 0 ? 'rgba(22,68,62,0.28)' : 'rgba(18,28,36,0.22)';
         cCtx.beginPath(); cCtx.arc(px, py, rad * 1.4, 0, Math.PI * 2); cCtx.fill();
         bCtx.fillStyle = i % 2 === 0 ? 'rgba(38,38,38,0.25)' : 'rgba(210,210,210,0.14)';
         bCtx.fillRect(px, py, rad, rad);
       }
+      cCtx.restore(); bCtx.restore();
       const stoneMap = this.trackTex(new THREE.CanvasTexture(colC));
       stoneMap.wrapS = stoneMap.wrapT = THREE.RepeatWrapping; stoneMap.repeat.set(2, 2); stoneMap.encoding = THREE.sRGBEncoding;
       const stoneBump = this.trackTex(new THREE.CanvasTexture(bmpC));
@@ -463,19 +503,22 @@
 
       // Plaza Wet Limestone Mosaic
       const pC = document.createElement('canvas'); pC.width = pC.height = sz;
-      const pCtx = pC.getContext('2d'); pCtx.fillStyle = '#1a2d3d'; pCtx.fillRect(0, 0, sz, sz);
+      const pCtx = pC.getContext('2d');
+      pCtx.save(); pCtx.scale(texScale, texScale);
+      pCtx.fillStyle = '#1a2d3d'; pCtx.fillRect(0, 0, 512, 512);
       for (let ty = 0; ty < 8; ty++) {
         for (let tx = 0; tx < 8; tx++) {
           const jit = ((tx * 31 + ty * 53) % 16) - 8;
           pCtx.fillStyle = `rgb(${24 + jit},${43 + jit},${59 + jit})`; pCtx.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
         }
       }
-      for (let i = 0; i < 1500; i++) {
+      for (let i = 0; i < (texScale < 1 ? 680 : 1500); i++) {
         pCtx.fillStyle = i % 5 === 0 ? 'rgba(24,66,72,0.20)' : 'rgba(72,102,122,0.10)';
-        pCtx.fillRect((i * 151) % sz, (i * 271) % sz, 2 + (i % 4), 2 + (i % 3));
+        pCtx.fillRect((i * 151) % 512, (i * 271) % 512, 2 + (i % 4), 2 + (i % 3));
       }
       pCtx.strokeStyle = 'rgba(162,128,68,0.16)'; pCtx.lineWidth = 2;
       pCtx.beginPath(); pCtx.arc(256, 256, 180, 0, Math.PI * 2); pCtx.stroke();
+      pCtx.restore();
       const plazaMap = this.trackTex(new THREE.CanvasTexture(pC));
       plazaMap.wrapS = plazaMap.wrapT = THREE.RepeatWrapping; plazaMap.repeat.set(6, 6); plazaMap.encoding = THREE.sRGBEncoding;
 
@@ -3827,9 +3870,13 @@
     buildFemaleExplorerCharacter(mats) {
       const g = new THREE.Group(); g.visible = false;
 
-      // 1. High-Res 1024x1024 UV-Aligned Anatomical Face & Natural Skin Complexion Texture
-      const skinC = document.createElement('canvas'); skinC.width = 1024; skinC.height = 1024;
+      // 1. Adaptive UV-Aligned Anatomical Face & Natural Skin Complexion Texture (512 mobile / 1024 desktop)
+      const skinSz = (this.qualityProfile && this.qualityProfile.st1CharSkinSize) || (this.isLowPerf ? 512 : 1024);
+      const skinScale = skinSz / 1024;
+      const skinC = document.createElement('canvas'); skinC.width = skinSz; skinC.height = skinSz;
       const skCtx = skinC.getContext('2d');
+      skCtx.save();
+      skCtx.scale(skinScale, skinScale);
       skCtx.fillStyle = '#c8876b';
       skCtx.fillRect(0, 0, 1024, 1024);
 
@@ -3921,6 +3968,7 @@
       skCtx.moveTo(-33, 0.4);
       skCtx.quadraticCurveTo(0, 3.8, 33, 0.4);
       skCtx.stroke();
+      skCtx.restore();
       skCtx.restore();
 
       const skinTex = this.trackTex(new THREE.CanvasTexture(skinC));
@@ -4240,6 +4288,7 @@
 
       this.playerGroup = g;
       this.playerParts = { pelvis, spine, headPivot, tailPivot, tailMidPivot, eyelids, leftArm, rightArm, leftLeg, rightLeg };
+      this.playerMaterials = { skinMat, skinPlainMat, eyeballMat, hairMat, coatMat, skirtMat, blouseMat, trouserMat, leatherMat, soleMat };
       this.cityGroup.add(g);
     }
 
@@ -4354,7 +4403,7 @@
 
     enter() {
       this.active = true; this.cityGroup.visible = true; this.playerGroup.visible = true;
-      this.playerPos.set(3.4, 0.75, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22;
+      this.playerPos.set(3.4, 0.75, -12.6); this.playerYaw = Math.PI * 0.5; this.camYaw = 0.0; this.camPitch = 0.22; this.camDist = 6.6; this.camDistTarget = 6.6;
       if (this.heroLight) {
         this.heroLight.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
         this.heroLight.intensity = this.heroLight.userData.baseIntensity || 0.14;
@@ -4371,12 +4420,50 @@
       if (this.playerGroup) this.playerGroup.visible = false;
       if (this.heroLight) this.heroLight.intensity = 0;
       this.keys = {}; this.joyVec = { x: 0, y: 0 };
+      if (this._activePointers) this._activePointers.clear();
+      this._pinchPrevDist = 0;
+      if (this.charInspect && this.charInspect.active) this.setCharInspect(false);
       this.stopOceanAmbience(); this.closeOverlays();
-      const ids = ['stationExploreHud', 'explorePromptToast', 'btnStationInteract', 'exploreFeedbackPill', 'constellationQuotePill', 'explorerJournalDrawer'];
+      const ids = ['stationExploreHud', 'explorePromptToast', 'btnStationInteract', 'exploreFeedbackPill', 'constellationQuotePill', 'explorerJournalDrawer', 'charInspectBar'];
       for (const id of ids) { const el = document.getElementById(id); if (el) el.hidden = true; }
     }
 
+    setCharInspect(active) {
+      if (!this.charInspect) this.charInspect = { active: false, savedDist: 6.6, savedYaw: 0, savedPitch: 0.22 };
+      const bar = document.getElementById('charInspectBar');
+      const btn = document.getElementById('btnInspectChar');
+      if (active) {
+        if (!this.charInspect.active) {
+          this.charInspect.savedDist = this.camDistTarget || this.camDist || 6.6;
+          this.charInspect.savedYaw = this.camYaw;
+          this.charInspect.savedPitch = this.camPitch;
+        }
+        this.charInspect.active = true;
+        // Swing smoothly directly in front of Estelle's face while preserving full 360° orbit drag & zoom!
+        this.camYaw = Math.atan2(-Math.cos(this.playerYaw), -Math.sin(this.playerYaw));
+        this.camPitch = 0.06;
+        this.camDistTarget = 1.95;
+        if (bar) bar.hidden = false;
+        if (btn) { btn.classList.add('active'); btn.textContent = '🔍 Return View'; }
+      } else {
+        const wasActive = this.charInspect.active;
+        this.charInspect.active = false;
+        if (wasActive) {
+          this.camDistTarget = Math.max(3.6, Math.min(9.0, this.charInspect.savedDist || 6.6));
+          this.camYaw = this.charInspect.savedYaw !== undefined ? this.charInspect.savedYaw : this.camYaw;
+          this.camPitch = this.charInspect.savedPitch !== undefined ? this.charInspect.savedPitch : 0.22;
+        }
+        if (bar) bar.hidden = true;
+        if (btn) { btn.classList.remove('active'); btn.textContent = '🔍 Inspect'; }
+      }
+    }
+
+    toggleCharInspect() {
+      this.setCharInspect(!(this.charInspect && this.charInspect.active));
+    }
+
     closeOverlays() {
+      if (this.charInspect && this.charInspect.active) this.setCharInspect(false);
       for (const id of ['libraryMuralCard', 'explorerJournalDrawer', 'chestCipherModal', 'letterRevealOverlay', 'photoPuzzleOverlay', 'hubPersonalNoteOverlay', 'guardianBlessingOverlay', 'mirrorReflectionOverlay', 'libraryFocusBar', 'coralEmbraceBanner', 'floorFinaleMsgOverlay', 'floorLightBloom']) {
         const el = document.getElementById(id); if (el) el.hidden = true;
       }
@@ -4598,7 +4685,8 @@
           this.triggerChandelierCrystal(Number(code.slice(-1)) - 1);
           return;
         }
-        if (code === 'KeyE' || code === 'Enter') this.triggerNearbyAction();
+        if (code === 'KeyZ') this.toggleCharInspect();
+        else if (code === 'KeyE' || code === 'Enter') this.triggerNearbyAction();
         else if (code === 'Escape') this.closeOverlays();
       };
       this._onKeyUp = (e) => { this.keys[e.code || e.key] = false; };
@@ -4613,6 +4701,13 @@
         this._onCanvasDown = (e) => {
           if (!this.active) return;
           if (e.button !== undefined && e.button !== 0 && e.button !== 2) return;
+          this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (this._activePointers.size === 2) {
+            const pts = Array.from(this._activePointers.values());
+            this._pinchPrevDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            this.isDraggingLook = false; this.lookPointerId = null;
+            return;
+          }
           this.lastLook = { x: e.clientX, y: e.clientY };
           this._downPos = { x: e.clientX, y: e.clientY };
 
@@ -4627,6 +4722,19 @@
         };
         this._onCanvasMove = (e) => {
           if (!this.active) return;
+          if (this._activePointers.has(e.pointerId)) {
+            this._activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            if (this._activePointers.size === 2 && !(this.libraryState && this.libraryState.focusMode)) {
+              const pts = Array.from(this._activePointers.values());
+              const curDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+              if (this._pinchPrevDist > 0) {
+                const deltaPinch = curDist - this._pinchPrevDist;
+                this.camDistTarget = Math.max(1.45, Math.min(9.0, this.camDistTarget - deltaPinch * 0.014));
+              }
+              this._pinchPrevDist = curDist;
+              return;
+            }
+          }
           const dp = this.libraryState && this.libraryState.dragProp;
           if (dp && dp.pointerId === e.pointerId) {
             const rot = document.documentElement.classList.contains('force-landscape-rot');
@@ -4648,6 +4756,8 @@
           this.camPitch = Math.max(-0.30, Math.min(0.94, this.camPitch + dy * 0.0052));
         };
         this._onCanvasUp = (e) => {
+          this._activePointers.delete(e.pointerId);
+          if (this._activePointers.size < 2) this._pinchPrevDist = 0;
           const dp = this.libraryState && this.libraryState.dragProp;
           if (dp && dp.pointerId === e.pointerId) {
             const moved = dp.moved;
@@ -4668,7 +4778,8 @@
         };
         this._onCanvasWheel = (e) => {
           if (!this.active || (this.libraryState && this.libraryState.focusMode)) return;
-          this.camDist = Math.max(3.6, Math.min(9.0, this.camDist + Math.sign(e.deltaY) * 0.45));
+          const step = this.camDistTarget < 3.2 ? 0.22 : 0.45;
+          this.camDistTarget = Math.max(1.45, Math.min(9.0, this.camDistTarget + Math.sign(e.deltaY) * step));
         };
         canvas.addEventListener('pointerdown', this._onCanvasDown);
         canvas.addEventListener('wheel', this._onCanvasWheel, { passive: true });
@@ -4708,6 +4819,8 @@
         }
       });
       on('btnToggleAudio', () => this.toggleAudioMute());
+      on('btnInspectChar', () => this.toggleCharInspect());
+      on('btnExitCharInspect', () => this.setCharInspect(false));
       on('btnToggleJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) { j.hidden = !j.hidden; this.renderJournal(); } });
       on('btnCloseJournal', () => { const j = document.getElementById('explorerJournalDrawer'); if (j) j.hidden = true; });
       on('btnCloseHubNote', () => this.closeHubPersonalNote());
@@ -7283,26 +7396,41 @@
         p.rightArm.elbow.rotation.x = -0.16 - Math.max(0, sWave) * 0.34 * moveRatio;
       }
 
+      this.camDist += (this.camDistTarget - this.camDist) * Math.min(1, delta * 10.0);
       const fwdX = Math.cos(this.camYaw), fwdZ = Math.sin(this.camYaw);
-      const ax = this.playerPos.x, ay = this.playerPos.y + 1.50, az = this.playerPos.z;
-      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, this.playerPos.y + 1.9 + Math.sin(this.camPitch) * this.camDist * 0.72, az - fwdZ * this.camDist);
+      const inspectBlend = Math.max(0, Math.min(1, (3.8 - this.camDist) / 2.2));
+      const ax = this.playerPos.x, ay = this.playerPos.y + THREE.MathUtils.lerp(1.50, 1.44, inspectBlend), az = this.playerPos.z;
+      const desY = this.playerPos.y + THREE.MathUtils.lerp(1.90, 1.54, inspectBlend) + Math.sin(this.camPitch) * this.camDist * THREE.MathUtils.lerp(0.72, 0.85, inspectBlend);
+      const safe = this.clampCameraAgainstWalls(ax, ay, az, ax - fwdX * this.camDist, desY, az - fwdZ * this.camDist);
+      // Guarantee camera never clips inside Estelle's character mesh when zoomed in near walls
+      const dSafe = Math.hypot(safe.x - ax, safe.z - az);
+      if (dSafe > 0.001 && dSafe < 1.25) {
+        const sc = 1.25 / dSafe;
+        safe.x = ax + (safe.x - ax) * sc;
+        safe.z = az + (safe.z - az) * sc;
+      }
       const camFloor = this.computeFloorHeight(safe.x, safe.z, this.playerPos.y + 0.5);
-      const safeCamY = Math.max(safe.y, camFloor + 0.55);
+      const safeCamY = Math.max(safe.y, camFloor + 0.36);
       this._vCamTarget.set(safe.x, safeCamY, safe.z).applyMatrix4(this.cityMatrix);
 
+      const lookAhead = (1.0 - inspectBlend) * 1.6;
       if (this.hubState && this.hubState.seqActive) {
         // Focus gently toward the glowing central golden mechanism during the 6/6 reveal without taking away player control!
-        const playerLookX = ax + fwdX * 1.6, playerLookY = ay, playerLookZ = az + fwdZ * 1.6;
+        const playerLookX = ax + fwdX * lookAhead, playerLookY = ay, playerLookZ = az + fwdZ * lookAhead;
         const focusX = THREE.MathUtils.lerp(playerLookX, 64.0, 0.78);
         const focusY = THREE.MathUtils.lerp(playerLookY, 2.25, 0.78);
         const focusZ = THREE.MathUtils.lerp(playerLookZ, 0.0, 0.78);
         this._vLookTarget.set(focusX, focusY, focusZ).applyMatrix4(this.cityMatrix);
       } else {
-        this._vLookTarget.set(ax + fwdX * 1.6, ay, az + fwdZ * 1.6).applyMatrix4(this.cityMatrix);
+        this._vLookTarget.set(ax + fwdX * lookAhead, ay, az + fwdZ * lookAhead).applyMatrix4(this.cityMatrix);
       }
 
       if (this.heroLight) {
         this.heroLight.position.set(this.playerPos.x + 0.55, this.playerPos.y + 1.98, this.playerPos.z + 1.05);
+      }
+      if (this._dynamicZoneLight) {
+        this._dynamicZoneLight.position.set(this.playerPos.x, this.playerPos.y + 5.8, this.playerPos.z);
+        this._dynamicZoneLight.intensity = 1.15;
       }
       const damp = 1.0 - Math.exp(-9.0 * delta);
       this.camCurrentWorld.lerp(this._vCamTarget, damp); this.camLookWorld.lerp(this._vLookTarget, damp);
@@ -7409,12 +7537,19 @@
       window.removeEventListener('keydown', this._onKeyDown); window.removeEventListener('keyup', this._onKeyUp);
       const canvas = this.engine.renderer && this.engine.renderer.domElement;
       if (canvas && this._onCanvasDown) canvas.removeEventListener('pointerdown', this._onCanvasDown);
+      if (canvas && this._onCanvasWheel) canvas.removeEventListener('wheel', this._onCanvasWheel);
       if (this._onCanvasMove) window.removeEventListener('pointermove', this._onCanvasMove);
-      if (this._onCanvasUp) window.removeEventListener('pointerup', this._onCanvasUp);
+      if (this._onCanvasUp) {
+        window.removeEventListener('pointerup', this._onCanvasUp);
+        window.removeEventListener('pointercancel', this._onCanvasUp);
+      }
       const joyBase = document.getElementById('joystickBase');
       if (joyBase && this._onJoyDown) joyBase.removeEventListener('pointerdown', this._onJoyDown);
       if (this._onJoyMove) window.removeEventListener('pointermove', this._onJoyMove);
-      if (this._onJoyUp) window.removeEventListener('pointerup', this._onJoyUp);
+      if (this._onJoyUp) {
+        window.removeEventListener('pointerup', this._onJoyUp);
+        window.removeEventListener('pointercancel', this._onJoyUp);
+      }
 
       for (const g of this.disposables.geoms) g.dispose();
       for (const m of this.disposables.mats) m.dispose();
