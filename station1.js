@@ -123,7 +123,19 @@
         opening: false,
         bubblePts: null,
         bubbleTimer: 0,
-        collider: null
+        collider: null,
+        portalLightGroup: null,
+        portalBeams: [],
+        portalGlowMat: null,
+        fireworks: null,
+        mermaids: [],
+        plinths: [],
+        seqActive: false,
+        seqT: 0,
+        cinematicTimer: 0,
+        statuesSettled: false,
+        morphT: 0,
+        stageMsgSent: 0
       };
 
       // Location 2: The Awakening Guardian (Multi-part Sculpted Colossus + 6 Pillars + Light Man Ritual)
@@ -1103,6 +1115,384 @@
       const bMat = this.trackMat(new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.24, transparent: true, opacity: 0, depthWrite: false }));
       this.gateState.bubblePts = new THREE.Points(bGeo, bMat);
       this.cityGroup.add(this.gateState.bubblePts);
+
+      // White-Golden Portal Radiance Curtains & Halo (zero runtime PointLights!)
+      const glowTexC = document.createElement('canvas'); glowTexC.width = 64; glowTexC.height = 64;
+      const gtx = glowTexC.getContext('2d');
+      const rGrd = gtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+      rGrd.addColorStop(0.0, 'rgba(255, 253, 240, 1.0)');
+      rGrd.addColorStop(0.35, 'rgba(254, 240, 138, 0.72)');
+      rGrd.addColorStop(0.75, 'rgba(245, 196, 81, 0.22)');
+      rGrd.addColorStop(1.0, 'rgba(245, 196, 81, 0.0)');
+      gtx.fillStyle = rGrd; gtx.fillRect(0, 0, 64, 64);
+      const portalTex = this.trackTex(new THREE.CanvasTexture(glowTexC));
+      portalTex.encoding = THREE.sRGBEncoding;
+
+      const pGrp = new THREE.Group();
+      pGrp.position.set(27.5, 0.0, -12.6);
+      pGrp.visible = false;
+      const portalGlowMat = this.trackMat(new THREE.MeshBasicMaterial({
+        map: portalTex, color: 0xfff8dc, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      }));
+      const beam1 = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(7.2, 8.6)), portalGlowMat);
+      beam1.position.set(0.2, 4.1, 0); beam1.rotation.y = Math.PI * 0.5;
+      const beam2 = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(7.6, 8.6)), portalGlowMat);
+      beam2.position.set(-0.3, 4.1, 0); beam2.rotation.y = Math.PI * 0.36;
+      const beam3 = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(7.6, 8.6)), portalGlowMat);
+      beam3.position.set(-0.3, 4.1, 0); beam3.rotation.y = Math.PI * 0.64;
+      const floorHalo = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(6.2, 28)), portalGlowMat);
+      floorHalo.rotation.x = -Math.PI * 0.5; floorHalo.position.set(-0.8, 0.05, 0);
+      pGrp.add(beam1, beam2, beam3, floorHalo);
+      this.cityGroup.add(pGrp);
+      this.gateState.portalLightGroup = pGrp;
+      this.gateState.portalBeams = [beam1, beam2, beam3, floorHalo];
+      this.gateState.portalGlowMat = portalGlowMat;
+
+      // Pooled Gate Celebration Fireworks (single additive Points draw call)
+      const gFwCount = this.isLowPerf ? 200 : 340;
+      const gFwPos = new Float32Array(gFwCount * 3);
+      const gFwCol = new Float32Array(gFwCount * 3);
+      const gFwVel = [];
+      for (let i = 0; i < gFwCount; i++) {
+        gFwPos[i * 3] = 0; gFwPos[i * 3 + 1] = -25; gFwPos[i * 3 + 2] = 0;
+        gFwCol[i * 3] = 1; gFwCol[i * 3 + 1] = 0.94; gFwCol[i * 3 + 2] = 0.72;
+        gFwVel.push({ vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1.0 });
+      }
+      const gFwGeo = this.trackGeom(new THREE.BufferGeometry());
+      gFwGeo.setAttribute('position', new THREE.BufferAttribute(gFwPos, 3));
+      gFwGeo.setAttribute('color', new THREE.BufferAttribute(gFwCol, 3));
+      const gFwMat = this.trackMat(new THREE.PointsMaterial({
+        size: 0.58, map: portalTex, vertexColors: true, transparent: true, opacity: 0.96,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      const gFwPts = new THREE.Points(gFwGeo, gFwMat);
+      gFwPts.visible = false; gFwPts.frustumCulled = false;
+      this.cityGroup.add(gFwPts);
+      this.gateState.fireworks = { pts: gFwPts, geo: gFwGeo, pos: gFwPos, col: gFwCol, vel: gFwVel, cursor: 0, nextBurstIdx: 0 };
+
+      // Symmetrical Guardian Plinths in Front of Living Gate (clear of Capstans & Center Passage)
+      const plinthSpecs = [
+        { x: 26.2, z: -15.8 },
+        { x: 26.2, z: -9.4 }
+      ];
+      for (let i = 0; i < plinthSpecs.length; i++) {
+        const ps = plinthSpecs[i];
+        const pl = new THREE.Group();
+        pl.position.set(ps.x, 0.0, ps.z);
+        const stepA = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.98, 1.08, 0.24, 8)), mats.stoneDark);
+        stepA.position.y = 0.12;
+        const shaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.76, 0.88, 0.42, 8)), mats.stone);
+        shaft.position.y = 0.45;
+        const cap = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.84, 0.78, 0.14, 8)), mats.sculptStone);
+        cap.position.y = 0.73;
+        const ringMat = this.trackMat(mats.bronze.clone());
+        ringMat.emissive.setHex(0xf59e0b); ringMat.emissiveIntensity = 0.10;
+        const ring = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.78, 0.045, 8, 24)), ringMat);
+        ring.rotation.x = Math.PI * 0.5; ring.position.y = 0.67;
+        const auraMat = this.trackMat(new THREE.MeshBasicMaterial({
+          map: portalTex, color: 0xfef3c7, transparent: true, opacity: 0.0,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+        }));
+        const aura = new THREE.Mesh(this.trackGeom(new THREE.CircleGeometry(1.45, 22)), auraMat);
+        aura.rotation.x = -Math.PI * 0.5; aura.position.y = 0.04;
+        pl.add(stepA, shaft, cap, ring, aura);
+        this.cityGroup.add(pl);
+        this.addCircleCollider(ps.x, ps.z, 0.92);
+        this.gateState.plinths.push({ group: pl, ringMat, auraMat, x: ps.x, z: ps.z });
+      }
+
+      // Two Dignified Realistic 3D Mermaid Bodyguards (appear on welcome & transform permanently into plinth statues)
+      for (let i = 0; i < 2; i++) {
+        const mm = this.buildMermaidBodyguard(i, mats, portalTex);
+        mm.group.visible = false;
+        this.cityGroup.add(mm.group);
+        this.gateState.mermaids.push(mm);
+      }
+    }
+
+    buildMermaidBodyguard(idx, mats, glowTex) {
+      const g = new THREE.Group();
+      const sideSign = idx === 0 ? -1 : 1;
+      const morphEntries = [];
+      const regMorph = (mat, statueHex, sRough, sMetal, sEmissive = 0x1e293b, sEmInt = 0.08) => {
+        morphEntries.push({
+          mat,
+          origMap: mat.map || null,
+          livingCol: mat.color.clone(),
+          livingEmissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
+          livingEmInt: mat.emissiveIntensity || 0,
+          livingRough: mat.roughness !== undefined ? mat.roughness : 0.6,
+          livingMetal: mat.metalness !== undefined ? mat.metalness : 0.05,
+          statueCol: new THREE.Color(statueHex),
+          statueEmissive: new THREE.Color(sEmissive),
+          statueEmInt: sEmInt,
+          statueRough: sRough,
+          statueMetal: sMetal
+        });
+        return this.trackMat(mat);
+      };
+
+      // Luminous Pearl-Warm Complexion Face Texture reusing Estelle's sculpted anatomical UV projection
+      const fC = document.createElement('canvas'); fC.width = 512; fC.height = 512;
+      const fc = fC.getContext('2d');
+      fc.fillStyle = '#e5beae'; fc.fillRect(0, 0, 512, 512);
+      const fGr = fc.createLinearGradient(0, 120, 0, 420);
+      fGr.addColorStop(0, 'rgba(246, 218, 204, 0.25)');
+      fGr.addColorStop(0.5, 'rgba(229, 190, 174, 0.0)');
+      fGr.addColorStop(1, 'rgba(182, 132, 114, 0.28)');
+      fc.fillStyle = fGr; fc.fillRect(0, 0, 512, 512);
+      for (const sd of [-1, 1]) {
+        const bx = (0.5 + sd * 0.08) * 512, by = (1 - 0.45) * 512;
+        const bl = fc.createRadialGradient(bx, by, 2, bx, by, 26);
+        bl.addColorStop(0, 'rgba(196, 108, 106, 0.24)'); bl.addColorStop(1, 'rgba(196, 108, 106, 0.0)');
+        fc.fillStyle = bl; fc.fillRect(bx - 28, by - 28, 56, 56);
+        fc.strokeStyle = 'rgba(28, 36, 46, 0.84)'; fc.lineWidth = 2.2;
+        fc.beginPath();
+        fc.moveTo((0.5 + sd * 0.024) * 512, (1 - 0.578) * 512);
+        fc.quadraticCurveTo((0.5 + sd * 0.048) * 512, (1 - 0.592) * 512, (0.5 + sd * 0.076) * 512, (1 - 0.574) * 512);
+        fc.stroke();
+      }
+      fc.fillStyle = 'rgba(168, 76, 82, 0.88)';
+      fc.beginPath(); fc.ellipse(256, (1 - 0.365) * 512, 15, 4.5, 0, 0, Math.PI * 2); fc.fill();
+      const mFaceTex = this.trackTex(new THREE.CanvasTexture(fC)); mFaceTex.encoding = THREE.sRGBEncoding;
+
+      // Iridescent Sea-Scale Tail Texture
+      const sC = document.createElement('canvas'); sC.width = 256; sC.height = 256;
+      const sc = sC.getContext('2d');
+      const sBg = sc.createLinearGradient(0, 0, 0, 256);
+      sBg.addColorStop(0, '#0f5c63'); sBg.addColorStop(0.55, '#197b74'); sBg.addColorStop(1, '#26a69a');
+      sc.fillStyle = sBg; sc.fillRect(0, 0, 256, 256);
+      sc.strokeStyle = 'rgba(167, 243, 208, 0.36)'; sc.lineWidth = 1.4;
+      for (let r = 0; r < 16; r++) {
+        for (let c = 0; c < 14; c++) {
+          const sx = c * 20 + (r % 2) * 10, sy = r * 16;
+          sc.beginPath(); sc.arc(sx, sy, 9.5, 0.15, Math.PI - 0.15); sc.stroke();
+        }
+      }
+      const scaleTex = this.trackTex(new THREE.CanvasTexture(sC)); scaleTex.encoding = THREE.sRGBEncoding;
+
+      const skinFaceMat = regMorph(new THREE.MeshStandardMaterial({ map: mFaceTex, roughness: 0.54, metalness: 0.04, envMapIntensity: 0.15 }), 0x6c8496, 0.78, 0.08, 0x0f172a, 0.05);
+      const mSkinLin = new THREE.Color('#dfbaa8').convertSRGBToLinear();
+      const skinBodyMat = regMorph(new THREE.MeshStandardMaterial({ color: mSkinLin, roughness: 0.56, metalness: 0.04, envMapIntensity: 0.14 }), 0x6a8294, 0.78, 0.08, 0x0f172a, 0.05);
+      const hairColHex = idx === 0 ? 0x162b3b : 0x20273b;
+      const hairMat = regMorph(new THREE.MeshStandardMaterial({ color: hairColHex, roughness: 0.40, metalness: 0.14, envMapIntensity: 0.28 }), 0x52697a, 0.80, 0.08, 0x0f172a, 0.04);
+      const eyeMat = regMorph(new THREE.MeshStandardMaterial({ color: 0x0d1b2a, roughness: 0.14, metalness: 0.1 }), 0x5d7486, 0.78, 0.08, 0x0f172a, 0.04);
+      const armorMat = regMorph(new THREE.MeshStandardMaterial({ color: 0x185c5e, roughness: 0.32, metalness: 0.56, emissive: 0x0d3d42, emissiveIntensity: 0.14 }), 0x738a9c, 0.72, 0.22, 0x1e293b, 0.06);
+      const goldMat = regMorph(new THREE.MeshStandardMaterial({ color: 0xe6bf5e, roughness: 0.28, metalness: 0.78, emissive: 0x7c5812, emissiveIntensity: 0.18 }), 0xa88240, 0.44, 0.68, 0x452c07, 0.12);
+      const tailMat = regMorph(new THREE.MeshStandardMaterial({ map: scaleTex, bumpMap: scaleTex, bumpScale: 0.014, color: 0xffffff, roughness: 0.30, metalness: 0.28, emissive: 0x0e4d4f, emissiveIntensity: 0.18 }), 0x667f93, 0.76, 0.10, 0x0f172a, 0.05);
+      const finMat = regMorph(new THREE.MeshStandardMaterial({ color: 0x5eead4, roughness: 0.28, metalness: 0.18, emissive: 0x14b8a6, emissiveIntensity: 0.24, transparent: true, opacity: 0.86, side: THREE.DoubleSide }), 0x6c8496, 0.72, 0.12, 0x0f172a, 0.06);
+
+      // Mermaid Scale Multiplier (~1.16x human scale so guardians stand regal on stone plinths!)
+      const fig = new THREE.Group();
+      fig.scale.setScalar(1.16);
+      g.add(fig);
+
+      // Hip / Waist Core
+      const waistGrp = new THREE.Group();
+      waistGrp.position.y = 0.88;
+      fig.add(waistGrp);
+
+      // Articulated Mermaid Tail (Waist -> Curved Muscular Mid-Tail -> Fanned Bilobate Caudal Flukes)
+      const tailPivot = new THREE.Group();
+      const uTailPts = [
+        new THREE.Vector2(0.145, 0.04), new THREE.Vector2(0.168, -0.10),
+        new THREE.Vector2(0.142, -0.28), new THREE.Vector2(0.105, -0.46)
+      ];
+      const uTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(uTailPts, 24)), tailMat);
+      uTail.scale.set(1.06, 1, 0.82);
+
+      const beltG = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.145, 0.015, 8, 22)), goldMat);
+      beltG.rotation.x = Math.PI * 0.5; beltG.scale.set(1.08, 0.84, 1); beltG.position.y = 0.03;
+      const beltGem = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.024, 0)), finMat);
+      beltGem.position.set(0, 0.03, 0.128);
+      tailPivot.add(uTail, beltG, beltGem);
+
+      const tailMid = new THREE.Group();
+      tailMid.position.set(0, -0.46, 0);
+      const lTailPts = [
+        new THREE.Vector2(0.105, 0.00), new THREE.Vector2(0.074, -0.18),
+        new THREE.Vector2(0.046, -0.34), new THREE.Vector2(0.028, -0.46)
+      ];
+      const lTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(lTailPts, 20)), tailMat);
+      lTail.scale.set(0.92, 1, 0.82);
+      tailMid.add(lTail);
+
+      // Graceful Bilobate Caudal Tail Flukes
+      const flukePivot = new THREE.Group();
+      flukePivot.position.set(0, -0.46, 0);
+      const fShape = new THREE.Shape();
+      fShape.moveTo(0, 0);
+      fShape.bezierCurveTo(0.08, -0.04, 0.26, -0.16, 0.24, -0.34);
+      fShape.bezierCurveTo(0.16, -0.24, 0.06, -0.16, 0, -0.18);
+      fShape.bezierCurveTo(-0.06, -0.16, -0.16, -0.24, -0.24, -0.34);
+      fShape.bezierCurveTo(-0.26, -0.16, -0.08, -0.04, 0, 0);
+      const flukeGeo = this.trackGeom(new THREE.ExtrudeGeometry(fShape, { depth: 0.014, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, curveSegments: 10 }));
+      const flukeMesh = new THREE.Mesh(flukeGeo, finMat);
+      flukeMesh.rotation.x = 0.14;
+      flukePivot.add(flukeMesh);
+      tailMid.add(flukePivot);
+      tailPivot.add(tailMid);
+      waistGrp.add(tailPivot);
+
+      // Regal Feminine Upper Torso & Armored Cuirass
+      const torsoPivot = new THREE.Group();
+      waistGrp.add(torsoPivot);
+      const mTorsoPts = [
+        new THREE.Vector2(0.105, 0.02), new THREE.Vector2(0.102, 0.13),
+        new THREE.Vector2(0.142, 0.27), new THREE.Vector2(0.148, 0.37),
+        new THREE.Vector2(0.132, 0.45), new THREE.Vector2(0.056, 0.51)
+      ];
+      const mTorsoSkin = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(mTorsoPts, 24)), skinBodyMat);
+      mTorsoSkin.scale.set(1.04, 1, 0.76);
+      const armorPts = [
+        new THREE.Vector2(0.114, 0.16), new THREE.Vector2(0.151, 0.27),
+        new THREE.Vector2(0.156, 0.37), new THREE.Vector2(0.136, 0.445)
+      ];
+      const armorCorset = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(armorPts, 24)), armorMat);
+      armorCorset.scale.set(1.04, 1, 0.78);
+      const chestCrest = new THREE.Mesh(this.trackGeom(new THREE.OctahedronGeometry(0.032, 0)), goldMat);
+      chestCrest.scale.set(0.85, 1.35, 0.45); chestCrest.position.set(0, 0.34, 0.125);
+      const collarTrim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.068, 0.011, 8, 20)), goldMat);
+      collarTrim.rotation.x = Math.PI * 0.46; collarTrim.position.set(0, 0.495, 0.005);
+      torsoPivot.add(mTorsoSkin, armorCorset, chestCrest, collarTrim);
+
+      // Head & Sea-Queen Diadem (reuses Estelle's sculpted anatomical head geometry!)
+      const headPivot = new THREE.Group();
+      headPivot.position.y = 0.495;
+      const mNeck = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.038, 0.048, 0.095, 16)), skinBodyMat);
+      mNeck.position.y = 0.036;
+      const mHead = new THREE.Mesh(this.buildSculptedHeadGeometry(), skinFaceMat);
+      const mHairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
+      const mHairWave = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.12, 0.42, 16, 1, true)), hairMat);
+      mHairWave.scale.set(1.02, 1, 0.56); mHairWave.position.set(0, 0.02, -0.075); mHairWave.rotation.x = 0.18;
+      // Royal Sea Diadem Crown
+      const diademBand = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.088, 0.009, 8, 22, Math.PI * 1.1)), goldMat);
+      diademBand.rotation.x = Math.PI * 0.42; diademBand.rotation.z = -Math.PI * 0.05; diademBand.position.set(0, 0.258, 0.012);
+      const diademSpire = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.016, 0.064, 6)), goldMat);
+      diademSpire.position.set(0, 0.285, 0.088); diademSpire.rotation.x = 0.22;
+      // Recessed Eyes
+      for (const sd of [-1, 1]) {
+        const ey = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.012, 14, 10)), eyeMat);
+        ey.scale.set(1.05, 0.90, 0.88); ey.position.set(sd * 0.0285, 0.192, 0.075);
+        const ld = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0132, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.38)), skinBodyMat);
+        ld.scale.set(1.10, 0.94, 0.95); ld.rotation.x = -0.24; ld.position.set(sd * 0.0285, 0.194, 0.0752);
+        headPivot.add(ey, ld);
+      }
+      headPivot.add(mNeck, mHead, mHairCrown, mHairWave, diademBand, diademSpire);
+      torsoPivot.add(headPivot);
+
+      // Articulated Pauldron Arms + Ceremonial Trident in Outer Arm
+      const makeMermArm = (sd) => {
+        const sh = new THREE.Group(); sh.position.set(sd * 0.145, 0.435, 0);
+        sh.rotation.z = sd * 0.12;
+        const pld = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.044, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55)), goldMat);
+        pld.rotation.z = sd * -0.4;
+        const uArm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.032, 0.026, 0.24, 12)), skinBodyMat);
+        uArm.position.y = -0.12;
+        const bracer = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.031, 0.025, 0.12, 12)), goldMat);
+        bracer.position.y = -0.15;
+        const el = new THREE.Group(); el.position.y = -0.24;
+        const fArm = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.025, 0.019, 0.21, 12)), skinBodyMat);
+        fArm.position.y = -0.105;
+        const palm = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.022, 10, 8)), skinBodyMat);
+        palm.scale.set(0.65, 1.3, 0.95); palm.position.y = -0.22;
+        el.add(fArm, palm); sh.add(pld, uArm, bracer, el); torsoPivot.add(sh);
+        return { sh, el, palm };
+      };
+      const armL = makeMermArm(-1);
+      const armR = makeMermArm(1);
+
+      // Ceremonial Golden Trident mounted on Outer Arm (left for North, right for South)
+      const tridentGroup = new THREE.Group();
+      const shaft = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.014, 0.012, 1.72, 10)), goldMat);
+      const tipC = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.026, 0.16, 8)), goldMat);
+      tipC.position.y = 0.92;
+      const tipBar = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.18, 0.022, 0.022)), goldMat);
+      tipBar.position.y = 0.79;
+      const tipL = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.016, 0.12, 6)), goldMat);
+      tipL.position.set(-0.085, 0.86, 0);
+      const tipR = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.016, 0.12, 6)), goldMat);
+      tipR.position.set(0.085, 0.86, 0);
+      const tridentPearl = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.026, 10, 8)), finMat);
+      tridentPearl.position.y = 0.79;
+      tridentGroup.add(shaft, tipC, tipBar, tipL, tipR, tridentPearl);
+      tridentGroup.position.set(0, -0.21, 0.04);
+      tridentGroup.rotation.x = Math.PI * 0.44;
+      (sideSign < 0 ? armL.el : armR.el).add(tridentGroup);
+
+      // Soft Seal Aura Halo (hidden until statue seal pulse)
+      const sealHaloMat = this.trackMat(new THREE.MeshBasicMaterial({
+        map: glowTex, color: 0xfde68a, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      }));
+      const sealHalo = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(2.2, 2.2)), sealHaloMat);
+      sealHalo.rotation.x = -Math.PI * 0.5; sealHalo.position.y = 0.08;
+      g.add(sealHalo);
+
+      return {
+        group: g,
+        side: sideSign,
+        homeX: 26.2,
+        homeZ: idx === 0 ? -15.8 : -9.4,
+        targetYaw: idx === 0 ? (-Math.PI * 0.5 + 0.24) : (-Math.PI * 0.5 - 0.24),
+        parts: { torsoPivot, headPivot, armL, armR, tridentGroup, waistGrp, tailPivot, tailMid, flukePivot, sealHaloMat },
+        morphEntries
+      };
+    }
+
+    applyMermaidMorph(mm, t) {
+      const k = Math.max(0, Math.min(1, t));
+      const useStone = k >= 0.78;
+      for (const e of mm.morphEntries) {
+        if (e.origMap && e.mat._stoneCleared !== useStone) {
+          e.mat.map = useStone ? null : e.origMap;
+          e.mat._stoneCleared = useStone;
+          e.mat.needsUpdate = true;
+        }
+        e.mat.color.copy(e.livingCol).lerp(e.statueCol, k);
+        if (e.mat.emissive) {
+          e.mat.emissive.copy(e.livingEmissive).lerp(e.statueEmissive, k);
+          e.mat.emissiveIntensity = THREE.MathUtils.lerp(e.livingEmInt, e.statueEmInt, k);
+        }
+        if (e.mat.roughness !== undefined) e.mat.roughness = THREE.MathUtils.lerp(e.livingRough, e.statueRough, k);
+        if (e.mat.metalness !== undefined) e.mat.metalness = THREE.MathUtils.lerp(e.livingMetal, e.statueMetal, k);
+        if (e.mat.transparent && e.mat.opacity < 0.98) {
+          e.mat.opacity = THREE.MathUtils.lerp(0.86, 0.98, k);
+          if (k >= 0.99) e.mat.transparent = false;
+        }
+      }
+    }
+
+    spawnGateFireworkBurst(cx, cy, cz, paletteIdx = 0) {
+      const fw = this.gateState.fireworks;
+      if (!fw) return;
+      fw.pts.visible = true;
+      const palettes = [
+        [[1.0, 0.94, 0.62], [1.0, 0.99, 0.90], [0.98, 0.80, 0.26]], // Gold + Ivory White
+        [[1.0, 0.99, 0.94], [0.99, 0.88, 0.54], [0.96, 0.72, 0.38]], // Royal Pearl White + Amber
+        [[1.0, 0.92, 0.52], [1.0, 0.97, 0.82], [0.56, 0.88, 0.98]]  // Gold + Aqua Pearl
+      ];
+      const pal = palettes[paletteIdx % palettes.length];
+      const cnt = this.isLowPerf ? 34 : 52;
+      for (let i = 0; i < cnt; i++) {
+        const idx = fw.cursor;
+        fw.cursor = (fw.cursor + 1) % fw.vel.length;
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        const spd = 2.6 + Math.random() * 3.8;
+        fw.pos[idx * 3] = cx; fw.pos[idx * 3 + 1] = cy; fw.pos[idx * 3 + 2] = cz;
+        const v = fw.vel[idx];
+        v.vx = Math.sin(ph) * Math.cos(th) * spd;
+        v.vy = Math.cos(ph) * spd + 1.1;
+        v.vz = Math.sin(ph) * Math.sin(th) * spd;
+        v.maxLife = 1.15 + Math.random() * 0.75;
+        v.life = v.maxLife;
+        const c = pal[i % pal.length];
+        fw.col[idx * 3] = c[0]; fw.col[idx * 3 + 1] = c[1]; fw.col[idx * 3 + 2] = c[2];
+      }
+      fw.geo.attributes.position.needsUpdate = true;
+      fw.geo.attributes.color.needsUpdate = true;
     }
 
     // ------------------------------------------------------------------------
@@ -3738,7 +4128,7 @@
     // 12. REALISTIC FEMALE EXPLORER CHARACTER ("Estelle")
     // ------------------------------------------------------------------------
     buildSculptedHeadGeometry() {
-      const geo = new THREE.SphereGeometry(1.0, 48, 36);
+      const geo = new THREE.SphereGeometry(1.0, 64, 48);
       const pos = geo.attributes.position;
       const uv = geo.attributes.uv;
       const smooth = (edge0, edge1, x) => {
@@ -3754,67 +4144,67 @@
         uv.setXY(i, u, v);
 
         // Delicate adult young woman cranial proportions
-        let x = ux * 0.082;
-        let y = uy * 0.112;
+        let x = ux * 0.080;
+        let y = uy * 0.111;
         let z = uz * 0.095;
 
-        // Taper jawline gracefully toward soft feminine chin & flatten back skull slightly
+        // Taper jawline gracefully toward oval feminine chin & flatten back skull slightly
         if (y < 0.0) {
-          const jT = Math.min(1.0, -y / 0.112);
-          x *= 1.0 - Math.pow(jT, 1.35) * 0.44;
-          if (z > 0) z += jT * (1.0 - jT) * 0.018;
-          else z *= 1.0 - jT * 0.22;
+          const jT = Math.min(1.0, -y / 0.111);
+          x *= 1.0 - Math.pow(jT, 1.32) * 0.48;
+          if (z > 0) z += jT * (1.0 - jT) * 0.019;
+          else z *= 1.0 - jT * 0.24;
         }
         // Subtle forehead curve & temple softening above brow
-        if (y > 0.025 && z > 0.01) {
-          z *= 0.94;
-          x *= 1.0 - smooth(0.025, 0.085, y) * 0.05;
+        if (y > 0.024 && z > 0.01) {
+          z *= 0.935;
+          x *= 1.0 - smooth(0.024, 0.086, y) * 0.065;
         }
 
         if (z > 0.015) {
           const frontW = smooth(0.015, 0.055, z);
 
-          // Recessed almond orbital eye sockets (±0.0285, +0.008) so 3D eyes nest cleanly
+          // Gentle supraorbital brow arch
+          const browBand = Math.exp(-Math.pow((y - 0.026) / 0.010, 2.0)) * smooth(0.055, 0.012, Math.abs(x));
+          z += browBand * 0.0038 * frontW;
+
+          // Recessed almond orbital eye sockets (±0.0285, +0.008) so 3D eyes & curved lids nest cleanly
           for (const ex of [-0.0285, 0.0285]) {
-            const dEye = Math.hypot((x - ex) * 0.92, (y - 0.008) * 1.25);
+            const dEye = Math.hypot((x - ex) * 0.90, (y - 0.008) * 1.28);
             if (dEye < 0.027) {
-              z -= Math.pow(1.0 - dEye / 0.027, 1.35) * 0.0135 * frontW;
+              z -= Math.pow(1.0 - dEye / 0.027, 1.32) * 0.0145 * frontW;
             }
           }
 
-          // Integrated sculpted 3D nasal bridge, soft nostrils & nasal tip (zero detached bead!)
+          // Integrated sculpted 3D nasal bridge, soft nostrils & delicate nasal tip
           if (y > -0.028 && y < 0.026 && Math.abs(x) < 0.018) {
             const bridgeLen = 1.0 - smooth(0.014, 0.026, y) - smooth(-0.020, -0.028, y);
             const tH = Math.max(0, Math.min(1, (0.022 - y) / 0.042));
-            const noseW = 0.0068 + Math.pow(tH, 1.6) * 0.0075;
+            const noseW = 0.0062 + Math.pow(tH, 1.55) * 0.0072;
             const dX = Math.max(0, 1.0 - (x * x) / (noseW * noseW));
-            const bridgeLift = (0.0045 + Math.pow(tH, 1.35) * 0.0135) * dX * Math.max(0, bridgeLen);
+            const bridgeLift = (0.0042 + Math.pow(tH, 1.32) * 0.0138) * dX * Math.max(0, bridgeLen);
             z += bridgeLift * frontW;
-            // Delicate nostril flare curves at y ∈ [-0.024..-0.013]
             if (y < -0.011 && y > -0.025) {
-              for (const nx of [-0.0095, 0.0095]) {
+              for (const nx of [-0.0092, 0.0092]) {
                 const dN = Math.hypot(x - nx, (y + 0.018) * 1.4);
-                if (dN < 0.0085) z += (1.0 - dN / 0.0085) * 0.0042 * frontW;
+                if (dN < 0.0082) z += (1.0 - dN / 0.0082) * 0.0038 * frontW;
               }
             }
           }
 
           // Soft cheekbone (zygomatic) malar contour below outer eyes
-          for (const cx of [-0.042, 0.042]) {
-            const dCh = Math.hypot(x - cx, (y + 0.016) * 1.15);
-            if (dCh < 0.036) z += Math.pow(1.0 - dCh / 0.036, 1.55) * 0.0095 * frontW;
+          for (const cx of [-0.041, 0.041]) {
+            const dCh = Math.hypot(x - cx, (y + 0.015) * 1.15);
+            if (dCh < 0.036) z += Math.pow(1.0 - dCh / 0.036, 1.5) * 0.0102 * frontW;
           }
 
-          // Subtle philtrum dimple & natural sculpted upper + lower lips (zero wire tubes!)
+          // Subtle philtrum dimple & natural sculpted upper + lower lips
           if (Math.abs(x) < 0.024 && y < -0.022 && y > -0.068) {
             const wLip = Math.max(0, 1.0 - Math.pow(Math.abs(x) / 0.022, 2.0));
-            // Upper Cupid's bow ridge around y = -0.040
-            const uLip = Math.exp(-Math.pow((y + 0.040) / 0.0048, 2.0)) * (0.85 + 0.15 * Math.cos(x * 240.0));
-            // Subtle mouth parting groove around y = -0.0465
-            const groove = Math.exp(-Math.pow((y + 0.0465) / 0.0024, 2.0));
-            // Soft fuller lower lip around y = -0.053
-            const lLip = Math.exp(-Math.pow((y + 0.053) / 0.0056, 2.0));
-            z += (uLip * 0.0052 + lLip * 0.0062 - groove * 0.0036) * wLip * frontW;
+            const uLip = Math.exp(-Math.pow((y + 0.040) / 0.0046, 2.0)) * (0.86 + 0.14 * Math.cos(x * 240.0));
+            const groove = Math.exp(-Math.pow((y + 0.0465) / 0.0023, 2.0));
+            const lLip = Math.exp(-Math.pow((y + 0.053) / 0.0055, 2.0));
+            z += (uLip * 0.0052 + lLip * 0.0064 - groove * 0.0035) * wLip * frontW;
           }
 
           // Gentle rounded feminine chin cushion
@@ -3830,7 +4220,7 @@
     }
 
     buildSculptedHairCrownGeometry() {
-      // One continuous, sculpted hair canopy wrapping cranium, temples & nape with zero detached gaps/tubes
+      // One continuous, sculpted hair canopy wrapping cranium, temples & nape with natural soft layering
       const geo = new THREE.SphereGeometry(1.0, 56, 36, 0, Math.PI * 2, 0, Math.PI * 0.90);
       const pos = geo.attributes.position;
       const smooth = (e0, e1, x) => {
@@ -3839,21 +4229,20 @@
       };
       for (let i = 0; i < pos.count; i++) {
         const ux = pos.getX(i), uy = pos.getY(i), uz = pos.getZ(i);
-        // Sculpted feminine volume wrapping head + soft organic lock ridges
-        const wave = Math.cos(Math.atan2(ux, uz) * 14.0 + uy * 7.5) * 0.0022
-                   + Math.sin(Math.atan2(ux, uz) * 26.0 - uy * 11.0) * 0.0010;
-        let x = ux * (0.089 + wave);
-        let y = uy * 0.120;
-        let z = uz * (0.104 + wave);
+        const wave = Math.cos(Math.atan2(ux, uz) * 16.0 + uy * 8.0) * 0.0020
+                   + Math.sin(Math.atan2(ux, uz) * 28.0 - uy * 12.0) * 0.0009;
+        let x = ux * (0.0875 + wave);
+        let y = uy * 0.119;
+        let z = uz * (0.1025 + wave);
 
-        // Smoothly open face front well above brows & temples without sharp sawtooth edges
+        // Smoothly open face front above brows & temples with natural asymmetric sweep
         if (uz > -0.15) {
-          const partDist = Math.abs(ux + 0.16);
-          const archDrop = smooth(0.0, 0.78, partDist) * 0.22;
-          const openLine = 0.56 - archDrop;
-          const pullBack = smooth(openLine + 0.08, openLine - 0.52, uy) * smooth(-0.08, 0.42, uz);
-          z -= pullBack * 0.082;
-          x += (ux >= 0 ? 1 : -1) * pullBack * 0.010;
+          const partDist = Math.abs(ux + 0.18);
+          const archDrop = smooth(0.0, 0.80, partDist) * 0.24;
+          const openLine = 0.54 - archDrop;
+          const pullBack = smooth(openLine + 0.08, openLine - 0.54, uy) * smooth(-0.08, 0.42, uz);
+          z -= pullBack * 0.081;
+          x += (ux >= 0 ? 1 : -1) * pullBack * 0.011;
         }
         // Taper nape gently at lower back (-Z)
         if (y < -0.02 && uz < 0) {
@@ -3877,17 +4266,26 @@
       const skCtx = skinC.getContext('2d');
       skCtx.save();
       skCtx.scale(skinScale, skinScale);
-      skCtx.fillStyle = '#c8876b';
+      skCtx.fillStyle = '#d6987b';
       skCtx.fillRect(0, 0, 1024, 1024);
 
-      // Soft anatomical skin warmth & natural jaw/under-chin depth gradient
+      // Soft anatomical skin warmth, forehead glow & natural jaw/under-chin shading
       const faceShade = skCtx.createLinearGradient(0, 260, 0, 820);
-      faceShade.addColorStop(0.0, 'rgba(222, 168, 140, 0.24)');
-      faceShade.addColorStop(0.45, 'rgba(200, 135, 107, 0.0)');
-      faceShade.addColorStop(0.82, 'rgba(158, 96, 72, 0.28)');
-      faceShade.addColorStop(1.0, 'rgba(128, 74, 54, 0.42)');
+      faceShade.addColorStop(0.0, 'rgba(232, 184, 158, 0.24)');
+      faceShade.addColorStop(0.45, 'rgba(214, 152, 123, 0.0)');
+      faceShade.addColorStop(0.84, 'rgba(176, 114, 88, 0.22)');
+      faceShade.addColorStop(1.0, 'rgba(148, 92, 68, 0.34)');
       skCtx.fillStyle = faceShade;
       skCtx.fillRect(0, 0, 1024, 1024);
+
+      // Soft baby-hairline transition fade across upper forehead (v > 0.72) so hair blends seamlessly
+      const hairlineFade = skCtx.createLinearGradient(0, 265, 0, 0);
+      hairlineFade.addColorStop(0.0, 'rgba(46, 26, 18, 0.0)');
+      hairlineFade.addColorStop(0.35, 'rgba(46, 26, 18, 0.34)');
+      hairlineFade.addColorStop(0.66, 'rgba(32, 19, 13, 0.80)');
+      hairlineFade.addColorStop(1.0, 'rgba(28, 16, 11, 0.94)');
+      skCtx.fillStyle = hairlineFade;
+      skCtx.fillRect(0, 0, 1024, 270);
 
       // Helper: convert normalized head (u ∈ [0..1], v ∈ [0..1]) -> pixel (px, py)
       const uvPx = (u, v) => [u * 1024, (1.0 - v) * 1024];
@@ -3941,32 +4339,37 @@
       skCtx.fillStyle = noseHi;
       skCtx.fillRect(nx - 8, ny - 28, 16, 56);
 
-      // Well-defined natural Cupid's-bow Rose-Terracotta Lips + soft serene smile line
+      // Well-defined natural Cupid's-bow Rose-Terracotta Lips + soft serene smile line & highlight
       const [mx, my] = uvPx(0.50, 0.365);
       skCtx.save();
       skCtx.translate(mx, my);
       // Upper lip bow silhouette
-      skCtx.fillStyle = 'rgba(146, 52, 58, 0.94)';
+      skCtx.fillStyle = 'rgba(168, 62, 68, 0.94)';
       skCtx.beginPath();
-      skCtx.moveTo(-34, 0.5);
-      skCtx.quadraticCurveTo(-16, -11.0, -6, -8.5);
-      skCtx.quadraticCurveTo(0, -5.5, 6, -8.5);
-      skCtx.quadraticCurveTo(16, -11.0, 34, 0.5);
-      skCtx.quadraticCurveTo(0, 3.6, -34, 0.5);
+      skCtx.moveTo(-31, 0.4);
+      skCtx.quadraticCurveTo(-15, -9.8, -5.5, -7.8);
+      skCtx.quadraticCurveTo(0, -5.0, 5.5, -7.8);
+      skCtx.quadraticCurveTo(15, -9.8, 31, 0.4);
+      skCtx.quadraticCurveTo(0, 3.0, -31, 0.4);
       skCtx.fill();
       // Fuller lower lip silhouette
-      skCtx.fillStyle = 'rgba(162, 66, 70, 0.90)';
+      skCtx.fillStyle = 'rgba(184, 78, 82, 0.92)';
       skCtx.beginPath();
-      skCtx.moveTo(-30, 0.8);
-      skCtx.quadraticCurveTo(0, 15.5, 30, 0.8);
-      skCtx.quadraticCurveTo(0, 3.0, -30, 0.8);
+      skCtx.moveTo(-27, 0.6);
+      skCtx.quadraticCurveTo(0, 14.2, 27, 0.6);
+      skCtx.quadraticCurveTo(0, 2.6, -27, 0.6);
       skCtx.fill();
-      // Crisp dark natural lip-parting line
-      skCtx.strokeStyle = 'rgba(82, 24, 30, 0.86)';
-      skCtx.lineWidth = 2.2;
+      // Soft natural sheen on lower lip
+      skCtx.fillStyle = 'rgba(246, 204, 198, 0.28)';
       skCtx.beginPath();
-      skCtx.moveTo(-33, 0.4);
-      skCtx.quadraticCurveTo(0, 3.8, 33, 0.4);
+      skCtx.ellipse(0, 6.2, 12, 2.6, 0, 0, Math.PI * 2);
+      skCtx.fill();
+      // Gentle subtle lip-parting line
+      skCtx.strokeStyle = 'rgba(102, 38, 42, 0.72)';
+      skCtx.lineWidth = 1.7;
+      skCtx.beginPath();
+      skCtx.moveTo(-30, 0.2);
+      skCtx.quadraticCurveTo(0, 3.2, 30, 0.2);
       skCtx.stroke();
       skCtx.restore();
       skCtx.restore();
@@ -4039,8 +4442,9 @@
       const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x16202e, roughness: 0.80, metalness: 0.03, envMapIntensity: 0.15 }));
       const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x56301b, roughness: 0.44, metalness: 0.12, envMapIntensity: 0.26 }));
       const soleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.88, metalness: 0.04 }));
-      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.68, metalness: 0.0, envMapIntensity: 0.05 }));
-      const skinPlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0xbd7f63, roughness: 0.72, metalness: 0.0, envMapIntensity: 0.04 }));
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.60, metalness: 0.0, envMapIntensity: 0.07 }));
+      const skinPlainColor = new THREE.Color('#dba68d').convertSRGBToLinear();
+      const skinPlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: skinPlainColor, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.06 }));
       const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ map: hairTex, bumpMap: hairTex, bumpScale: 0.014, roughness: 0.42, metalness: 0.08, envMapIntensity: 0.24 }));
       const eyeballMat = this.trackMat(new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.12, metalness: 0.02, envMapIntensity: 0.34 }));
       const lashMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a100b, roughness: 0.68 }));
@@ -4081,26 +4485,29 @@
       buckle.position.set(0, 0.11, 0.118);
       pelvis.add(hipMesh, skirtMesh, belt, buckle);
 
-      // Tailored Feminine Upper Torso, Natural Trapezius Slope & V-Neck Ivory Blouse (zero floating blue pipes)
+      // Tailored Feminine Upper Torso, Natural Trapezius Slope & V-Neck Ivory Blouse
       const spine = new THREE.Group(); spine.position.y = 0.11;
       const torsoPts = [
-        new THREE.Vector2(0.128, 0.00), new THREE.Vector2(0.136, 0.12),
-        new THREE.Vector2(0.165, 0.27), new THREE.Vector2(0.166, 0.39),
-        new THREE.Vector2(0.148, 0.46), new THREE.Vector2(0.068, 0.53)
+        new THREE.Vector2(0.114, 0.00), new THREE.Vector2(0.106, 0.11),
+        new THREE.Vector2(0.148, 0.27), new THREE.Vector2(0.156, 0.38),
+        new THREE.Vector2(0.140, 0.455), new THREE.Vector2(0.064, 0.525)
       ];
       const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 28)), coatMat);
-      torsoMesh.scale.set(1.06, 1, 0.77);
+      torsoMesh.scale.set(1.06, 1, 0.76);
 
-      // Sculpted V-neck blouse & tailored folded coat collar resting gently against shoulders (zero stiff neck ring!)
+      // Sculpted V-neck blouse & tailored V coat lapels resting naturally against chest
       const blousePts = [
-        new THREE.Vector2(0.088, 0.44), new THREE.Vector2(0.068, 0.49), new THREE.Vector2(0.056, 0.522)
+        new THREE.Vector2(0.078, 0.43), new THREE.Vector2(0.062, 0.472), new THREE.Vector2(0.048, 0.492)
       ];
       const blouseNeck = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(blousePts, 22)), blouseMat);
-      blouseNeck.scale.set(1.06, 1, 0.82);
+      blouseNeck.scale.set(0.95, 1, 0.72);
 
-      const collarFold = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.074, 0.013, 10, 22, Math.PI * 1.44)), coatMat);
-      collarFold.rotation.x = Math.PI * 0.46; collarFold.rotation.z = -Math.PI * 0.22;
-      collarFold.position.set(0, 0.495, 0.008);
+      for (const side of [-1, 1]) {
+        const lapel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.032, 0.098, 0.012)), coatMat);
+        lapel.position.set(side * 0.035, 0.440, 0.096);
+        lapel.rotation.set(-0.22, side * 0.16, side * 0.28);
+        spine.add(lapel);
+      }
 
       for (const side of [-1, 1]) {
         for (let bi = 0; bi < 3; bi++) {
@@ -4110,10 +4517,10 @@
         }
       }
       const lapelPin = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.013, 0.0032, 6, 14, Math.PI * 1.35)), mats.gold);
-      lapelPin.position.set(-0.046, 0.425, 0.128); lapelPin.rotation.z = 0.65;
+      lapelPin.position.set(-0.046, 0.425, 0.120); lapelPin.rotation.z = 0.65;
 
-      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.178, 0.011, 8, 22)), leatherMat);
-      xStrap.rotation.set(0.32, 0, 0.72); xStrap.scale.set(1.03, 1.0, 0.77); xStrap.position.set(0, 0.27, 0);
+      const xStrap = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.146, 0.009, 8, 22)), leatherMat);
+      xStrap.rotation.set(0.28, 0, 0.56); xStrap.scale.set(0.96, 1.0, 0.74); xStrap.position.set(0, 0.25, 0);
       for (const side of [-1, 1]) {
         const vial = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 12)), mats.bronze);
         vial.position.set(side * 0.032, 0.29, -0.126);
@@ -4121,7 +4528,7 @@
         cap.position.set(side * 0.032, 0.38, -0.126);
         spine.add(vial, cap);
       }
-      spine.add(torsoMesh, blouseNeck, collarFold, lapelPin, xStrap);
+      spine.add(torsoMesh, blouseNeck, lapelPin, xStrap);
 
       // Natural Anatomical Neck + Trapezius Base + Sculpted UV-Mapped Head
       const headPivot = new THREE.Group(); headPivot.position.y = 0.495;
@@ -4147,23 +4554,27 @@
       };
       const eyeSphereGeo = makeEyeballGeo();
 
-      // Recessed 3D Eyeballs, Curved Almond Eyelids, Delicate Lash Rim & Ears (zero flat eye stickers!)
+      // Recessed 3D Eyeballs, Curved Upper + Lower Almond Eyelids, Delicate Lash Rim & Ears
       const eyelids = [];
       for (const side of [-1, 1]) {
         const eyeball = new THREE.Mesh(eyeSphereGeo, eyeballMat);
-        eyeball.scale.set(1.06, 0.94, 0.92);
+        eyeball.scale.set(1.05, 0.92, 0.92);
         eyeball.position.set(side * 0.0285, 0.192, 0.0755);
         eyeball.rotation.y = side * 0.06;
         headPivot.add(eyeball);
 
-        const lid = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0136, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.34)), skinPlainMat);
-        lid.scale.set(1.10, 0.96, 0.96); lid.rotation.x = -0.72; lid.position.set(side * 0.0285, 0.194, 0.0755);
-        headPivot.add(lid); eyelids.push(lid);
+        const lidTop = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0138, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.38)), skinPlainMat);
+        lidTop.scale.set(1.12, 0.94, 0.98); lidTop.rotation.x = -0.24; lidTop.position.set(side * 0.0285, 0.194, 0.0762);
+        headPivot.add(lidTop); eyelids.push(lidTop);
+
+        const lidBot = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0135, 14, 8, 0, Math.PI * 2, Math.PI * 0.64, Math.PI * 0.36)), skinPlainMat);
+        lidBot.scale.set(1.10, 0.94, 0.96); lidBot.rotation.x = -0.20; lidBot.position.set(side * 0.0285, 0.191, 0.0756);
+        headPivot.add(lidBot);
 
         const lashCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.0185, 0.194, 0.0835),
-          new THREE.Vector3(side * 0.0285, 0.198, 0.0870),
-          new THREE.Vector3(side * 0.0390, 0.193, 0.0815)
+          new THREE.Vector3(side * 0.0175, 0.193, 0.0842),
+          new THREE.Vector3(side * 0.0285, 0.1965, 0.0882),
+          new THREE.Vector3(side * 0.0398, 0.192, 0.0825)
         ]);
         headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lashCurve, 10, 0.0011, 5, false)), lashMat));
 
@@ -4172,10 +4583,27 @@
         headPivot.add(ear);
       }
 
-      // Seamless Continuous Sculpted Hair Canopy + Low-Nape Layered Ponytail
+      // Seamless Continuous Sculpted Hair Canopy + Graceful Side-Swept Bangs + Low-Nape Layered Ponytail
       const hairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
-      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.096, 22, 16)), hairMat);
+      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.095, 22, 16)), hairMat);
       hairBack.scale.set(0.84, 1.02, 0.88); hairBack.position.set(0, 0.172, -0.034);
+
+      const bangLCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.014, 0.278, 0.076),
+        new THREE.Vector3(-0.046, 0.250, 0.091),
+        new THREE.Vector3(-0.068, 0.206, 0.074),
+        new THREE.Vector3(-0.078, 0.158, 0.036)
+      ]);
+      const bangRCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.006, 0.279, 0.078),
+        new THREE.Vector3( 0.034, 0.252, 0.093),
+        new THREE.Vector3( 0.062, 0.212, 0.078),
+        new THREE.Vector3( 0.076, 0.164, 0.038)
+      ]);
+      const bangL = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangLCurve, 16, 0.0125, 8, false)), hairMat);
+      bangL.scale.set(1.0, 1.0, 0.58);
+      const bangR = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangRCurve, 16, 0.0135, 8, false)), hairMat);
+      bangR.scale.set(1.0, 1.0, 0.58);
 
       const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.146, -0.104);
       const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.027, 0.0065, 8, 16)), mats.gold);
@@ -4198,13 +4626,13 @@
       tailMidPivot.add(jointLock, lowerTail);
       tailPivot.add(hairClasp, upperTail, tailMidPivot);
 
-      headPivot.add(neck, cranium, hairCrown, hairBack, tailPivot);
+      headPivot.add(neck, cranium, hairCrown, hairBack, bangL, bangR, tailPivot);
       spine.add(headPivot);
 
       // Articulated Sleeved Arms & Sculpted 5-Finger Human Hands
       const makeArm = (side) => {
-        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.145, 0.436, 0);
-        shoulder.rotation.z = side * 0.085;
+        const shoulder = new THREE.Group(); shoulder.position.set(side * 0.140, 0.432, 0);
+        shoulder.rotation.z = side * 0.105;
         const shCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.038, 12, 10)), coatMat);
         shCap.scale.set(0.86, 1.04, 0.86);
         shoulder.add(shCap);
@@ -4487,6 +4915,8 @@
       this.gateState.valves = [false, false, false]; this.gateState.valveAngles = [0, 0, 0];
       this.gateState.wheelProgress = [0, 0]; this.gateState.wheelAngles = [0, 0];
       this.gateState.openT = 0; this.gateState.opening = false; this.gateState.bubbleTimer = 0;
+      this.gateState.seqActive = false; this.gateState.seqT = 0; this.gateState.cinematicTimer = 0;
+      this.gateState.statuesSettled = false; this.gateState.morphT = 0; this.gateState.stageMsgSent = 0;
       if (this.gateState.collider) this.gateState.collider.active = true;
       if (this.gateState.doorLeft) this.gateState.doorLeft.position.z = -14.95;
       if (this.gateState.doorRight) this.gateState.doorRight.position.z = -10.25;
@@ -4498,6 +4928,22 @@
       for (const rm of this.gateState.reliefMats) rm.emissiveIntensity = 0.08;
       if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.14;
       if (this.gateState.bubblePts) this.gateState.bubblePts.material.opacity = 0;
+      if (this.gateState.portalLightGroup) { this.gateState.portalLightGroup.visible = false; }
+      if (this.gateState.portalGlowMat) { this.gateState.portalGlowMat.opacity = 0; }
+      if (this.gateState.fireworks) {
+        this.gateState.fireworks.pts.visible = false;
+        this.gateState.fireworks.nextBurstIdx = 0;
+        for (const v of this.gateState.fireworks.vel) v.life = 0;
+      }
+      for (const pl of this.gateState.plinths) {
+        pl.ringMat.emissiveIntensity = 0.10;
+        pl.auraMat.opacity = 0.0;
+      }
+      for (const mm of this.gateState.mermaids) {
+        mm.group.visible = false;
+        this.applyMermaidMorph(mm, 0);
+        mm.parts.sealHaloMat.opacity = 0;
+      }
 
       // Location 2 Reset
       this.guardianState.qualitiesFound = [false, false, false, false, false, false];
@@ -5081,7 +5527,8 @@
     // ------------------------------------------------------------------------
     showFeedback(msg, dur = 4.6) {
       const el = document.getElementById('exploreFeedbackPill'); if (!el) return;
-      el.textContent = msg; el.hidden = false; this.feedbackTimer = dur;
+      el.textContent = msg; el.hidden = false;
+      this.feedbackTimer = this.isMobile ? Math.max(dur, 5.6) : dur;
     }
 
     showConstellationQuote(msg, dur = 7.5) {
@@ -5321,7 +5768,13 @@
       const pName = document.getElementById('explorePromptName'), pText = document.getElementById('explorePromptText');
       const meter = document.getElementById('explorePromptMeter'), meterFill = document.getElementById('explorePromptMeterFill');
       const btn = document.getElementById('btnStationInteract');
-      if (act && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0) {
+      const blockerIds = ['libraryMuralCard', 'libraryFocusBar', 'coralEmbraceBanner', 'charInspectBar', 'mirrorReflectionOverlay', 'symbolPuzzleModal'];
+      const hasBlockingOverlay = blockerIds.some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.hidden;
+      });
+      const gateLock = (this.gateState.cinematicTimer || 0) > 0;
+      if (act && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0 && !gateLock && !hasBlockingOverlay) {
         if (toast) toast.hidden = false;
         if (pName) pName.textContent = act.name;
         if (pText) pText.textContent = act.label;
@@ -5338,7 +5791,7 @@
     }
 
     triggerNearbyAction() {
-      if (!this.active || this.guardianState.playingSeq || this.bellState.cinematicTimer > 0 || !this.nearbyAction) return;
+      if (!this.active || this.guardianState.playingSeq || this.bellState.cinematicTimer > 0 || (this.gateState.cinematicTimer || 0) > 0 || !this.nearbyAction) return;
       const a = this.nearbyAction;
       if (a.type === 'gate_valve') this.turnGateValve(a.valve);
       else if (a.type === 'gate_wheel') this.windGateWheel(a.index);
@@ -5414,10 +5867,13 @@
       this.playStoneTurnSound(150 + idx * 35 + this.gateState.wheelProgress[idx] * 50);
 
       if (this.gateState.wheelProgress[0] >= 1.0 && this.gateState.wheelProgress[1] >= 1.0) {
-        this.gateState.opening = true; this.gateState.bubbleTimer = 3.2;
+        this.gateState.opening = true; this.gateState.bubbleTimer = 3.6;
+        this.gateState.seqActive = true; this.gateState.seqT = 0; this.gateState.cinematicTimer = 12.6;
+        this.gateState.statuesSettled = false; this.gateState.morphT = 0; this.gateState.stageMsgSent = 1;
+        if (this.gateState.fireworks) this.gateState.fireworks.nextBurstIdx = 0;
         this.progress.gate = true; this.playDeepRumble();
-        if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.92;
-        this.showFeedback('Counterweights locked — the Living Gate of Estelle unseals!');
+        if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.96;
+        this.showFeedback('Counterweights locked — the Living Gate of Estelle unseals!', 4.8);
       } else {
         const pct = Math.round(this.gateState.wheelProgress[idx] * 100);
         this.showFeedback(pct >= 100 ? 'Capstan locked — now wind the opposite wheel!' : `Capstan ${idx === 0 ? 'North' : 'South'} wound (${pct}%)`);
@@ -6256,8 +6712,8 @@
       if (this.gateState.opening && this.gateState.openT < 1.0) {
         this.gateState.openT = Math.min(1.0, this.gateState.openT + delta * 0.42);
         const s = this.gateState.openT * this.gateState.openT * (3 - 2 * this.gateState.openT);
-        if (this.gateState.lockBars[0]) this.gateState.lockBars[0].position.z = -14.2 - s * 2.2;
-        if (this.gateState.lockBars[1]) this.gateState.lockBars[1].position.z = -11.0 + s * 2.2;
+        if (this.gateState.lockBars[0]) this.gateState.lockBars[0].position.z = -14.2 - s * 4.6;
+        if (this.gateState.lockBars[1]) this.gateState.lockBars[1].position.z = -11.0 + s * 4.6;
         if (this.gateState.openT > 0.15) {
           const ds = (this.gateState.openT - 0.15) / 0.85;
           this.gateState.doorLeft.position.z = -14.95 - ds * 4.6;
@@ -6277,6 +6733,191 @@
         pos.needsUpdate = true;
       } else if (this.gateState.bubblePts) {
         this.gateState.bubblePts.material.opacity = 0;
+      }
+
+      // Gate Royal Welcome Sequence (Open -> White-Gold Light -> Fireworks -> 2 Mermaid Bodyguards -> Welcome -> Symmetrical Plinths -> Permanent Statues)
+      const gateS = this.gateState;
+      if (gateS.cinematicTimer > 0) gateS.cinematicTimer = Math.max(0, gateS.cinematicTimer - delta);
+
+      if (gateS.fireworks && gateS.fireworks.pts.visible) {
+        const fw = gateS.fireworks;
+        let aliveCount = 0;
+        for (let i = 0; i < fw.vel.length; i++) {
+          const v = fw.vel[i];
+          if (v.life > 0) {
+            v.life -= delta;
+            v.vy -= delta * 2.35;
+            v.vx *= (1 - delta * 0.72);
+            v.vz *= (1 - delta * 0.72);
+            fw.pos[i * 3]     += v.vx * delta;
+            fw.pos[i * 3 + 1] += v.vy * delta;
+            fw.pos[i * 3 + 2] += v.vz * delta;
+            const lf = Math.max(0, v.life / v.maxLife);
+            fw.col[i * 3]     = Math.min(1, fw.col[i * 3] * (0.985 + lf * 0.015));
+            fw.col[i * 3 + 1] *= (0.982 + lf * 0.016);
+            fw.col[i * 3 + 2] *= (0.976 + lf * 0.020);
+            if (v.life > 0) aliveCount++;
+            else fw.pos[i * 3 + 1] = -30;
+          }
+        }
+        fw.geo.attributes.position.needsUpdate = true;
+        fw.geo.attributes.color.needsUpdate = true;
+        if (aliveCount === 0 && !gateS.seqActive) fw.pts.visible = false;
+      }
+
+      if (gateS.seqActive) {
+        gateS.seqT += delta;
+        const t = gateS.seqT;
+        const sm = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+
+        // Step 2: Bright White-Golden Light Surge (1.1s .. 4.1s)
+        if (gateS.portalLightGroup && gateS.portalGlowMat) {
+          if (t >= 1.05 && t <= 12.6) {
+            gateS.portalLightGroup.visible = true;
+            const rampIn = sm(1.05, 2.25, t);
+            const settleDown = 1.0 - sm(3.5, 6.2, t) * 0.84;
+            const tailFade = 1.0 - sm(10.6, 12.6, t);
+            gateS.portalGlowMat.opacity = Math.max(0, rampIn * settleDown * tailFade * 0.78);
+            const pScale = 0.85 + rampIn * 0.25;
+            gateS.portalLightGroup.scale.set(pScale, 1.0, pScale);
+          } else {
+            gateS.portalLightGroup.visible = false;
+            gateS.portalGlowMat.opacity = 0;
+          }
+        }
+        const libFin = this.libraryState && this.libraryState.floorPuzzle && this.libraryState.floorPuzzle.finaleActive;
+        if (!libFin) {
+          const bloomEl = document.getElementById('floorLightBloom');
+          if (bloomEl) {
+            let bOp = 0;
+            if (t >= 1.1 && t < 2.2) bOp = ((t - 1.1) / 1.1) * 0.56;
+            else if (t >= 2.2 && t < 3.6) bOp = (1.0 - (t - 2.2) / 1.4) * 0.56;
+            if (bOp > 0.01) { bloomEl.hidden = false; bloomEl.style.opacity = bOp.toFixed(3); }
+            else { bloomEl.hidden = true; bloomEl.style.opacity = '0'; }
+          }
+        }
+        if (t >= 1.15 && gateS.stageMsgSent < 2) {
+          gateS.stageMsgSent = 2;
+          this.playHarmonicChord([440.0, 554.37, 659.25, 880.0]);
+          this.showFeedback('A radiant white-golden light shines forth from beyond the Gate...', 4.2);
+        }
+
+        // Step 3: Celebratory Gold & Ivory Fireworks (2.1s .. 6.2s)
+        const burstSpecs = [
+          { time: 2.10, x: 30.2, y: 6.2, z: -15.4, pal: 0 },
+          { time: 2.75, x: 30.8, y: 6.8, z: -9.8,  pal: 1 },
+          { time: 3.40, x: 31.6, y: 7.5, z: -12.6, pal: 0 },
+          { time: 4.10, x: 29.8, y: 6.4, z: -16.2, pal: 2 },
+          { time: 4.85, x: 29.8, y: 6.5, z: -9.0,  pal: 1 },
+          { time: 5.65, x: 31.2, y: 7.4, z: -12.6, pal: 0 }
+        ];
+        if (gateS.fireworks) {
+          while (gateS.fireworks.nextBurstIdx < burstSpecs.length && t >= burstSpecs[gateS.fireworks.nextBurstIdx].time) {
+            const b = burstSpecs[gateS.fireworks.nextBurstIdx++];
+            this.spawnGateFireworkBurst(b.x, b.y, b.z, b.pal);
+            this.playCrystalBellNote(587.33 + gateS.fireworks.nextBurstIdx * 55);
+          }
+        }
+        if (t >= 2.15 && gateS.stageMsgSent < 3) {
+          gateS.stageMsgSent = 3;
+          this.showFeedback('Golden & pearl fireworks celebrate your passage, Commander!', 4.4);
+        }
+
+        // Steps 4–7: Two Realistic 3D Mermaid Bodyguards -> Welcome -> Symmetrical Plinths -> Guardian Statues
+        if (t >= 3.8 && gateS.mermaids.length === 2) {
+          const swimT = sm(3.8, 6.2, t);
+          const bowT = (t >= 6.2 && t <= 8.2) ? Math.sin(sm(6.2, 8.2, t) * Math.PI) : 0;
+          const movePlinthT = sm(8.2, 9.9, t);
+          const morphK = sm(9.9, 12.6, t);
+          gateS.morphT = morphK;
+
+          if (t >= 6.25 && gateS.stageMsgSent < 4) {
+            gateS.stageMsgSent = 4;
+            this.playHarmonicChord([392.0, 493.88, 587.33, 783.99]);
+            this.showFeedback('Twin Mermaid Bodyguards bow in royal welcome to Commander Estelle!', 4.8);
+          }
+          if (t >= 9.95 && gateS.stageMsgSent < 5) {
+            gateS.stageMsgSent = 5;
+            this.playStoneTurnSound(165);
+            this.showFeedback('Sealed in carved limestone & bronze — your Gate Guardians watch forever.', 5.4);
+          }
+
+          for (let i = 0; i < 2; i++) {
+            const mm = gateS.mermaids[i];
+            mm.group.visible = true;
+            const sd = mm.side; // -1 North, +1 South
+            // Position interpolation: Gate Interior (34.4) -> Welcome Stage (29.0) -> Plinths (26.2, -15.8 / -9.4)
+            const xSw = THREE.MathUtils.lerp(34.4, 29.0, swimT);
+            const zSw = THREE.MathUtils.lerp(-12.6 + sd * 1.15, -12.6 + sd * 1.55, swimT);
+            const arcOut = Math.sin(movePlinthT * Math.PI) * 1.15 * sd;
+            const posX = THREE.MathUtils.lerp(xSw, mm.homeX, movePlinthT) - Math.sin(movePlinthT * Math.PI) * 0.45;
+            const posZ = THREE.MathUtils.lerp(zSw, mm.homeZ, movePlinthT) + arcOut * 0.25;
+            const swimBob = Math.sin(elapsed * 2.8 + i * 1.2) * 0.14 * (1.0 - morphK);
+            const posY = THREE.MathUtils.lerp(0.75 + swimBob, 0.78, Math.max(movePlinthT * 0.65, morphK));
+            mm.group.position.set(posX, posY, posZ);
+
+            // Facing yaw: straight -X during entrance/bow -> symmetrical inward guard stance on plinths
+            mm.group.rotation.y = THREE.MathUtils.lerp(-Math.PI * 0.5, mm.targetYaw, movePlinthT);
+
+            // Undulating tail kinematics while swimming -> serene coiled pedestal pose on stone plinth
+            const tailEnergy = (1.0 - morphK) * (0.28 + (1.0 - Math.min(1, Math.max(swimT >= 1 ? 0 : 1, (t >= 8.2 && t < 9.9) ? 1 : 0))) * 0.45);
+            const tailWave = Math.sin(elapsed * 4.8 + i * 0.9) * tailEnergy;
+            mm.parts.tailPivot.rotation.x = THREE.MathUtils.lerp(0.10 + tailWave * 0.45, 0.24, morphK);
+            mm.parts.tailMid.rotation.x = THREE.MathUtils.lerp(-0.14 + tailWave * 0.70, 0.42, morphK);
+            mm.parts.flukePivot.rotation.x = THREE.MathUtils.lerp(0.18 + tailWave * 0.95, 0.48, morphK);
+
+            // Royal Bow & Inner Hand Over Heart Welcome Gesture -> Heroic Guardian Trident Pose
+            mm.parts.torsoPivot.rotation.x = bowT * 0.22;
+            mm.parts.headPivot.rotation.x = bowT * 0.14;
+
+            const innerArm = sd < 0 ? mm.parts.armR : mm.parts.armL;
+            const outerArm = sd < 0 ? mm.parts.armL : mm.parts.armR;
+            const innerSign = sd < 0 ? 1 : -1;
+            const outerSign = -innerSign;
+
+            // Inner arm: swims smoothly -> crosses over heart during royal bow -> poised heroically at hip/crest
+            innerArm.sh.rotation.x = THREE.MathUtils.lerp(-0.18 * (1 - morphK), -0.62, bowT);
+            innerArm.sh.rotation.z = THREE.MathUtils.lerp(innerSign * 0.14, innerSign * -0.28, bowT);
+            innerArm.el.rotation.x = THREE.MathUtils.lerp(-0.22, -1.05, bowT);
+            if (morphK > 0.02) {
+              innerArm.sh.rotation.x = THREE.MathUtils.lerp(innerArm.sh.rotation.x, -0.32, morphK);
+              innerArm.sh.rotation.z = THREE.MathUtils.lerp(innerArm.sh.rotation.z, innerSign * -0.14, morphK);
+              innerArm.el.rotation.x = THREE.MathUtils.lerp(innerArm.el.rotation.x, -0.82, morphK);
+            }
+
+            // Outer arm + Ceremonial Trident: held gracefully back -> salutes diagonally -> planted upright on stone plinth
+            const tridentStand = Math.max(movePlinthT * 0.55, morphK);
+            outerArm.sh.rotation.x = THREE.MathUtils.lerp(-0.25 + bowT * 0.28, -0.58, tridentStand);
+            outerArm.sh.rotation.z = THREE.MathUtils.lerp(outerSign * 0.18, outerSign * 0.22, tridentStand);
+            outerArm.el.rotation.x = THREE.MathUtils.lerp(-0.42, -0.78, tridentStand);
+            mm.parts.tridentGroup.rotation.x = THREE.MathUtils.lerp(Math.PI * 0.44, Math.PI * 0.76, tridentStand);
+
+            // Material transformation: Living Iridescent Mermaid -> Carved Limestone & Antique Bronze Statue
+            this.applyMermaidMorph(mm, morphK);
+
+            const sealFlash = (t >= 9.9 && t <= 12.6) ? Math.sin(sm(9.9, 12.6, t) * Math.PI) : 0;
+            mm.parts.sealHaloMat.opacity = sealFlash * 0.58;
+            if (gateS.plinths[i]) {
+              gateS.plinths[i].auraMat.opacity = sealFlash * 0.72 + (morphK > 0.9 ? 0.16 : 0);
+              gateS.plinths[i].ringMat.emissiveIntensity = 0.12 + sealFlash * 1.15 + morphK * 0.28;
+            }
+          }
+        }
+
+        if (t >= 12.6) {
+          gateS.seqActive = false;
+          gateS.statuesSettled = true;
+          gateS.morphT = 1.0;
+          gateS.cinematicTimer = 0;
+          for (const mm of gateS.mermaids) {
+            mm.group.visible = true;
+            this.applyMermaidMorph(mm, 1.0);
+            mm.parts.sealHaloMat.opacity = 0;
+          }
+        }
+      } else if (gateS.statuesSettled && gateS.plinths.length) {
+        const gIdle = 0.28 + Math.sin(elapsed * 1.6) * 0.08;
+        for (const pl of gateS.plinths) pl.ringMat.emissiveIntensity = gIdle;
       }
 
       // Location 2: Progressive Guardian Anatomy, Spellcasting, Descending Stardust Light Man & 6 Connected Glitter Lights
@@ -7169,6 +7810,28 @@
     updatePlayerAndCamera(delta, elapsed) {
       if (!this.active) return;
 
+      // Cinematic Gate Royal Welcome Camera (Open -> White-Gold Light -> Fireworks -> 2 Mermaid Bodyguards -> Statue Plinths)
+      if (this.gateState && this.gateState.cinematicTimer > 0) {
+        const gt = this.gateState.seqT || 0;
+        if (gt < 2.2) {
+          this._vCamTarget.set(14.5, 2.8, -12.6).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(27.5, 3.2, -12.6).applyMatrix4(this.cityMatrix);
+        } else if (gt < 6.0) {
+          this._vCamTarget.set(15.2, 2.7, -12.6).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(28.5, 4.4, -12.6).applyMatrix4(this.cityMatrix);
+        } else {
+          this._vCamTarget.set(15.8, 2.55, -12.6).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(27.0, 2.15, -12.6).applyMatrix4(this.cityMatrix);
+        }
+        const dg = 1.0 - Math.exp(-3.4 * delta);
+        this.camCurrentWorld.lerp(this._vCamTarget, dg);
+        this.camLookWorld.lerp(this._vLookTarget, dg);
+        this.camera.position.copy(this.camCurrentWorld);
+        this.camera.lookAt(this.camLookWorld);
+        this.evaluateNearbyInteraction();
+        return;
+      }
+
       // Cinematic Guardian Spellcast -> Light Man -> Kneel & Hold Hand -> 6 Connected Glitter Lights Camera
       if (this.guardianState.playingSeq) {
         const ph = this.guardianState.seqPhase;
@@ -7357,7 +8020,7 @@
       if (p.eyelids) {
         const blinkPhase = elapsed % 3.9;
         const blinkClose = (blinkPhase > 3.74) ? Math.sin(((blinkPhase - 3.74) / 0.16) * Math.PI) : 0;
-        for (const lid of p.eyelids) lid.rotation.x = -0.72 + blinkClose * 0.85;
+        for (const lid of p.eyelids) lid.rotation.x = -0.24 + blinkClose * 0.62;
       }
       if (p.tailPivot) {
         p.tailPivot.rotation.x = 0.10 + moveRatio * 0.30 + Math.sin(phi * 2.0) * 0.10 * moveRatio + Math.sin(elapsed * 1.5) * 0.03 * (1 - moveRatio);
