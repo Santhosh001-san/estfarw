@@ -77,7 +77,7 @@
       this.charInspect = { active: false, savedDist: 6.6, savedYaw: 0.0, savedPitch: 0.22 };
       this.camCurrentWorld = new THREE.Vector3();
       this.camLookWorld = new THREE.Vector3();
-      this.playerRadius = 0.54;
+      this.playerRadius = 0.36;
       this.moveSpeedCurrent = 0;
       this.walkCycle = 0;
       this.interactAnim = { type: null, timer: 0, duration: 0.9 };
@@ -124,6 +124,11 @@
         bubblePts: null,
         bubbleTimer: 0,
         collider: null,
+        masterWheelGroup: null,
+        masterWheelMesh: null,
+        masterWheelMat: null,
+        masterWheelCollider: null,
+        masterWheelAngle: 0,
         portalLightGroup: null,
         portalBeams: [],
         portalGlowMat: null,
@@ -1060,13 +1065,13 @@
         this.gateState.counterweights.push(cw);
       }
 
-      // STAGE 1: Three Hydraulic Sluice Valves with Glowing Floor Conduits to the Gate
+      // STAGE 1: Three Hydraulic Sluice Valves flanking approach so central Gate axis stays clear
       const valveSpecs = [
-        { wx: 22.8, wz: -16.8, title: 'Sluice Valve I · E · S', msg: '“Some names feel familiar before a single word is even spoken.”' },
-        { wx: 22.2, wz: -12.6, title: 'Sluice Valve II · T · E · L', msg: '“You gently brighten every room and quiet channel you pass through.”' },
-        { wx: 22.8, wz: -8.4,  title: 'Sluice Valve III · L · E', msg: '“Aqueduct pressure full — the twin bronze capstans are now unlatched!”' }
+        { wx: 22.6, wz: -16.8, title: 'Sluice Valve I · E · S', msg: '“Some names feel familiar before a single word is even spoken.”' },
+        { wx: 21.8, wz: -14.6, title: 'Sluice Valve II · T · E · L', msg: '“You gently brighten every room and quiet channel you pass through.”' },
+        { wx: 21.8, wz: -10.6, title: 'Sluice Valve III · L · E', msg: '“Aqueduct pressure full — the Gate-Opener Wheel & twin capstans are unlatched!”' }
       ];
-      const pedG = this.trackGeom(new THREE.CylinderGeometry(0.36, 0.48, 1.08, 8));
+      const pedG = this.trackGeom(new THREE.CylinderGeometry(0.34, 0.44, 1.08, 8));
       const vRingG = this.trackGeom(new THREE.TorusGeometry(0.38, 0.06, 8, 18));
       const vSpokeG = this.trackGeom(new THREE.CylinderGeometry(0.035, 0.035, 0.74, 6));
       for (let i = 0; i < valveSpecs.length; i++) {
@@ -1082,10 +1087,38 @@
         const ch = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(chLen, 0.05, 0.24)), chMat);
         ch.position.set((vs.wx + 26.2) * 0.5, -1.16, vs.wz);
         this.cityGroup.add(ped, vGrp, ch);
-        this.addCircleCollider(vs.wx, vs.wz, 0.62);
+        this.addCircleCollider(vs.wx, vs.wz, 0.48);
         this.gateState.valveNodes.push({ id: i, ...vs, group: vGrp, mat: vm });
         this.gateState.channelMats.push(chMat);
       }
+
+      // Central Door-Axis Gate-Opener Wheel (exact Gate centre z = -12.60, hand-aligned height; lowers flush once Gate opens)
+      const mwGrp = new THREE.Group();
+      mwGrp.position.set(25.56, -1.20, -12.60);
+      const mwPed = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.28, 0.38, 1.10, 10)), mats.stoneDark);
+      mwPed.position.y = 0.55;
+      const mwMount = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.24, 0.22, 0.26)), mats.bronze);
+      mwMount.position.y = 1.14;
+      const mwWheel = new THREE.Group();
+      mwWheel.position.set(-0.08, 1.22, 0);
+      mwWheel.rotation.y = Math.PI * 0.5;
+      const mwCoreMat = this.trackMat(mats.cyanDim.clone());
+      mwWheel.add(
+        new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.36, 0.048, 10, 28)), mats.bronze),
+        new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 12)), mwCoreMat).rotateX(Math.PI * 0.5)
+      );
+      const mwSpokeG = this.trackGeom(new THREE.CylinderGeometry(0.028, 0.028, 0.70, 8));
+      for (let s = 0; s < 4; s++) {
+        const sp = new THREE.Mesh(mwSpokeG, mats.gold);
+        sp.rotation.z = (s / 4) * Math.PI;
+        mwWheel.add(sp);
+      }
+      mwGrp.add(mwPed, mwMount, mwWheel);
+      this.cityGroup.add(mwGrp);
+      this.gateState.masterWheelGroup = mwGrp;
+      this.gateState.masterWheelMesh = mwWheel;
+      this.gateState.masterWheelMat = mwCoreMat;
+      this.gateState.masterWheelCollider = this.addCircleCollider(25.56, -12.60, 0.44);
 
       // STAGE 2: Twin Multi-Turn Mechanical Capstan Wheels (3 turns each to hoist counterweights)
       const wheelRimG = this.trackGeom(new THREE.TorusGeometry(0.72, 0.10, 10, 24));
@@ -1100,7 +1133,7 @@
         wGrp.add(new THREE.Mesh(wheelRimG, mats.bronze), hub);
         for (let s = 0; s < 4; s++) { const sp = new THREE.Mesh(spokeG, mats.gold); sp.rotation.z = (s / 4) * Math.PI; wGrp.add(sp); }
         this.cityGroup.add(ped, wGrp);
-        this.addCircleCollider(wx, wz, 0.85);
+        this.addCircleCollider(wx, wz, 0.66);
         this.gateState.wheelMeshes.push(wGrp);
       }
 
@@ -1198,7 +1231,7 @@
         aura.rotation.x = -Math.PI * 0.5; aura.position.y = 0.04;
         pl.add(stepA, shaft, cap, ring, aura);
         this.cityGroup.add(pl);
-        this.addCircleCollider(ps.x, ps.z, 0.92);
+        this.addCircleCollider(ps.x, ps.z, 0.72);
         this.gateState.plinths.push({ group: pl, ringMat, auraMat, x: ps.x, z: ps.z });
       }
 
@@ -1236,26 +1269,61 @@
       // Luminous Pearl-Warm Complexion Face Texture reusing Estelle's sculpted anatomical UV projection
       const fC = document.createElement('canvas'); fC.width = 512; fC.height = 512;
       const fc = fC.getContext('2d');
-      fc.fillStyle = '#e5beae'; fc.fillRect(0, 0, 512, 512);
+      const uvPxM = (u, v) => [u * 512, (1.0 - v) * 512];
+      fc.fillStyle = '#e6c0b0'; fc.fillRect(0, 0, 512, 512);
       const fGr = fc.createLinearGradient(0, 120, 0, 420);
-      fGr.addColorStop(0, 'rgba(246, 218, 204, 0.25)');
-      fGr.addColorStop(0.5, 'rgba(229, 190, 174, 0.0)');
-      fGr.addColorStop(1, 'rgba(182, 132, 114, 0.28)');
+      fGr.addColorStop(0, 'rgba(248, 222, 208, 0.26)');
+      fGr.addColorStop(0.5, 'rgba(230, 192, 176, 0.0)');
+      fGr.addColorStop(1, 'rgba(182, 132, 114, 0.24)');
       fc.fillStyle = fGr; fc.fillRect(0, 0, 512, 512);
       for (const sd of [-1, 1]) {
-        const bx = (0.5 + sd * 0.08) * 512, by = (1 - 0.45) * 512;
+        const [bx, by] = uvPxM(0.5 + sd * 0.080, 0.452);
         const bl = fc.createRadialGradient(bx, by, 2, bx, by, 26);
-        bl.addColorStop(0, 'rgba(196, 108, 106, 0.24)'); bl.addColorStop(1, 'rgba(196, 108, 106, 0.0)');
+        bl.addColorStop(0, 'rgba(198, 106, 108, 0.26)'); bl.addColorStop(1, 'rgba(198, 106, 108, 0.0)');
         fc.fillStyle = bl; fc.fillRect(bx - 28, by - 28, 56, 56);
-        fc.strokeStyle = 'rgba(28, 36, 46, 0.84)'; fc.lineWidth = 2.2;
-        fc.beginPath();
-        fc.moveTo((0.5 + sd * 0.024) * 512, (1 - 0.578) * 512);
-        fc.quadraticCurveTo((0.5 + sd * 0.048) * 512, (1 - 0.592) * 512, (0.5 + sd * 0.076) * 512, (1 - 0.574) * 512);
-        fc.stroke();
+        const [ex, ey] = uvPxM(0.5 + sd * 0.049, 0.525);
+        const oSh = fc.createRadialGradient(ex, ey, 3, ex, ey, 17);
+        oSh.addColorStop(0, 'rgba(104, 64, 54, 0.36)'); oSh.addColorStop(1, 'rgba(104, 64, 54, 0.0)');
+        fc.fillStyle = oSh; fc.fillRect(ex - 18, ey - 18, 36, 36);
+        for (let hi = 0; hi < 28; hi++) {
+          const ft = hi / 27;
+          const uS = 0.5 + sd * (0.023 + ft * 0.056);
+          const vB = 0.578 + Math.sin(ft * Math.PI * 0.85) * 0.013 - ft * 0.003;
+          const [hx0, hy0] = uvPxM(uS, vB - 0.004);
+          const [hx1, hy1] = uvPxM(uS + sd * 0.006, vB + 0.007);
+          fc.strokeStyle = 'rgba(22, 34, 48, 0.78)'; fc.lineWidth = 1.6;
+          fc.beginPath(); fc.moveTo(hx0, hy0); fc.lineTo(hx1, hy1); fc.stroke();
+        }
       }
-      fc.fillStyle = 'rgba(168, 76, 82, 0.88)';
-      fc.beginPath(); fc.ellipse(256, (1 - 0.365) * 512, 15, 4.5, 0, 0, Math.PI * 2); fc.fill();
+      const [nmx, nmy] = uvPxM(0.50, 0.485);
+      const nHi = fc.createLinearGradient(nmx, nmy - 14, nmx, nmy + 14);
+      nHi.addColorStop(0, 'rgba(255, 228, 212, 0.0)');
+      nHi.addColorStop(0.5, 'rgba(255, 228, 212, 0.22)');
+      nHi.addColorStop(1, 'rgba(148, 88, 72, 0.22)');
+      fc.fillStyle = nHi; fc.fillRect(nmx - 4, nmy - 14, 8, 28);
+      const [mmx, mmy] = uvPxM(0.50, 0.365);
+      fc.save(); fc.translate(mmx, mmy);
+      fc.fillStyle = 'rgba(176, 72, 80, 0.92)';
+      fc.beginPath();
+      fc.moveTo(-16, 0.2); fc.quadraticCurveTo(-8, -5.2, -3, -4.0);
+      fc.quadraticCurveTo(0, -2.5, 3, -4.0); fc.quadraticCurveTo(8, -5.2, 16, 0.2);
+      fc.quadraticCurveTo(0, 7.6, -16, 0.2); fc.fill();
+      fc.strokeStyle = 'rgba(104, 34, 42, 0.72)'; fc.lineWidth = 1.2;
+      fc.beginPath(); fc.moveTo(-15, 0.2); fc.quadraticCurveTo(0, 1.8, 15, 0.2); fc.stroke();
+      fc.restore();
       const mFaceTex = this.trackTex(new THREE.CanvasTexture(fC)); mFaceTex.encoding = THREE.sRGBEncoding;
+
+      // Sapphire-Teal Realistic Eyeball Texture for Mermaid Guardians
+      const mEyeC = document.createElement('canvas'); mEyeC.width = 256; mEyeC.height = 256;
+      const mec = mEyeC.getContext('2d');
+      mec.fillStyle = '#f2f0ec'; mec.fillRect(0, 0, 256, 256);
+      const meI = mec.createRadialGradient(128, 128, 4, 128, 128, 28);
+      meI.addColorStop(0, '#070b12'); meI.addColorStop(0.32, '#0a1420');
+      meI.addColorStop(0.38, '#2dd4bf'); meI.addColorStop(0.78, '#0f5c7a'); meI.addColorStop(1, '#0b2236');
+      mec.fillStyle = meI; mec.beginPath(); mec.arc(128, 128, 28, 0, Math.PI * 2); mec.fill();
+      mec.fillStyle = 'rgba(255,255,255,0.95)';
+      mec.beginPath(); mec.arc(120, 120, 4.2, 0, Math.PI * 2); mec.fill();
+      const mEyeTex = this.trackTex(new THREE.CanvasTexture(mEyeC)); mEyeTex.encoding = THREE.sRGBEncoding;
 
       // Iridescent Sea-Scale Tail Texture
       const sC = document.createElement('canvas'); sC.width = 256; sC.height = 256;
@@ -1263,7 +1331,7 @@
       const sBg = sc.createLinearGradient(0, 0, 0, 256);
       sBg.addColorStop(0, '#0f5c63'); sBg.addColorStop(0.55, '#197b74'); sBg.addColorStop(1, '#26a69a');
       sc.fillStyle = sBg; sc.fillRect(0, 0, 256, 256);
-      sc.strokeStyle = 'rgba(167, 243, 208, 0.36)'; sc.lineWidth = 1.4;
+      sc.strokeStyle = 'rgba(167, 243, 208, 0.42)'; sc.lineWidth = 1.6;
       for (let r = 0; r < 16; r++) {
         for (let c = 0; c < 14; c++) {
           const sx = c * 20 + (r % 2) * 10, sy = r * 16;
@@ -1272,12 +1340,13 @@
       }
       const scaleTex = this.trackTex(new THREE.CanvasTexture(sC)); scaleTex.encoding = THREE.sRGBEncoding;
 
-      const skinFaceMat = regMorph(new THREE.MeshStandardMaterial({ map: mFaceTex, roughness: 0.54, metalness: 0.04, envMapIntensity: 0.15 }), 0x6c8496, 0.78, 0.08, 0x0f172a, 0.05);
-      const mSkinLin = new THREE.Color('#dfbaa8').convertSRGBToLinear();
-      const skinBodyMat = regMorph(new THREE.MeshStandardMaterial({ color: mSkinLin, roughness: 0.56, metalness: 0.04, envMapIntensity: 0.14 }), 0x6a8294, 0.78, 0.08, 0x0f172a, 0.05);
+      const skinFaceMat = regMorph(new THREE.MeshStandardMaterial({ map: mFaceTex, roughness: 0.52, metalness: 0.04, envMapIntensity: 0.15 }), 0x6c8496, 0.78, 0.08, 0x0f172a, 0.05);
+      const mSkinLin = new THREE.Color('#e2baa8').convertSRGBToLinear();
+      const skinBodyMat = regMorph(new THREE.MeshStandardMaterial({ color: mSkinLin, roughness: 0.54, metalness: 0.04, envMapIntensity: 0.14 }), 0x6a8294, 0.78, 0.08, 0x0f172a, 0.05);
       const hairColHex = idx === 0 ? 0x162b3b : 0x20273b;
-      const hairMat = regMorph(new THREE.MeshStandardMaterial({ color: hairColHex, roughness: 0.40, metalness: 0.14, envMapIntensity: 0.28 }), 0x52697a, 0.80, 0.08, 0x0f172a, 0.04);
-      const eyeMat = regMorph(new THREE.MeshStandardMaterial({ color: 0x0d1b2a, roughness: 0.14, metalness: 0.1 }), 0x5d7486, 0.78, 0.08, 0x0f172a, 0.04);
+      const hairMat = regMorph(new THREE.MeshStandardMaterial({ color: hairColHex, roughness: 0.36, metalness: 0.14, envMapIntensity: 0.28 }), 0x52697a, 0.80, 0.08, 0x0f172a, 0.04);
+      const eyeMat = regMorph(new THREE.MeshStandardMaterial({ map: mEyeTex, roughness: 0.12, metalness: 0.05 }), 0x5d7486, 0.78, 0.08, 0x0f172a, 0.04);
+      const lashMatM = regMorph(new THREE.MeshStandardMaterial({ color: 0x132030, roughness: 0.6 }), 0x4b5f70, 0.80, 0.08, 0x0f172a, 0.04);
       const armorMat = regMorph(new THREE.MeshStandardMaterial({ color: 0x185c5e, roughness: 0.32, metalness: 0.56, emissive: 0x0d3d42, emissiveIntensity: 0.14 }), 0x738a9c, 0.72, 0.22, 0x1e293b, 0.06);
       const goldMat = regMorph(new THREE.MeshStandardMaterial({ color: 0xe6bf5e, roughness: 0.28, metalness: 0.78, emissive: 0x7c5812, emissiveIntensity: 0.18 }), 0xa88240, 0.44, 0.68, 0x452c07, 0.12);
       const tailMat = regMorph(new THREE.MeshStandardMaterial({ map: scaleTex, bumpMap: scaleTex, bumpScale: 0.014, color: 0xffffff, roughness: 0.30, metalness: 0.28, emissive: 0x0e4d4f, emissiveIntensity: 0.18 }), 0x667f93, 0.76, 0.10, 0x0f172a, 0.05);
@@ -1299,8 +1368,19 @@
         new THREE.Vector2(0.145, 0.04), new THREE.Vector2(0.168, -0.10),
         new THREE.Vector2(0.142, -0.28), new THREE.Vector2(0.105, -0.46)
       ];
-      const uTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(uTailPts, 24)), tailMat);
+      const uTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(uTailPts, 28)), tailMat);
       uTail.scale.set(1.06, 1, 0.82);
+
+      // Sculpted Graceful Lateral Hip Fin Crests
+      const hipFinSh = new THREE.Shape();
+      hipFinSh.moveTo(0, 0.02); hipFinSh.bezierCurveTo(0.09, 0.01, 0.13, -0.09, 0.09, -0.24);
+      hipFinSh.bezierCurveTo(0.05, -0.18, 0.01, -0.14, 0, -0.12);
+      const hipFinGeo = this.trackGeom(new THREE.ExtrudeGeometry(hipFinSh, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, curveSegments: 8 }));
+      for (const sdF of [-1, 1]) {
+        const hf = new THREE.Mesh(hipFinGeo, finMat);
+        hf.position.set(sdF * 0.15, -0.02, 0); hf.scale.x = sdF; hf.rotation.y = sdF * -0.22;
+        tailPivot.add(hf);
+      }
 
       const beltG = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.145, 0.015, 8, 22)), goldMat);
       beltG.rotation.x = Math.PI * 0.5; beltG.scale.set(1.08, 0.84, 1); beltG.position.y = 0.03;
@@ -1364,20 +1444,36 @@
       mNeck.position.y = 0.036;
       const mHead = new THREE.Mesh(this.buildSculptedHeadGeometry(), skinFaceMat);
       const mHairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
-      const mHairWave = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.12, 0.42, 16, 1, true)), hairMat);
-      mHairWave.scale.set(1.02, 1, 0.56); mHairWave.position.set(0, 0.02, -0.075); mHairWave.rotation.x = 0.18;
+      const mWavePts = [
+        new THREE.Vector2(0.001, 0.12), new THREE.Vector2(0.084, 0.07),
+        new THREE.Vector2(0.105, -0.06), new THREE.Vector2(0.092, -0.20), new THREE.Vector2(0.004, -0.34)
+      ];
+      const mHairWave = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(mWavePts, 20)), hairMat);
+      mHairWave.scale.set(1.02, 1, 0.44); mHairWave.position.set(0, 0.12, -0.086); mHairWave.rotation.x = 0.08;
       // Royal Sea Diadem Crown
       const diademBand = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.088, 0.009, 8, 22, Math.PI * 1.1)), goldMat);
       diademBand.rotation.x = Math.PI * 0.42; diademBand.rotation.z = -Math.PI * 0.05; diademBand.position.set(0, 0.258, 0.012);
       const diademSpire = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.016, 0.064, 6)), goldMat);
       diademSpire.position.set(0, 0.285, 0.088); diademSpire.rotation.x = 0.22;
-      // Recessed Eyes
+      // Realistic Recessed Front-UV Eyes + Almond Lids + Delicate Lash Rim
+      const mEyeG = new THREE.SphereGeometry(0.0124, 18, 12);
+      const mePos = mEyeG.attributes.position, meUv = mEyeG.attributes.uv;
+      for (let i = 0; i < mePos.count; i++) {
+        const ex = mePos.getX(i), ey = mePos.getY(i), ez = mePos.getZ(i), l = Math.hypot(ex, ey, ez) || 1;
+        meUv.setXY(i, 0.5 + Math.atan2(ex / l, ez / l) / (Math.PI * 2), 0.5 + Math.asin(Math.max(-1, Math.min(1, ey / l))) / Math.PI);
+      }
+      this.trackGeom(mEyeG);
       for (const sd of [-1, 1]) {
-        const ey = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.012, 14, 10)), eyeMat);
-        ey.scale.set(1.05, 0.90, 0.88); ey.position.set(sd * 0.0285, 0.192, 0.075);
-        const ld = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0132, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.38)), skinBodyMat);
-        ld.scale.set(1.10, 0.94, 0.95); ld.rotation.x = -0.24; ld.position.set(sd * 0.0285, 0.194, 0.0752);
-        headPivot.add(ey, ld);
+        const ey = new THREE.Mesh(mEyeG, eyeMat);
+        ey.scale.set(1.05, 0.92, 0.90); ey.position.set(sd * 0.0285, 0.192, 0.0755); ey.rotation.y = sd * 0.05;
+        const ld = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0136, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.38)), skinBodyMat);
+        ld.scale.set(1.12, 0.94, 0.96); ld.rotation.x = -0.24; ld.position.set(sd * 0.0285, 0.194, 0.076);
+        const lshC = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(sd * 0.018, 0.193, 0.084),
+          new THREE.Vector3(sd * 0.0285, 0.1965, 0.088),
+          new THREE.Vector3(sd * 0.0395, 0.192, 0.0825)
+        ]);
+        headPivot.add(ey, ld, new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lshC, 8, 0.001, 5, false)), lashMatM));
       }
       headPivot.add(mNeck, mHead, mHairCrown, mHairWave, diademBand, diademSpire);
       torsoPivot.add(headPivot);
@@ -3666,16 +3762,16 @@
       scrollGrp.add(scrBody);
       mainBuilt.group.add(scrollGrp);
       this.treasureState.mainScrollMesh = scrollGrp;
-      this.addCircleCollider(tx + 3.5, tz - 1.8, 1.45);
+      this.addCircleCollider(tx + 3.5, tz - 1.8, 1.12);
 
-      // Three Physical Rotatable Carved Stone Seal Pillars (align to ☽ · ✦ · 〰 to unlatch Main Chest!)
+      // Three Physical Rotatable Carved Stone Seal Pillars (generous walkable gaps between pillars & chests!)
       const sealTex = this.createVaultSealDrumTexture();
       const sealDrumG = this.trackGeom(new THREE.CylinderGeometry(0.52, 0.52, 0.78, 20));
       const sealPlinthG = this.trackGeom(new THREE.CylinderGeometry(0.42, 0.56, 1.15, 10));
       const sealPts = [
-        { dx: -0.4, dz: -4.4, label: 'Pillar I (Moon)' },
-        { dx: -0.8, dz: -1.8, label: 'Pillar II (Star)' },
-        { dx: -0.4, dz:  0.6, label: 'Pillar III (Tide)' }
+        { dx: -0.9, dz: -4.8, label: 'Pillar I (Moon)' },
+        { dx: -0.9, dz: -1.8, label: 'Pillar II (Star)' },
+        { dx: -0.9, dz:  1.2, label: 'Pillar III (Tide)' }
       ];
       for (let i = 0; i < 3; i++) {
         const sp = sealPts[i];
@@ -3689,7 +3785,7 @@
         const ptr = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.11, 0.22, 4)), mats.gold);
         ptr.rotation.z = -Math.PI * 0.5; ptr.position.set(sp.dx - 0.62, 1.54, sp.dz);
         tr.add(ped, drum, ptr);
-        this.addCircleCollider(tx + sp.dx, tz + sp.dz, 0.78);
+        this.addCircleCollider(tx + sp.dx, tz + sp.dz, 0.56);
         this.treasureState.sealAngles[i] = startAngle;
         this.treasureState.sealMeshes.push({ id: i, wx: tx + sp.dx, wz: tz + sp.dz, label: sp.label, drum, mat: drumMat });
       }
@@ -3710,7 +3806,7 @@
       photoFrameGrp.add(locket);
       smallBuilt.group.add(photoFrameGrp);
       this.treasureState.smallCasketCore = photoFrameGrp;
-      this.addCircleCollider(tx + 2.0, tz + 3.8, 1.15);
+      this.addCircleCollider(tx + 2.0, tz + 3.8, 0.82);
 
       // Two Rotatable Crystal Reflector Prisms casting real 3D golden light beams toward Small Casket!
       const prismPedG = this.trackGeom(new THREE.CylinderGeometry(0.36, 0.48, 0.88, 8));
@@ -3718,8 +3814,8 @@
       const beamG = this.trackGeom(new THREE.CylinderGeometry(0.035, 0.065, 3.85, 8));
       beamG.translate(0, 1.925, 0); beamG.rotateX(Math.PI * 0.5);
       const prismPts = [
-        { dx: -1.6, dz: 2.2, name: 'Optical Crystal North' },
-        { dx: -1.6, dz: 5.8, name: 'Optical Crystal South' }
+        { dx: -1.8, dz: 3.1, name: 'Optical Crystal North' },
+        { dx: -1.8, dz: 6.2, name: 'Optical Crystal South' }
       ];
       for (let i = 0; i < 2; i++) {
         const pp = prismPts[i];
@@ -3735,7 +3831,7 @@
         const initOffset = (this.treasureState.prisms[i] - 1) * 0.55;
         pivot.rotation.y = baseAim + initOffset;
         tr.add(ped, pivot);
-        this.addCircleCollider(tx + pp.dx, tz + pp.dz, 0.72);
+        this.addCircleCollider(tx + pp.dx, tz + pp.dz, 0.48);
         this.treasureState.prismAngles[i] = pivot.rotation.y;
         this.treasureState.prismMeshes.push({ id: i, wx: tx + pp.dx, wz: tz + pp.dz, name: pp.name, baseAim, pivot, mat: pMat });
         this.treasureState.beamMeshes.push(beam);
@@ -4583,50 +4679,38 @@
         headPivot.add(ear);
       }
 
-      // Seamless Continuous Sculpted Hair Canopy + Graceful Side-Swept Bangs + Low-Nape Layered Ponytail
+      // Seamless Continuous Sculpted Hair Canopy + Sleek Straight Single-Piece Tapered Ponytail (Zero floating gaps!)
       const hairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
-      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.095, 22, 16)), hairMat);
+      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.095, 24, 18)), hairMat);
       hairBack.scale.set(0.84, 1.02, 0.88); hairBack.position.set(0, 0.172, -0.034);
 
-      const bangLCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.014, 0.278, 0.076),
-        new THREE.Vector3(-0.046, 0.250, 0.091),
-        new THREE.Vector3(-0.068, 0.206, 0.074),
-        new THREE.Vector3(-0.078, 0.158, 0.036)
-      ]);
-      const bangRCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-0.006, 0.279, 0.078),
-        new THREE.Vector3( 0.034, 0.252, 0.093),
-        new THREE.Vector3( 0.062, 0.212, 0.078),
-        new THREE.Vector3( 0.076, 0.164, 0.038)
-      ]);
-      const bangL = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangLCurve, 16, 0.0125, 8, false)), hairMat);
-      bangL.scale.set(1.0, 1.0, 0.58);
-      const bangR = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(bangRCurve, 16, 0.0135, 8, false)), hairMat);
-      bangR.scale.set(1.0, 1.0, 0.58);
-
-      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.146, -0.104);
-      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.027, 0.0065, 8, 16)), mats.gold);
-      const upperTailPts = [
-        new THREE.Vector2(0.020, 0.00), new THREE.Vector2(0.040, -0.05),
-        new THREE.Vector2(0.039, -0.12), new THREE.Vector2(0.030, -0.18)
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.144, -0.090);
+      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.025, 0.006, 8, 16)), mats.gold);
+      const fullTailPts = [
+        new THREE.Vector2(0.001,  0.018),
+        new THREE.Vector2(0.022,  0.006),
+        new THREE.Vector2(0.035, -0.045),
+        new THREE.Vector2(0.036, -0.125),
+        new THREE.Vector2(0.028, -0.215),
+        new THREE.Vector2(0.016, -0.295),
+        new THREE.Vector2(0.002, -0.355)
       ];
-      const upperTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(upperTailPts, 14)), hairMat);
-      upperTail.scale.set(1.04, 1.0, 0.76); upperTail.rotation.x = -0.20; upperTail.position.set(0, -0.004, -0.014);
+      const fullTailGeo = this.trackGeom(new THREE.LatheGeometry(fullTailPts, 20));
+      const ftPos = fullTailGeo.attributes.position;
+      for (let i = 0; i < ftPos.count; i++) {
+        const tx = ftPos.getX(i), ty = ftPos.getY(i), tz = ftPos.getZ(i);
+        const ang = Math.atan2(tz, tx);
+        const flute = 1.0 + Math.cos(ang * 10.0) * 0.035 * Math.min(1.0, Math.max(0, (-ty) / 0.18));
+        ftPos.setXYZ(i, tx * flute, ty, tz * flute * 0.68);
+      }
+      fullTailGeo.computeVertexNormals();
+      const fullTail = new THREE.Mesh(fullTailGeo, hairMat);
+      fullTail.position.set(0, 0.0, -0.008);
+      fullTail.rotation.x = -0.08;
+      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.16, -0.006);
+      tailPivot.add(hairClasp, fullTail, tailMidPivot);
 
-      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.155, -0.048);
-      const jointLock = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.023, 10, 8)), hairMat);
-      jointLock.scale.set(0.92, 1.32, 0.72);
-      const lowerTailPts = [
-        new THREE.Vector2(0.028, 0.024), new THREE.Vector2(0.029, -0.06),
-        new THREE.Vector2(0.018, -0.15), new THREE.Vector2(0.002, -0.23)
-      ];
-      const lowerTail = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(lowerTailPts, 12)), hairMat);
-      lowerTail.scale.set(1.0, 1.0, 0.74); lowerTail.rotation.x = -0.14;
-      tailMidPivot.add(jointLock, lowerTail);
-      tailPivot.add(hairClasp, upperTail, tailMidPivot);
-
-      headPivot.add(neck, cranium, hairCrown, hairBack, bangL, bangR, tailPivot);
+      headPivot.add(neck, cranium, hairCrown, hairBack, tailPivot);
       spine.add(headPivot);
 
       // Articulated Sleeved Arms & Sculpted 5-Finger Human Hands
@@ -4917,7 +5001,19 @@
       this.gateState.openT = 0; this.gateState.opening = false; this.gateState.bubbleTimer = 0;
       this.gateState.seqActive = false; this.gateState.seqT = 0; this.gateState.cinematicTimer = 0;
       this.gateState.statuesSettled = false; this.gateState.morphT = 0; this.gateState.stageMsgSent = 0;
+      this.gateState.masterWheelAngle = 0;
       if (this.gateState.collider) this.gateState.collider.active = true;
+      if (this.gateState.masterWheelCollider) this.gateState.masterWheelCollider.active = true;
+      if (this.gateState.masterWheelGroup) {
+        this.gateState.masterWheelGroup.visible = true;
+        this.gateState.masterWheelGroup.position.set(25.56, -1.20, -12.60);
+      }
+      if (this.gateState.masterWheelMesh) this.gateState.masterWheelMesh.rotation.z = 0;
+      if (this.gateState.masterWheelMat) {
+        this.gateState.masterWheelMat.color.setHex(0x2a526e);
+        this.gateState.masterWheelMat.emissive.setHex(0x0c4a6e);
+        this.gateState.masterWheelMat.emissiveIntensity = 0.18;
+      }
       if (this.gateState.doorLeft) this.gateState.doorLeft.position.z = -14.95;
       if (this.gateState.doorRight) this.gateState.doorRight.position.z = -10.25;
       if (this.gateState.lockBars[0]) this.gateState.lockBars[0].position.z = -14.2;
@@ -5547,7 +5643,7 @@
           break;
         }
       }
-      // Location 1B: Twin Multi-Turn Capstan Wheels
+      // Location 1B: Twin Multi-Turn Capstan Wheels & Central Gate-Opener Wheel
       if (!act) {
         const valvesReady = this.gateState.valves.every(Boolean);
         for (let i = 0; i < 2; i++) {
@@ -5564,6 +5660,13 @@
               break;
             }
           }
+        }
+        if (!act && !this.gateState.opening && Math.hypot(px - 25.56, pz - (-12.60)) < 2.35) {
+          act = {
+            type: 'gate_master_wheel', lockedByValve: !valvesReady,
+            name: 'Central Gate-Opener Wheel',
+            label: valvesReady ? 'Hold & turn the Gate Wheel at door centre' : 'Open all 3 forecourt sluice valves first'
+          };
         }
       }
       // Location 2: Guardian 6 Spatial Mood/Quality Pillars + Re-read Guardian Blessing
@@ -5795,6 +5898,15 @@
       const a = this.nearbyAction;
       if (a.type === 'gate_valve') this.turnGateValve(a.valve);
       else if (a.type === 'gate_wheel') this.windGateWheel(a.index);
+      else if (a.type === 'gate_master_wheel') {
+        if (!this.gateState.valves.every(Boolean)) {
+          this.showFeedback('Open all 3 forecourt hydraulic valves first to relieve gate pressure.');
+        } else {
+          this.gateState.wheelProgress[0] = 1.0;
+          this.gateState.wheelProgress[1] = 1.0;
+          this.unsealLivingGateCenter();
+        }
+      }
       else if (a.type === 'guardian_quality') this.activateGuardianQuality(a.quality);
       else if (a.type === 'guardian_blessing') this.openGuardianBlessing();
       else if (a.type === 'library_crystal') this.touchLibraryCrystal(a.tome);
@@ -5867,17 +5979,36 @@
       this.playStoneTurnSound(150 + idx * 35 + this.gateState.wheelProgress[idx] * 50);
 
       if (this.gateState.wheelProgress[0] >= 1.0 && this.gateState.wheelProgress[1] >= 1.0) {
-        this.gateState.opening = true; this.gateState.bubbleTimer = 3.6;
-        this.gateState.seqActive = true; this.gateState.seqT = 0; this.gateState.cinematicTimer = 12.6;
-        this.gateState.statuesSettled = false; this.gateState.morphT = 0; this.gateState.stageMsgSent = 1;
-        if (this.gateState.fireworks) this.gateState.fireworks.nextBurstIdx = 0;
-        this.progress.gate = true; this.playDeepRumble();
-        if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.96;
-        this.showFeedback('Counterweights locked — the Living Gate of Estelle unseals!', 4.8);
+        this.unsealLivingGateCenter();
       } else {
         const pct = Math.round(this.gateState.wheelProgress[idx] * 100);
-        this.showFeedback(pct >= 100 ? 'Capstan locked — now wind the opposite wheel!' : `Capstan ${idx === 0 ? 'North' : 'South'} wound (${pct}%)`);
+        this.showFeedback(pct >= 100 ? 'Capstan locked — now wind the opposite wheel or Central Gate Wheel!' : `Capstan ${idx === 0 ? 'North' : 'South'} wound (${pct}%)`);
       }
+      this.updateExplorerHUD();
+    }
+
+    unsealLivingGateCenter() {
+      if (this.gateState.opening || this.gateState.seqActive) return;
+      // Align female explorer character at exact centre door axis holding Central Gate-Opener Wheel
+      this.playerPos.set(24.98, -1.20, -12.60);
+      this.playerYaw = Math.PI * 0.5;
+      if (this.playerGroup) {
+        this.playerGroup.position.copy(this.playerPos);
+        this.playerGroup.rotation.y = this.playerYaw;
+      }
+      if (this.gateState.masterWheelMat) {
+        this.gateState.masterWheelMat.color.setHex(0xfde68a);
+        this.gateState.masterWheelMat.emissive.setHex(0xd97706);
+        this.gateState.masterWheelMat.emissiveIntensity = 1.05;
+      }
+      this.startInteractAnim('wheel_turn', 2.15);
+      this.gateState.opening = true; this.gateState.bubbleTimer = 3.6;
+      this.gateState.seqActive = true; this.gateState.seqT = 0; this.gateState.cinematicTimer = 12.6;
+      this.gateState.statuesSettled = false; this.gateState.morphT = 0; this.gateState.stageMsgSent = 1;
+      if (this.gateState.fireworks) this.gateState.fireworks.nextBurstIdx = 0;
+      this.progress.gate = true; this.playDeepRumble();
+      if (this.gateState.nameBannerMat) this.gateState.nameBannerMat.emissiveIntensity = 0.96;
+      this.showFeedback('Counterweights locked — holding the centre wheel as the Living Gate unseals!', 4.8);
       this.updateExplorerHUD();
     }
 
@@ -6709,6 +6840,12 @@
         if (gA) gA.rotation.x = this.gateState.wheelAngles[i] * 0.5;
         if (gB) gB.rotation.x = -this.gateState.wheelAngles[i] * 0.85;
       }
+      if (this.gateState.masterWheelMesh) {
+        if (this.gateState.opening) {
+          this.gateState.masterWheelAngle += delta * Math.max(0, 1.0 - this.gateState.openT) * 5.2;
+        }
+        this.gateState.masterWheelMesh.rotation.z = this.gateState.masterWheelAngle;
+      }
       if (this.gateState.opening && this.gateState.openT < 1.0) {
         this.gateState.openT = Math.min(1.0, this.gateState.openT + delta * 0.42);
         const s = this.gateState.openT * this.gateState.openT * (3 - 2 * this.gateState.openT);
@@ -6718,6 +6855,11 @@
           const ds = (this.gateState.openT - 0.15) / 0.85;
           this.gateState.doorLeft.position.z = -14.95 - ds * 4.6;
           this.gateState.doorRight.position.z = -10.25 + ds * 4.6;
+        }
+        if (this.gateState.masterWheelGroup && this.gateState.openT > 0.75) {
+          const wt = (this.gateState.openT - 0.75) / 0.25;
+          this.gateState.masterWheelGroup.position.y = -1.20 - wt * 1.65;
+          if (wt >= 0.99 && this.gateState.masterWheelCollider) this.gateState.masterWheelCollider.active = false;
         }
         if (this.gateState.openT >= 1.0 && this.gateState.collider) this.gateState.collider.active = false;
       }
@@ -7810,12 +7952,42 @@
     updatePlayerAndCamera(delta, elapsed) {
       if (!this.active) return;
 
-      // Cinematic Gate Royal Welcome Camera (Open -> White-Gold Light -> Fireworks -> 2 Mermaid Bodyguards -> Statue Plinths)
+      // Cinematic Gate Royal Welcome Camera + Centre-Axis Gate-Opener Wheel Pose (Female Explorer at exact door centre)
       if (this.gateState && this.gateState.cinematicTimer > 0) {
         const gt = this.gateState.seqT || 0;
+        const p = this.playerParts;
+        if (this.playerGroup && p) {
+          if (gt < 2.15) {
+            // Stand firmly at exact door centre behind Central Gate Wheel (24.98, -1.20, -12.60) with both hands gripping & turning rim
+            this.playerPos.set(24.98, -1.20, -12.60);
+            this.playerYaw = Math.PI * 0.5;
+            const turnOsc = Math.sin(gt * 5.2) * 0.16;
+            p.spine.rotation.set(0.06, turnOsc * 0.35, 0);
+            p.leftArm.shoulder.rotation.set(-1.22 + turnOsc, 0, -0.06);
+            p.rightArm.shoulder.rotation.set(-1.22 - turnOsc, 0, 0.06);
+            p.leftArm.elbow.rotation.x = -0.34;
+            p.rightArm.elbow.rotation.x = -0.34;
+            p.leftLeg.hip.rotation.x = 0; p.rightLeg.hip.rotation.x = 0;
+            p.leftLeg.knee.rotation.x = 0; p.rightLeg.knee.rotation.x = 0;
+            if (p.tailPivot) p.tailPivot.rotation.set(-0.06, 0, 0);
+          } else {
+            // Step gracefully back along exact centre axis to witness white-golden light, fireworks & Mermaid Royal Guardians
+            const stepT = Math.min(1.0, (gt - 2.15) / 1.15);
+            const smSt = stepT * stepT * (3 - 2 * stepT);
+            this.playerPos.set(THREE.MathUtils.lerp(24.98, 22.8, smSt), -1.20, -12.60);
+            this.playerYaw = Math.PI * 0.5;
+            p.spine.rotation.set(0, 0, 0);
+            p.leftArm.shoulder.rotation.set(0, 0, -0.105);
+            p.rightArm.shoulder.rotation.set(0, 0, 0.105);
+            p.leftArm.elbow.rotation.x = -0.16; p.rightArm.elbow.rotation.x = -0.16;
+            if (p.tailPivot) p.tailPivot.rotation.set(-0.06, 0, 0);
+          }
+          this.playerGroup.position.copy(this.playerPos);
+          this.playerGroup.rotation.y = this.playerYaw;
+        }
         if (gt < 2.2) {
-          this._vCamTarget.set(14.5, 2.8, -12.6).applyMatrix4(this.cityMatrix);
-          this._vLookTarget.set(27.5, 3.2, -12.6).applyMatrix4(this.cityMatrix);
+          this._vCamTarget.set(18.6, 1.55, -12.6).applyMatrix4(this.cityMatrix);
+          this._vLookTarget.set(26.5, 1.15, -12.6).applyMatrix4(this.cityMatrix);
         } else if (gt < 6.0) {
           this._vCamTarget.set(15.2, 2.7, -12.6).applyMatrix4(this.cityMatrix);
           this._vLookTarget.set(28.5, 4.4, -12.6).applyMatrix4(this.cityMatrix);
@@ -7823,7 +7995,7 @@
           this._vCamTarget.set(15.8, 2.55, -12.6).applyMatrix4(this.cityMatrix);
           this._vLookTarget.set(27.0, 2.15, -12.6).applyMatrix4(this.cityMatrix);
         }
-        const dg = 1.0 - Math.exp(-3.4 * delta);
+        const dg = 1.0 - Math.exp(-3.8 * delta);
         this.camCurrentWorld.lerp(this._vCamTarget, dg);
         this.camLookWorld.lerp(this._vLookTarget, dg);
         this.camera.position.copy(this.camCurrentWorld);
@@ -8023,12 +8195,12 @@
         for (const lid of p.eyelids) lid.rotation.x = -0.24 + blinkClose * 0.62;
       }
       if (p.tailPivot) {
-        p.tailPivot.rotation.x = 0.10 + moveRatio * 0.30 + Math.sin(phi * 2.0) * 0.10 * moveRatio + Math.sin(elapsed * 1.5) * 0.03 * (1 - moveRatio);
-        p.tailPivot.rotation.z = sWave * 0.09 * moveRatio - bankTilt * 0.7;
+        p.tailPivot.rotation.x = -0.06 + moveRatio * 0.12 + Math.sin(phi * 2.0) * 0.05 * moveRatio + Math.sin(elapsed * 1.5) * 0.02 * (1 - moveRatio);
+        p.tailPivot.rotation.z = sWave * 0.05 * moveRatio - bankTilt * 0.45;
       }
       if (p.tailMidPivot) {
-        p.tailMidPivot.rotation.x = moveRatio * 0.22 + Math.sin(phi * 2.0 - 0.85) * 0.13 * moveRatio;
-        p.tailMidPivot.rotation.z = Math.sin(phi - 0.85) * 0.11 * moveRatio;
+        p.tailMidPivot.rotation.x = moveRatio * 0.06 + Math.sin(phi * 2.0 - 0.85) * 0.04 * moveRatio;
+        p.tailMidPivot.rotation.z = Math.sin(phi - 0.85) * 0.04 * moveRatio;
       }
 
       // Three.js +Z Forward Gait Math: negative hip.rotation.x = leg swings FORWARD (+Z); positive knee.rotation.x = anatomical bend!

@@ -76,6 +76,7 @@ const SITE_CONFIG = {
       headingVi: "Đôi Dòng Thơ Khẽ Gửi Từ Trái Tim",
       linesTa: [
         "நீ பேசிய முதல் நாளிலேயே உன்னுள் ஓர் இனிய மாயம் உணர்ந்தேனடி,",
+        "un pechilum vizhuthen",
         "உன் பார்வையிலும் குரலிலும் என் இதயம் சொல்லாமல் சாய்ந்ததடி.",
         "நாம் சேர்ந்தாலும் சேராவிட்டாலும் என் நெஞ்சின் ஆழத்தில் என்றும் நீயே இருப்பாயடி,",
         "உனக்கும் உன் குடும்பத்திற்கும் நீங்கா நலனும், அமைதியும், நிறைவான மகிழ்ச்சியும் என்றும் நிலைத்திருக்க வேண்டும்.",
@@ -83,6 +84,7 @@ const SITE_CONFIG = {
       ],
       linesVi: [
         "Ngay từ những ngày đầu em cất lời, lòng anh đã khẽ cảm nhận một nét dịu dàng đầy mê hoặc,",
+        "Trong từng lời nói dịu dàng của em, trái tim anh khẽ rung lên chẳng hay,",
         "Trong ánh nhìn và giọng nói của em, trái tim anh đã lặng lẽ rung động chẳng thốt nên lời.",
         "Dù mai này mình có chung đường hay không, sâu thẳm trong tim anh vẫn luôn khắc tên em,",
         "Cầu chúc em và gia đình luôn dồi dào sức khỏe, tâm an yên và mãi vẹn tròn hạnh phúc.",
