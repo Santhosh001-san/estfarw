@@ -2111,28 +2111,97 @@
     }
 
     createCelestialGlobeTextures() {
-      // Equirectangular antique astronomical star chart + gold-leaf constellations
-      const w = 512, h = 256;
+      // Realistic Physical Earth Fallback Canvas + Engraved Brass Horizon Dial + Surface Imperfection Map
+      const w = this.isLowPerf ? 512 : 1024;
+      const h = this.isLowPerf ? 256 : 512;
       const colC = document.createElement('canvas'); colC.width = w; colC.height = h;
       const ctx = colC.getContext('2d');
-      const emC = document.createElement('canvas'); emC.width = w; emC.height = h;
+      const emC = document.createElement('canvas'); emC.width = 256; emC.height = 128;
       const ectx = emC.getContext('2d');
 
+      // Deep ocean bathymetry gradient
       const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#071326'); bg.addColorStop(0.5, '#0f2747'); bg.addColorStop(1, '#071326');
+      bg.addColorStop(0.00, '#0c284a');
+      bg.addColorStop(0.22, '#09315c');
+      bg.addColorStop(0.50, '#0f4478');
+      bg.addColorStop(0.78, '#09315c');
+      bg.addColorStop(1.00, '#0d2b4f');
       ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
-      ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, w, h);
+      ectx.fillStyle = '#000000'; ectx.fillRect(0, 0, 256, 128);
 
-      // Soft Milky Way band & faint nebular parchment wash
-      for (let i = 0; i < 65; i++) {
-        const mx = (i / 65) * w;
-        const my = h * 0.5 + Math.sin((i / 65) * Math.PI * 2 + 0.6) * 44;
-        ctx.fillStyle = 'rgba(125, 211, 252, 0.045)';
-        ctx.beginPath(); ctx.arc(mx, my, 24 + (i % 5) * 6, 0, Math.PI * 2); ctx.fill();
+      const toXY = (lon, lat) => [((lon + 180) / 360) * w, ((90 - lat) / 180) * h];
+      const tracePoly = (poly) => {
+        ctx.beginPath();
+        poly.forEach(([lon, lat], i) => {
+          const [px, py] = toXY(lon, lat);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+      };
+
+      const continents = [
+        [[-168,66],[-162,55],[-140,60],[-128,50],[-124,40],[-117,32],[-110,23],[-105,19],[-96,15],[-84,10],[-78,8],[-82,15],[-88,21],[-97,26],[-94,29],[-82,25],[-80,32],[-75,36],[-70,42],[-60,46],[-56,52],[-64,60],[-78,63],[-92,58],[-112,70],[-156,71]],
+        [[-52,60],[-44,60],[-34,68],[-18,74],[-20,82],[-55,82],[-72,77],[-58,70]],
+        [[-79,9],[-74,11],[-61,10],[-50,1],[-35,-6],[-38,-14],[-41,-22],[-54,-34],[-67,-50],[-74,-53],[-75,-42],[-70,-18],[-81,-5]],
+        [[-17,15],[-12,28],[-6,36],[10,37],[25,31],[32,31],[43,12],[51,12],[48,2],[40,-15],[35,-24],[28,-33],[18,-35],[14,-23],[12,-12],[9,4],[-8,5],[-16,11]],
+        [[44,-25],[48,-25],[50,-14],[47,-12]],
+        [[-9,37],[-9,43],[-2,44],[-4,48],[8,54],[5,62],[15,69],[28,71],[32,66],[20,54],[14,54],[12,44],[18,40],[3,42]],
+        [[28,41],[35,36],[35,30],[42,14],[52,15],[60,22],[68,23],[73,15],[77,8],[80,13],[86,21],[92,21],[97,15],[100,6],[104,2],[109,13],[108,21],[116,22],[122,30],[126,38],[131,42],[140,52],[162,60],[175,66],[135,72],[105,76],[75,72],[42,67],[30,52]],
+        [[130,31],[134,34],[140,36],[142,41],[145,44],[140,44],[136,37]],
+        [[95,5],[104,-6],[106,-6],[100,1]],
+        [[109,-3],[118,-3],[118,6],[110,2]],
+        [[132,-2],[148,-8],[146,-10],[136,-5]],
+        [[114,-22],[122,-17],[132,-12],[142,-11],[153,-28],[150,-37],[135,-34],[115,-34],[113,-27]],
+        [[-180,-70],[-120,-73],[-60,-65],[10,-70],[70,-68],[135,-67],[180,-72],[180,-90],[-180,-90]]
+      ];
+
+      // Shallow turquoise continental shelves
+      ctx.lineJoin = 'round';
+      for (const poly of continents) {
+        tracePoly(poly);
+        ctx.strokeStyle = 'rgba(32, 162, 188, 0.28)';
+        ctx.lineWidth = Math.max(4, w * 0.008);
+        ctx.stroke();
       }
+      // Natural continental biome colors
+      ctx.save();
+      ctx.beginPath();
+      for (const poly of continents) {
+        poly.forEach(([lon, lat], i) => {
+          const [px, py] = toXY(lon, lat);
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        });
+        ctx.closePath();
+      }
+      ctx.clip();
+      const landG = ctx.createLinearGradient(0, 0, 0, h);
+      landG.addColorStop(0.00, '#e5eef5');
+      landG.addColorStop(0.14, '#5a7852');
+      landG.addColorStop(0.32, '#4a703f');
+      landG.addColorStop(0.50, '#2d6334');
+      landG.addColorStop(0.68, '#537345');
+      landG.addColorStop(0.84, '#dfe8f0');
+      landG.addColorStop(1.00, '#f0f5fa');
+      ctx.fillStyle = landG;
+      ctx.fillRect(0, 0, w, h);
 
-      // Celestial graticule (parallels & meridians)
-      ctx.strokeStyle = 'rgba(212, 168, 83, 0.24)'; ctx.lineWidth = 0.8;
+      const paintBiome = (lon, lat, rx, ry, col) => {
+        const [cx, cy] = toXY(lon, lat);
+        const rad = ((rx / 360) * w + (ry / 180) * h) * 0.5;
+        const g = ctx.createRadialGradient(cx, cy, rad * 0.1, cx, cy, rad);
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.ellipse(cx, cy, (rx / 360) * w, (ry / 180) * h, 0, 0, Math.PI * 2); ctx.fill();
+      };
+      paintBiome(14, 23, 28, 12, 'rgba(204, 172, 120, 0.92)');
+      paintBiome(46, 23, 14, 10, 'rgba(208, 178, 126, 0.90)');
+      paintBiome(88, 40, 22, 9,  'rgba(176, 146, 104, 0.80)');
+      paintBiome(133, -25, 16, 9, 'rgba(188, 128, 82, 0.88)');
+      paintBiome(86, 33, 15, 7,   'rgba(220, 226, 232, 0.78)');
+      ctx.restore();
+
+      // Subtle antique cartographic graticule lines
+      ctx.strokeStyle = 'rgba(218, 182, 108, 0.16)'; ctx.lineWidth = 0.8;
       for (let lat = 1; lat < 6; lat++) {
         const y = (lat / 6) * h;
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
@@ -2142,67 +2211,47 @@
         ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
       }
 
-      // Sinusoidal Ecliptic band
-      const drawEcliptic = (c, style, lw) => {
-        c.strokeStyle = style; c.lineWidth = lw; c.beginPath();
-        for (let x = 0; x <= w; x += 6) {
-          const y = h * 0.5 - Math.sin((x / w) * Math.PI * 2) * (h * 0.24);
-          if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
-        }
-        c.stroke();
-      };
-      drawEcliptic(ctx, 'rgba(243, 208, 122, 0.72)', 1.5);
-      drawEcliptic(ectx, 'rgba(217, 155, 38, 0.55)', 1.4);
-
-      // Scattered crisp stars (map + emissiveMap)
-      for (let s = 0; s < 260; s++) {
-        const sx = ((s * 173 + 29) % w);
-        const sy = 14 + ((s * 97 + 11) % (h - 28));
-        const r = s % 9 === 0 ? 1.7 : (s % 3 === 0 ? 1.15 : 0.75);
-        const col = s % 7 === 0 ? '#bae6fd' : '#fef3c7';
-        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
-        if (s % 2 === 0) {
-          ectx.fillStyle = s % 7 === 0 ? '#7dd3fc' : '#fde68a';
-          ectx.beginPath(); ectx.arc(sx, sy, r * 1.1, 0, Math.PI * 2); ectx.fill();
-        }
-      }
-
-      // Five Golden Constellation Figures across hemispheres
-      const constellations = [
-        [[48, 86], [74, 70], [98, 92], [116, 62], [142, 74]], // Cassiopeia
-        [[186, 134], [214, 118], [242, 138], [268, 106], [220, 154]], // Cygnus
-        [[306, 66], [336, 84], [354, 64], [372, 92], [330, 108]], // Northern Crown (Estelle Crown)
-        [[398, 146], [424, 128], [438, 152], [462, 132], [430, 178]], // Lyra
-        [[86, 172], [112, 192], [138, 176], [164, 198]] // Southern Arc
-      ];
-      for (const pts of constellations) {
-        for (const c of [ctx, ectx]) {
-          c.strokeStyle = c === ctx ? 'rgba(253, 230, 138, 0.85)' : 'rgba(251, 191, 36, 0.92)';
-          c.lineWidth = c === ctx ? 1.25 : 1.5;
-          c.beginPath();
-          pts.forEach((p, idx) => { if (idx === 0) c.moveTo(p[0], p[1]); else c.lineTo(p[0], p[1]); });
-          c.stroke();
-          for (const [px, py] of pts) {
-            c.fillStyle = '#fffbeb'; c.beginPath(); c.arc(px, py, 2.3, 0, Math.PI * 2); c.fill();
-          }
-        }
-      }
-
-      // Brushed Bronze Horizon Dial Ring Texture
-      const dC = document.createElement('canvas'); dC.width = 256; dC.height = 256;
+      // Engraved Brushed Brass Horizon Dial Ring Texture (Degree ticks + Cardinal Points)
+      const dSize = this.isLowPerf ? 256 : 512;
+      const dC = document.createElement('canvas'); dC.width = dSize; dC.height = dSize;
       const dctx = dC.getContext('2d');
-      dctx.fillStyle = '#332414'; dctx.fillRect(0, 0, 256, 256);
-      dctx.strokeStyle = '#d4a853'; dctx.lineWidth = 2;
-      dctx.beginPath(); dctx.arc(128, 128, 116, 0, Math.PI * 2); dctx.stroke();
-      dctx.beginPath(); dctx.arc(128, 128, 92, 0, Math.PI * 2); dctx.stroke();
-      for (let t = 0; t < 36; t++) {
-        const a = (t / 36) * Math.PI * 2;
-        const r0 = t % 3 === 0 ? 94 : 102;
+      const dc = dSize * 0.5;
+      dctx.fillStyle = '#2a1e12'; dctx.fillRect(0, 0, dSize, dSize);
+      const bezelG = dctx.createRadialGradient(dc, dc, dc * 0.68, dc, dc, dc * 0.98);
+      bezelG.addColorStop(0, '#3a2916'); bezelG.addColorStop(0.55, '#583f22'); bezelG.addColorStop(1, '#261a0e');
+      dctx.fillStyle = bezelG; dctx.fillRect(0, 0, dSize, dSize);
+
+      dctx.strokeStyle = '#d4a853'; dctx.lineWidth = Math.max(1.5, dSize * 0.006);
+      dctx.beginPath(); dctx.arc(dc, dc, dc * 0.94, 0, Math.PI * 2); dctx.stroke();
+      dctx.beginPath(); dctx.arc(dc, dc, dc * 0.73, 0, Math.PI * 2); dctx.stroke();
+      dctx.strokeStyle = 'rgba(212, 168, 83, 0.52)'; dctx.lineWidth = 1;
+      dctx.beginPath(); dctx.arc(dc, dc, dc * 0.84, 0, Math.PI * 2); dctx.stroke();
+
+      for (let t = 0; t < 72; t++) {
+        const a = (t / 72) * Math.PI * 2;
+        const r0 = t % 6 === 0 ? dc * 0.75 : (t % 3 === 0 ? dc * 0.80 : dc * 0.85);
+        dctx.strokeStyle = t % 6 === 0 ? '#f3d07a' : 'rgba(212, 168, 83, 0.65)';
+        dctx.lineWidth = t % 6 === 0 ? Math.max(1.4, dSize * 0.005) : 1;
         dctx.beginPath();
-        dctx.moveTo(128 + Math.cos(a) * r0, 128 + Math.sin(a) * r0);
-        dctx.lineTo(128 + Math.cos(a) * 114, 128 + Math.sin(a) * 114);
+        dctx.moveTo(dc + Math.cos(a) * r0, dc + Math.sin(a) * r0);
+        dctx.lineTo(dc + Math.cos(a) * (dc * 0.92), dc + Math.sin(a) * (dc * 0.92));
         dctx.stroke();
       }
+      dctx.fillStyle = '#fde68a';
+      dctx.font = `700 ${Math.round(dSize * 0.052)}px Georgia, serif`;
+      dctx.textAlign = 'center'; dctx.textBaseline = 'middle';
+      [['N', 0], ['E', Math.PI * 0.5], ['S', Math.PI], ['W', Math.PI * 1.5]].forEach(([lbl, a]) => {
+        dctx.fillText(lbl, dc + Math.cos(a) * (dc * 0.83), dc + Math.sin(a) * (dc * 0.83));
+      });
+
+      // Soft Contact Shadow Disc Texture
+      const sC = document.createElement('canvas'); sC.width = 128; sC.height = 128;
+      const sCtx = sC.getContext('2d');
+      const sG = sCtx.createRadialGradient(64, 64, 14, 64, 64, 62);
+      sG.addColorStop(0, 'rgba(3, 8, 18, 0.68)');
+      sG.addColorStop(0.65, 'rgba(3, 8, 18, 0.28)');
+      sG.addColorStop(1, 'rgba(3, 8, 18, 0)');
+      sCtx.fillStyle = sG; sCtx.fillRect(0, 0, 128, 128);
 
       const map = this.trackTex(new THREE.CanvasTexture(colC));
       map.encoding = THREE.sRGBEncoding;
@@ -2210,7 +2259,8 @@
       emissiveMap.encoding = THREE.sRGBEncoding;
       const horizonMap = this.trackTex(new THREE.CanvasTexture(dC));
       horizonMap.encoding = THREE.sRGBEncoding;
-      return { map, emissiveMap, horizonMap };
+      const shadowMap = this.trackTex(new THREE.CanvasTexture(sC));
+      return { map, emissiveMap, horizonMap, shadowMap };
     }
 
     buildLibraryCelestialGlobe(libGrp, lx, lz, mats) {
@@ -2218,55 +2268,167 @@
       const root = new THREE.Group();
       root.position.set(gx, 0.48, gz);
 
-      // Carved Octagon Limestone & Mahogany Stand
-      const plinth = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.76, 0.92, 0.56, 8)), mats.stoneDark);
-      plinth.position.y = 0.28;
-      const collar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.54, 0.66, 0.22, 12)), mats.wood);
-      collar.position.y = 0.66;
-      const stem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.14, 0.24, 0.58, 12)), mats.bronze);
-      stem.position.y = 0.96;
+      const globeTex = this.createCelestialGlobeTextures();
 
-      // 4 Curved Bronze Cradle Arms Supporting the Horizon Ring
+      // Contact Shadow Beneath Pedestal
+      const shadowMat = this.trackMat(new THREE.MeshBasicMaterial({
+        map: globeTex.shadowMap, transparent: true, opacity: 0.72, depthWrite: false
+      }));
+      const contactShadow = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(2.35, 2.35)), shadowMat);
+      contactShadow.rotation.x = -Math.PI * 0.5; contactShadow.position.y = 0.015;
+
+      // Stepped Carved Limestone & Mahogany Stand + Turned Antique Brass Column
+      const brassPolishedMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xd4a853, roughness: 0.24, metalness: 0.88
+      }));
+      const brassAntiqueMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0x9f7a38, roughness: 0.38, metalness: 0.82
+      }));
+
+      const plinthBase = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.92, 1.02, 0.14, 16)), mats.stoneDark);
+      plinthBase.position.y = 0.07;
+      const plinth = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.76, 0.88, 0.44, 16)), mats.stoneDark);
+      plinth.position.y = 0.36;
+      const collar = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.56, 0.68, 0.20, 20)), mats.wood);
+      collar.position.y = 0.68;
+      const brassFlange = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.28, 0.38, 0.09, 20)), brassAntiqueMat);
+      brassFlange.position.y = 0.82;
+      const stem = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.11, 0.17, 0.44, 16)), brassPolishedMat);
+      stem.position.y = 1.02;
+      const stemRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.16, 0.028, 8, 24)), brassPolishedMat);
+      stemRing.rotation.x = Math.PI * 0.5; stemRing.position.y = 0.98;
+      const hubCap = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.16, 14, 10)), brassAntiqueMat);
+      hubCap.position.y = 1.24;
+
+      // 4 Curved Cast-Brass Cradle Arms Structurally Joining Stem to Horizon Ring + Rosette Bolts
       const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0.14, 0.78, 0), new THREE.Vector3(0.68, 1.02, 0), new THREE.Vector3(0.96, 1.44, 0)
+        new THREE.Vector3(0.12, 0.84, 0), new THREE.Vector3(0.66, 1.04, 0), new THREE.Vector3(0.94, 1.44, 0)
       ]);
-      const armG = this.trackGeom(new THREE.TubeGeometry(armCurve, 10, 0.036, 6, false));
+      const armG = this.trackGeom(new THREE.TubeGeometry(armCurve, 14, 0.034, 8, false));
+      const rosetteG = this.trackGeom(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 10));
       for (let i = 0; i < 4; i++) {
-        const arm = new THREE.Mesh(armG, mats.bronze);
-        arm.rotation.y = (i * Math.PI) * 0.5 + Math.PI * 0.25;
-        root.add(arm);
+        const rotY = (i * Math.PI) * 0.5 + Math.PI * 0.25;
+        const arm = new THREE.Mesh(armG, brassAntiqueMat);
+        arm.rotation.y = rotY;
+        const ros = new THREE.Mesh(rosetteG, brassPolishedMat);
+        ros.position.set(Math.cos(rotY) * 0.94, 1.44, -Math.sin(rotY) * 0.94);
+        root.add(arm, ros);
       }
 
-      const globeTex = this.createCelestialGlobeTextures();
+      // Engraved Horizon Ring & Brass Cradle Seats (connects Meridian Ring cleanly at ±X)
       const horizonMat = this.trackMat(new THREE.MeshStandardMaterial({
-        map: globeTex.horizonMap, roughness: 0.36, metalness: 0.72, side: THREE.DoubleSide
+        map: globeTex.horizonMap, roughness: 0.34, metalness: 0.65, side: THREE.DoubleSide
       }));
-      const horizonRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.84, 1.04, 36)), horizonMat);
+      const horizonRing = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.84, 1.05, 48)), horizonMat);
       horizonRing.rotation.x = -Math.PI * 0.5; horizonRing.position.y = 1.46;
-      const horizonRim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.04, 0.038, 8, 36)), mats.bronze);
+      const horizonRim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(1.05, 0.038, 10, 48)), mats.wood);
       horizonRim.rotation.x = Math.PI * 0.5; horizonRim.position.y = 1.46;
+      const horizonInnerRim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.845, 0.022, 8, 48)), brassPolishedMat);
+      horizonInnerRim.rotation.x = Math.PI * 0.5; horizonInnerRim.position.y = 1.46;
 
-      // Gimbal Meridian Ring (23.4 deg natural tilt)
+      // Meridian Support Saddles (visually anchor the meridian ring into the horizon bezel)
+      const saddleG = this.trackGeom(new THREE.BoxGeometry(0.11, 0.09, 0.11));
+      const saddleL = new THREE.Mesh(saddleG, brassAntiqueMat); saddleL.position.set(-0.85, 1.46, 0);
+      const saddleR = new THREE.Mesh(saddleG, brassAntiqueMat); saddleR.position.set(0.85, 1.46, 0);
+
+      // Graduated Brass Meridian Ring & Connected Polar Pivot Caps (23.4° axial tilt)
       const gimbal = new THREE.Group(); gimbal.position.y = 1.48;
-      const meridian = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.84, 0.032, 8, 36)), mats.gold);
-      const axisPin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.022, 0.022, 1.78, 8)), mats.gold);
-      axisPin.rotation.z = 0.408;
+      const meridian = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.84, 0.028, 12, 56)), brassPolishedMat);
+      const meridianInner = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.812, 0.011, 8, 56)), brassAntiqueMat);
 
       const sphereTilt = new THREE.Group(); sphereTilt.rotation.z = 0.408;
+      const axisPin = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.020, 0.020, 1.72, 10)), brassPolishedMat);
+      const poleCapG = this.trackGeom(new THREE.CylinderGeometry(0.058, 0.076, 0.06, 14));
+      const northCap = new THREE.Mesh(poleCapG, brassAntiqueMat); northCap.position.y = 0.745;
+      const southCap = new THREE.Mesh(poleCapG, brassAntiqueMat); southCap.position.y = -0.745; southCap.rotation.z = Math.PI;
+      const northFinial = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 12, 10)), brassPolishedMat);
+      northFinial.position.y = 0.875;
+      sphereTilt.add(axisPin, northCap, southCap, northFinial);
+
+      // Realistic Physical Earth Sphere (instant canvas fallback -> high-res Earth Day + Normal Relief Maps)
+      const segW = this.isLowPerf ? 36 : 64;
+      const segH = this.isLowPerf ? 24 : 44;
       const globePivot = new THREE.Group();
-      const sphereMat = this.trackMat(new THREE.MeshStandardMaterial({
-        map: globeTex.map, emissive: 0xfde68a, emissiveMap: globeTex.emissiveMap,
-        emissiveIntensity: 0.42, roughness: 0.28, metalness: 0.18
+      const sphereMat = this.trackMat(new THREE.MeshPhysicalMaterial({
+        map: globeTex.map,
+        roughness: 0.44,
+        metalness: 0.05,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.24,
+        normalScale: new THREE.Vector2(0.85, 0.85)
       }));
-      const sphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.74, 28, 20)), sphereMat);
-      const glassCoat = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.765, 22, 16)), mats.glass);
+      const sphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.74, segW, segH)), sphereMat);
+
+      // Subtle Transparent Cloud Layer (r = 0.751) + Soft Atmospheric Limb Rim (r = 0.764)
+      const cloudMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.0, roughness: 0.9, depthWrite: false
+      }));
+      const cloudSphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.751, this.isLowPerf ? 28 : 48, this.isLowPerf ? 20 : 32)), cloudMat);
+      cloudSphere.visible = false;
+
+      const atmoMat = this.trackMat(new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.FrontSide,
+        uniforms: { uCol: { value: new THREE.Color(0x93c5fd) } },
+        vertexShader: `
+          varying vec3 vNorm; varying vec3 vView;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNorm = normalize(normalMatrix * normal);
+            vView = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uCol; varying vec3 vNorm; varying vec3 vView;
+          void main() {
+            float rim = 1.0 - max(0.0, dot(vNorm, vView));
+            float glow = pow(rim, 3.2) * 0.34;
+            gl_FragColor = vec4(uCol, glow);
+          }
+        `
+      }));
+      const atmoShell = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.765, this.isLowPerf ? 24 : 40, this.isLowPerf ? 16 : 28)), atmoMat);
+
+      // Brass Equator Caliper Accent (thin subtle band around meridian)
       const eqMat = this.trackMat(new THREE.MeshStandardMaterial({
-        color: 0xe6b655, emissive: 0xd97706, emissiveIntensity: 0.22, roughness: 0.28, metalness: 0.84
+        color: 0xd4a853, roughness: 0.28, metalness: 0.86
       }));
-      const outerEq = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.79, 0.016, 6, 36)), eqMat);
+      const outerEq = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.748, 0.005, 6, 48)), eqMat);
       outerEq.rotation.x = Math.PI * 0.5;
 
-      globePivot.add(sphere, glassCoat, outerEq);
+      globePivot.add(sphere, cloudSphere, atmoShell, outerEq);
+
+      // Async Load High-Resolution Physical Earth Assets (Day, Normal Relief, Specular, Clouds)
+      if (typeof THREE.TextureLoader !== 'undefined') {
+        const tLoader = new THREE.TextureLoader();
+        const aniso = this.isLowPerf ? 2 : 6;
+        tLoader.load('assets/earth_day.jpg', (tex) => {
+          tex.encoding = THREE.sRGBEncoding; tex.anisotropy = aniso;
+          const oldMap = sphereMat.map;
+          sphereMat.map = tex; sphereMat.needsUpdate = true;
+          this.trackTex(tex);
+          if (oldMap && oldMap !== tex && oldMap.dispose) oldMap.dispose();
+        });
+        tLoader.load('assets/earth_normal.jpg', (tex) => {
+          tex.encoding = THREE.LinearEncoding; tex.anisotropy = aniso;
+          sphereMat.normalMap = tex; sphereMat.needsUpdate = true;
+          this.trackTex(tex);
+        });
+        tLoader.load('assets/earth_clouds.png', (tex) => {
+          tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 2;
+          cloudMat.map = tex; cloudMat.alphaMap = tex;
+          cloudMat.opacity = 0.26; cloudMat.needsUpdate = true;
+          cloudSphere.visible = true;
+          this.trackTex(tex);
+        });
+      }
+
+      // Warm Focused Library Instrument Light (highlights Earth relief & brass frame without bloom)
+      if (!this.isLowPerf) {
+        const globeSpot = new THREE.PointLight(0xffdfb0, 1.15, 5.2, 1.8);
+        globeSpot.position.set(-1.15, 2.75, 1.45);
+        root.add(globeSpot);
+      }
 
       // Geographic Surface Helper: Equirectangular / Spherical Mapping (Vietnam 16N 108E <-> India 21N 79E)
       const latLonVec = (latDeg, lonDeg, r) => {
@@ -2342,13 +2504,16 @@
       root.add(estelleCrest);
 
       sphereTilt.add(globePivot);
-      gimbal.add(meridian, axisPin, sphereTilt);
-      root.add(plinth, collar, stem, horizonRing, horizonRim, gimbal);
+      gimbal.add(meridian, meridianInner, sphereTilt);
+      root.add(
+        contactShadow, plinthBase, plinth, collar, brassFlange, stem, stemRing, hubCap,
+        horizonRing, horizonRim, horizonInnerRim, saddleL, saddleR, gimbal
+      );
       libGrp.add(root);
 
       gState.wx = lx + gx; gState.wz = lz + gz; gState.wy = -1.20 + 0.48;
       gState.root = root; gState.pivot = globePivot; gState.meridian = gimbal; gState.outerRing = outerEq;
-      gState.sphereMat = sphereMat; gState.ringMat = eqMat;
+      gState.sphereMat = sphereMat; gState.cloudMat = cloudMat; gState.ringMat = eqMat;
       gState.vnMarker = vnMarker; gState.vnMat = vnMat;
       gState.inMarker = inMarker; gState.inMat = inMat;
       gState.estelleCrest = estelleCrest; gState.estelleMat = estelleMat;
