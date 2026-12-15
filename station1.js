@@ -195,7 +195,10 @@
         globe: {
           wx: 86 - 5.2, wy: -0.72, wz: -30 + 5.4,
           root: null, pivot: null, meridian: null, outerRing: null, sphereMat: null, ringMat: null,
-          yaw: 0.4, tilt: 0.12, velYaw: 0.06, velTilt: 0, starPulse: 0, spunTotal: 0, lastTickPhase: 0, unlocked: false
+          vnMarker: null, vnMat: null, inMarker: null, inMat: null,
+          guideDots: [], arcDots: [], estelleCrest: null, estelleMat: null,
+          vnSelected: false, connectProg: 0, connected: false,
+          yaw: -2.42, tilt: 0.12, velYaw: 0, velTilt: 0, starPulse: 0, spunTotal: 0, lastTickPhase: 0, unlocked: false
         },
         chandelier: {
           wx: 86, wy: -0.72, wz: -30 - 1.2,
@@ -214,7 +217,9 @@
         orrery: {
           wx: 86 + 5.2, wy: -0.72, wz: -30 + 5.4,
           root: null, crankGroup: null, driveGear: null, bevelGear: null, planets: [], ringMats: [], sunMat: null,
-          phase: 0.6, angularVel: 0.08, drivenTotal: 0, lastTickPhase: 0, unlocked: false
+          ringAngles: [1.08, 3.32, 5.05], activeRing: 0, alignedMask: [false, false, false],
+          alignedComplete: false, alignGuideMat: null, constellationGroup: null, constellationMat: null,
+          phase: 0.6, angularVel: 0, drivenTotal: 0, lastTickPhase: 0, unlocked: false
         },
         windows: {
           nodes: [], sceneIdx: 0, prevIdx: 0, blend: 1.0, unlocked: false, seenMask: [true, false, false, false]
@@ -1065,11 +1070,11 @@
         this.gateState.counterweights.push(cw);
       }
 
-      // STAGE 1: Three Hydraulic Sluice Valves flanking approach so central Gate axis stays clear
+      // STAGE 1: Three Hydraulic Sluice Valves aligned in one straight, evenly spaced line (x = 22.0)
       const valveSpecs = [
-        { wx: 22.6, wz: -16.8, title: 'Sluice Valve I · E · S', msg: '“Some names feel familiar before a single word is even spoken.”' },
-        { wx: 21.8, wz: -14.6, title: 'Sluice Valve II · T · E · L', msg: '“You gently brighten every room and quiet channel you pass through.”' },
-        { wx: 21.8, wz: -10.6, title: 'Sluice Valve III · L · E', msg: '“Aqueduct pressure full — the Gate-Opener Wheel & twin capstans are unlatched!”' }
+        { wx: 22.0, wz: -16.8, title: 'Sluice Valve I · E · S', msg: '“Some names feel familiar before a single word is even spoken.”' },
+        { wx: 22.0, wz: -12.6, title: 'Sluice Valve II · T · E · L', msg: '“You gently brighten every room and quiet channel you pass through.”' },
+        { wx: 22.0, wz: -8.4,  title: 'Sluice Valve III · L · E', msg: '“Aqueduct pressure full — the Gate-Opener Wheel & twin capstans are unlatched!”' }
       ];
       const pedG = this.trackGeom(new THREE.CylinderGeometry(0.34, 0.44, 1.08, 8));
       const vRingG = this.trackGeom(new THREE.TorusGeometry(0.38, 0.06, 8, 18));
@@ -2262,15 +2267,91 @@
       outerEq.rotation.x = Math.PI * 0.5;
 
       globePivot.add(sphere, glassCoat, outerEq);
+
+      // Geographic Surface Helper: Equirectangular / Spherical Mapping (Vietnam 16N 108E <-> India 21N 79E)
+      const latLonVec = (latDeg, lonDeg, r) => {
+        const phi = (90 - latDeg) * (Math.PI / 180);
+        const theta = (lonDeg + 180) * (Math.PI / 180);
+        return new THREE.Vector3(
+          -r * Math.sin(phi) * Math.cos(theta),
+           r * Math.cos(phi),
+           r * Math.sin(phi) * Math.sin(theta)
+        );
+      };
+      const vnPos = latLonVec(16, 108, 0.758);
+      const inPos = latLonVec(21, 79, 0.758);
+
+      const gState = this.libraryState.globe;
+      gState.guideDots = [];
+      gState.arcDots = [];
+
+      const vnMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0x34d399, emissive: 0x10b981, emissiveIntensity: 1.25, roughness: 0.25
+      }));
+      const vnMarker = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 14, 10)), vnMat);
+      vnMarker.position.copy(vnPos);
+      const vnHalo = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.052, 0.075, 18)), vnMat);
+      vnHalo.position.copy(vnPos); vnHalo.lookAt(vnPos.clone().multiplyScalar(2));
+      globePivot.add(vnMarker, vnHalo);
+      this.tagLibraryClickable(vnMarker, { type: 'lib_globe_vn' });
+      this.tagLibraryClickable(vnHalo, { type: 'lib_globe_vn' });
+
+      const inMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.05, roughness: 0.25
+      }));
+      const inMarker = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.042, 14, 10)), inMat);
+      inMarker.position.copy(inPos);
+      const inHalo = new THREE.Mesh(this.trackGeom(new THREE.RingGeometry(0.052, 0.075, 18)), inMat);
+      inHalo.position.copy(inPos); inHalo.lookAt(inPos.clone().multiplyScalar(2));
+      globePivot.add(inMarker, inHalo);
+      this.tagLibraryClickable(inMarker, { type: 'lib_globe_in' });
+      this.tagLibraryClickable(inHalo, { type: 'lib_globe_in' });
+
+      // Curved Geodesic Surface Path (Dotted Indicator + Progressive Glowing Vietnam -> India Connection)
+      const pathPts = 28;
+      const gDotGeo = this.trackGeom(new THREE.SphereGeometry(0.011, 6, 6));
+      const aDotGeo = this.trackGeom(new THREE.SphereGeometry(0.019, 8, 6));
+      const gDotMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.42 }));
+      const aDotMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfde68a }));
+      for (let i = 1; i < pathPts; i++) {
+        const t = i / pathPts;
+        const vSurf = vnPos.clone().lerp(inPos, t).normalize().multiplyScalar(0.752);
+        const gd = new THREE.Mesh(gDotGeo, gDotMat); gd.position.copy(vSurf);
+        const ad = new THREE.Mesh(aDotGeo, aDotMat); ad.position.copy(vSurf.clone().normalize().multiplyScalar(0.758));
+        ad.visible = false;
+        globePivot.add(gd, ad);
+        gState.guideDots.push(gd);
+        gState.arcDots.push(ad);
+      }
+
+      // Floating Golden Celestial Nameplate ("ESTELLE") revealed ONLY after Vietnam -> India completes
+      const eC = document.createElement('canvas'); eC.width = 512; eC.height = 128;
+      const eCtx = eC.getContext('2d');
+      eCtx.clearRect(0, 0, 512, 128);
+      eCtx.strokeStyle = 'rgba(253, 230, 138, 0.85)'; eCtx.lineWidth = 3; eCtx.strokeRect(10, 10, 492, 108);
+      eCtx.fillStyle = '#fffbeb'; eCtx.shadowColor = '#f59e0b'; eCtx.shadowBlur = 18;
+      eCtx.font = '700 54px Georgia, serif'; eCtx.textAlign = 'center'; eCtx.textBaseline = 'middle';
+      eCtx.fillText('E · S · T · E · L · L · E', 256, 66);
+      const eTex = this.trackTex(new THREE.CanvasTexture(eC)); eTex.encoding = THREE.sRGBEncoding;
+      const estelleMat = this.trackMat(new THREE.MeshBasicMaterial({
+        map: eTex, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+      }));
+      const estelleCrest = new THREE.Mesh(this.trackGeom(new THREE.PlaneGeometry(1.75, 0.44)), estelleMat);
+      estelleCrest.position.set(0, 2.52, 0);
+      estelleCrest.visible = false;
+      root.add(estelleCrest);
+
       sphereTilt.add(globePivot);
       gimbal.add(meridian, axisPin, sphereTilt);
       root.add(plinth, collar, stem, horizonRing, horizonRim, gimbal);
       libGrp.add(root);
 
-      const gState = this.libraryState.globe;
       gState.wx = lx + gx; gState.wz = lz + gz; gState.wy = -1.20 + 0.48;
       gState.root = root; gState.pivot = globePivot; gState.meridian = gimbal; gState.outerRing = outerEq;
       gState.sphereMat = sphereMat; gState.ringMat = eqMat;
+      gState.vnMarker = vnMarker; gState.vnMat = vnMat;
+      gState.inMarker = inMarker; gState.inMat = inMat;
+      gState.estelleCrest = estelleCrest; gState.estelleMat = estelleMat;
 
       this.tagLibraryClickable(root, { type: 'lib_globe' });
       this.addCircleCollider(lx + gx, lz + gz, 1.15);
@@ -2317,38 +2398,48 @@
       sunRing.rotation.x = Math.PI * 0.36; sunOrb.add(sunRing);
       root.add(driveGear, bevelGear, crankGrp, col, sunOrb);
 
-      // Five Machined Brass Orbital Rings & Physically Proportioned Planets
+      // Three Independent Controllable Brass Orbital Rings & Alignment Markers ("THE CELESTIAL ALIGNMENT")
       const planetCfgs = [
-        { radius: 0.44, size: 0.052, col: 0xd97745, speed: 4.8, tilt: 0.06, hasMoon: false, hasRing: false },
-        { radius: 0.64, size: 0.072, col: 0xf2d091, speed: 3.1, tilt: -0.05, hasMoon: false, hasRing: false },
-        { radius: 0.86, size: 0.084, col: 0x38bdf8, speed: 2.0, tilt: 0.04, hasMoon: true, hasRing: false },
-        { radius: 1.08, size: 0.066, col: 0xc2410c, speed: 1.35, tilt: -0.07, hasMoon: false, hasRing: false },
-        { radius: 1.30, size: 0.105, col: 0xeab308, speed: 0.82, tilt: 0.08, hasMoon: false, hasRing: true }
+        { radius: 0.56, size: 0.068, col: 0x38bdf8, speed: 1.0, tilt: 0.04, hasMoon: false, hasRing: false },
+        { radius: 0.88, size: 0.088, col: 0xeab308, speed: 1.0, tilt: -0.04, hasMoon: true, hasRing: false },
+        { radius: 1.24, size: 0.108, col: 0xf472b6, speed: 1.0, tilt: 0.05, hasMoon: false, hasRing: true }
       ];
       const oState = this.libraryState.orrery;
+      // Subtle Visual Hint: Golden Alignment Sight Needle pointing straight along +X (target angle = 0)
+      const guideMat = this.trackMat(new THREE.MeshStandardMaterial({
+        color: 0xfde68a, emissive: 0xd97706, emissiveIntensity: 0.55, roughness: 0.25, metalness: 0.8
+      }));
+      const alignGuide = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(1.36, 0.016, 0.024)), guideMat);
+      alignGuide.position.set(0.72, 1.56, 0);
+      const guideTip = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.048, 0.14, 6)), guideMat);
+      guideTip.rotation.z = -Math.PI * 0.5; guideTip.position.set(1.42, 1.56, 0);
+      root.add(alignGuide, guideTip);
+      oState.alignGuideMat = guideMat;
+
       planetCfgs.forEach((pc, idx) => {
-        const ringY = 1.48 + idx * 0.095;
+        const ringY = 1.54 + idx * 0.11;
         const tiltGrp = new THREE.Group();
         tiltGrp.position.y = 1.92;
         tiltGrp.rotation.x = pc.tilt;
 
         const rMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: 0xb48a3e, emissive: 0x78350f, emissiveIntensity: 0.14, roughness: 0.32, metalness: 0.82
+          color: 0xb48a3e, emissive: 0x78350f, emissiveIntensity: 0.16, roughness: 0.32, metalness: 0.82
         }));
-        const trackRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(pc.radius, 0.013, 6, 36)), rMat);
+        const trackRing = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(pc.radius, 0.016, 8, 38)), rMat);
         trackRing.rotation.x = Math.PI * 0.5;
         tiltGrp.add(trackRing);
 
         const armPivot = new THREE.Group();
-        const spoke = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(pc.radius, 0.018, 0.022)), mats.bronze);
+        armPivot.rotation.y = oState.ringAngles[idx] || 0;
+        const spoke = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(pc.radius, 0.020, 0.024)), mats.bronze);
         spoke.position.set(pc.radius * 0.5, -(1.92 - ringY), 0);
-        const riser = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.012, 0.012, 1.92 - ringY, 6)), mats.bronze);
+        const riser = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.014, 0.014, 1.92 - ringY, 6)), mats.bronze);
         riser.position.set(pc.radius, -(1.92 - ringY) * 0.5, 0);
 
         const pMat = this.trackMat(new THREE.MeshStandardMaterial({
-          color: pc.col, roughness: 0.38, metalness: 0.25, emissive: pc.col, emissiveIntensity: 0.16
+          color: pc.col, roughness: 0.34, metalness: 0.25, emissive: pc.col, emissiveIntensity: 0.24
         }));
-        const pMesh = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(pc.size, 14, 10)), pMat);
+        const pMesh = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(pc.size, 16, 12)), pMat);
         pMesh.position.set(pc.radius, 0, 0);
         armPivot.add(spoke, riser, pMesh);
 
@@ -2358,7 +2449,7 @@
           const moonArm = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.15, 0.008, 0.01)), mats.bronze);
           moonArm.position.x = 0.075;
           const moonOrb = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.026, 8, 8)),
-            this.trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, emissive: 0x94a3b8, emissiveIntensity: 0.15 })));
+            this.trackMat(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5, emissive: 0x94a3b8, emissiveIntensity: 0.18 })));
           moonOrb.position.x = 0.15;
           moonPivot.add(moonArm, moonOrb);
           armPivot.add(moonPivot);
@@ -2373,8 +2464,34 @@
         tiltGrp.add(armPivot);
         root.add(tiltGrp);
         oState.ringMats.push(rMat);
-        oState.planets.push({ armPivot, moonPivot, speed: pc.speed });
+        oState.planets.push({ armPivot, moonPivot, pMat, baseCol: pc.col, speed: pc.speed });
+        this.tagLibraryClickable(trackRing, { type: 'lib_orrery_ring', index: idx });
+        this.tagLibraryClickable(pMesh, { type: 'lib_orrery_ring', index: idx });
       });
+
+      // Glowing Celestial Constellation Revealed ONLY Upon Complete Orrery Alignment
+      const cGrp = new THREE.Group();
+      cGrp.position.set(0, 2.85, 0);
+      cGrp.visible = false;
+      const cMat = this.trackMat(new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.0 }));
+      const starPts = [
+        new THREE.Vector3(-0.75, 0.25, 0), new THREE.Vector3(-0.32, 0.52, 0.12),
+        new THREE.Vector3(0.0, 0.15, 0), new THREE.Vector3(0.36, 0.56, -0.10),
+        new THREE.Vector3(0.76, 0.22, 0), new THREE.Vector3(0.0, -0.25, 0.08)
+      ];
+      const sGeo = this.trackGeom(new THREE.OctahedronGeometry(0.055, 0));
+      for (const sp of starPts) {
+        const sm = new THREE.Mesh(sGeo, cMat); sm.position.copy(sp); cGrp.add(sm);
+      }
+      const lGeo = this.trackGeom(new THREE.BufferGeometry().setFromPoints([
+        starPts[0], starPts[1], starPts[1], starPts[2], starPts[2], starPts[3], starPts[3], starPts[4],
+        starPts[1], starPts[5], starPts[3], starPts[5]
+      ]));
+      const cLines = new THREE.LineSegments(lGeo, this.trackMat(new THREE.LineBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.85 })));
+      cGrp.add(cLines);
+      root.add(cGrp);
+      oState.constellationGroup = cGrp;
+      oState.constellationMat = cMat;
 
       libGrp.add(root);
       oState.wx = lx + ox; oState.wz = lz + oz; oState.wy = -1.20 + 0.48;
@@ -5087,7 +5204,16 @@
         tn.book.grp.position.y = tn.baseY;
       }
       const gSt = this.libraryState.globe;
-      gSt.yaw = 0.4; gSt.tilt = 0.12; gSt.velYaw = 0.06; gSt.velTilt = 0; gSt.starPulse = 0; gSt.spunTotal = 0; gSt.unlocked = false;
+      gSt.yaw = -2.42; gSt.tilt = 0.12; gSt.velYaw = 0; gSt.velTilt = 0; gSt.starPulse = 0; gSt.spunTotal = 0; gSt.unlocked = false;
+      gSt.vnSelected = false; gSt.connectProg = 0; gSt.connected = false;
+      if (gSt.arcDots) for (const ad of gSt.arcDots) ad.visible = false;
+      if (gSt.estelleCrest) gSt.estelleCrest.visible = false;
+      if (gSt.estelleMat) gSt.estelleMat.opacity = 0;
+      const oSt = this.libraryState.orrery;
+      oSt.ringAngles = [1.08, 3.32, 5.05]; oSt.activeRing = 0; oSt.alignedMask = [false, false, false];
+      oSt.alignedComplete = false; oSt.angularVel = 0; oSt.drivenTotal = 0; oSt.unlocked = false;
+      if (oSt.constellationGroup) oSt.constellationGroup.visible = false;
+      if (oSt.constellationMat) oSt.constellationMat.opacity = 0;
       const cSt = this.libraryState.chandelier;
       cSt.activated = [false, false, false, false, false, false, false];
       cSt.melodyPlaying = false; cSt.melodyStep = 0; cSt.melodyTimer = 0; cSt.melodyDone = false;
@@ -5110,8 +5236,6 @@
       document.querySelectorAll('#floorFinaleTextFlow .ff-line').forEach(el => el.classList.remove('visible'));
       const ffMsg = document.getElementById('floorFinaleMsgOverlay'); if (ffMsg) ffMsg.hidden = true;
       const flBloom = document.getElementById('floorLightBloom'); if (flBloom) { flBloom.hidden = true; flBloom.style.opacity = '0'; }
-      const oSt = this.libraryState.orrery;
-      oSt.phase = 0.6; oSt.angularVel = 0.08; oSt.drivenTotal = 0; oSt.unlocked = false;
       const wSt = this.libraryState.windows;
       wSt.sceneIdx = 0; wSt.prevIdx = 0; wSt.blend = 1.0; wSt.unlocked = false; wSt.seenMask = [true, false, false, false];
       if (wSt.shaderMat) {
@@ -5305,8 +5429,23 @@
             const moved = dp.moved;
             const dType = dp.type;
             this.libraryState.dragProp = null;
-            if (moved < 7 && !this.libraryState.focusMode) {
-              this.enterLibraryFocus(dType);
+            if (moved < 7) {
+              if (!this.libraryState.focusMode) {
+                this.enterLibraryFocus(dType);
+              } else {
+                const cv = this.engine.renderer && this.engine.renderer.domElement;
+                if (cv && this._raycaster) {
+                  this.setPointerNdc(cv, e.clientX, e.clientY);
+                  this._raycaster.setFromCamera(this._ptrNdc, this.camera);
+                  const hits = this._raycaster.intersectObjects(this.interactiveClickables, false);
+                  for (const h of hits) {
+                    const m = h.object.userData && h.object.userData.libMeta;
+                    if (m && m.type === 'lib_globe_vn') { this.selectGlobePoint('vn'); break; }
+                    if (m && m.type === 'lib_globe_in') { this.selectGlobePoint('in'); break; }
+                    if (m && m.type === 'lib_orrery_ring') { this.setOrreryRing(m.index); break; }
+                  }
+                }
+              }
             }
             return;
           }
@@ -5384,6 +5523,13 @@
           this.setLibraryWindowVista(idx, this.libraryState.focusWindowIdx || 0);
         });
       });
+      document.querySelectorAll('#libOrreryModes .lib-win-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.setOrreryRing(Number(btn.getAttribute('data-ring') || 0));
+        });
+      });
+      on('btnLibResetGlobe', () => this.resetGlobeView());
+      on('btnLibSelectVietnam', () => this.selectGlobePoint('vn'));
     }
 
     setPointerNdc(canvas, clientX, clientY) {
@@ -6176,8 +6322,10 @@
       this.libraryState.dragProp = null;
       const bar = document.getElementById('libraryFocusBar');
       if (bar) bar.hidden = true;
-      const winModesHide = document.getElementById('libWindowModes');
-      if (winModesHide) winModesHide.hidden = true;
+      ['libWindowModes', 'libOrreryModes', 'libGlobeControls', 'globeEstelleReveal'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.hidden = true;
+      });
     }
 
     updateLibraryFocusBar() {
@@ -6185,9 +6333,15 @@
       if (!bar || !this.libraryState) return;
       const mode = this.libraryState.focusMode;
       const winModesEl = document.getElementById('libWindowModes');
+      const orreryModesEl = document.getElementById('libOrreryModes');
+      const globeCtrlsEl = document.getElementById('libGlobeControls');
+      const estelleRevEl = document.getElementById('globeEstelleReveal');
       if (!mode || mode === 'floor_finale') {
         bar.hidden = true;
         if (winModesEl) winModesEl.hidden = true;
+        if (orreryModesEl) orreryModesEl.hidden = true;
+        if (globeCtrlsEl) globeCtrlsEl.hidden = true;
+        if (estelleRevEl) estelleRevEl.hidden = true;
         return;
       }
       const titleEl = document.getElementById('libFocusTitle');
@@ -6195,15 +6349,52 @@
       const actBtn = document.getElementById('btnLibFocusAction');
       bar.hidden = false;
       if (winModesEl) winModesEl.hidden = (mode !== 'window');
+      if (orreryModesEl) orreryModesEl.hidden = (mode !== 'orrery');
+      if (globeCtrlsEl) globeCtrlsEl.hidden = (mode !== 'globe');
+      if (estelleRevEl) estelleRevEl.hidden = !(mode === 'globe' && this.libraryState.globe.connected);
 
       if (mode === 'globe') {
-        if (titleEl) titleEl.textContent = 'Celestial Globe';
-        if (hintEl) hintEl.textContent = 'Drag across the sphere (or use A/D keys) to turn the constellations';
-        if (actBtn) { actBtn.hidden = false; actBtn.textContent = 'Give Gentle Spin'; }
+        const g = this.libraryState.globe;
+        if (titleEl) titleEl.textContent = g.connected ? 'Celestial Globe · Connected' : 'Celestial Globe';
+        if (hintEl) {
+          if (g.connected) {
+            hintEl.textContent = 'Vietnam and India shine together — ESTELLE revealed above the sphere';
+          } else if (g.vnSelected) {
+            hintEl.textContent = `Vietnam selected (${Math.round(g.connectProg * 100)}%) — drag across the globe or tap India to complete the arc`;
+          } else {
+            hintEl.textContent = 'Drag to rotate manually · Tap Vietnam (or Select Vietnam) then trace the arc to India';
+          }
+        }
+        if (actBtn) {
+          actBtn.hidden = false;
+          actBtn.textContent = g.connected ? 'Reset Globe' : (g.vnSelected ? 'Trace Toward India' : 'Select Vietnam');
+        }
       } else if (mode === 'orrery') {
-        if (titleEl) titleEl.textContent = 'Mechanical Orrery';
-        if (hintEl) hintEl.textContent = 'Drag horizontally (or hold A/D) to drive the brass gearwork';
-        if (actBtn) { actBtn.hidden = false; actBtn.textContent = 'Turn Crank'; }
+        const o = this.libraryState.orrery;
+        const alignedCount = o.alignedMask.filter(Boolean).length;
+        if (titleEl) {
+          titleEl.textContent = o.alignedComplete
+            ? 'The Celestial Alignment · Complete'
+            : `Mechanical Orrery · ${alignedCount}/3 Aligned`;
+        }
+        if (hintEl) {
+          if (o.alignedComplete) {
+            hintEl.textContent = 'All three orbital rings aligned — a glowing constellation crowns the orrery';
+          } else {
+            hintEl.textContent = `Ring ${o.activeRing + 1} active — drag horizontally (or hold A/D) to align its planet with the golden sight`;
+          }
+        }
+        if (actBtn) {
+          actBtn.hidden = false;
+          actBtn.textContent = o.alignedComplete ? 'Admire Alignment' : `Turn Ring ${o.activeRing + 1}`;
+        }
+        if (orreryModesEl) {
+          orreryModesEl.querySelectorAll('.lib-win-pill').forEach((btn) => {
+            const idx = Number(btn.getAttribute('data-ring'));
+            btn.classList.toggle('active', idx === o.activeRing);
+            btn.classList.toggle('aligned', Boolean(o.alignedMask[idx]));
+          });
+        }
       } else if (mode === 'chandelier') {
         const lit = this.libraryState.chandelier.activated.filter(Boolean).length;
         if (titleEl) titleEl.textContent = `Musical Chandelier (${lit}/7)`;
@@ -6236,11 +6427,23 @@
       const mode = this.libraryState && this.libraryState.focusMode;
       if (!mode) return;
       if (mode === 'globe') {
-        this.rotateGlobeDelta(55, -8);
-        this.playHarmonicChord([523.25, 659.25, 783.99]);
+        const g = this.libraryState.globe;
+        if (g.connected) {
+          this.resetGlobeView();
+        } else if (!g.vnSelected) {
+          this.selectGlobePoint('vn');
+        } else {
+          this.rotateGlobeDelta(65, -4);
+          this.playHarmonicChord([523.25, 659.25, 783.99]);
+        }
       } else if (mode === 'orrery') {
-        this.crankOrreryDelta(65, 0);
-        this.playAstronomicalTick(360);
+        const o = this.libraryState.orrery;
+        if (o.alignedComplete) {
+          this.playHarmonicChord([523.25, 659.25, 783.99, 1046.5]);
+        } else {
+          this.crankOrreryDelta(48, 0);
+          this.playAstronomicalTick(360);
+        }
       } else if (mode === 'chandelier') {
         const ch = this.libraryState.chandelier;
         const nextIdx = ch.activated.findIndex(v => !v);
@@ -6255,35 +6458,141 @@
       }
     }
 
+    resetGlobeView() {
+      const g = this.libraryState && this.libraryState.globe;
+      if (!g) return;
+      g.yaw = -2.42;
+      g.tilt = 0.14;
+      g.velYaw = 0;
+      g.velTilt = 0;
+      g.vnSelected = false;
+      g.connectProg = 0;
+      g.connected = false;
+      g.unlocked = false;
+      g.starPulse = 0.35;
+      if (g.estelleCrest) g.estelleCrest.visible = false;
+      if (g.estelleMat) g.estelleMat.opacity = 0.0;
+      if (g.guideDots) g.guideDots.forEach((d) => { d.visible = false; });
+      if (g.arcDots) g.arcDots.forEach((d) => { d.visible = false; });
+      this.playAstronomicalTick(340);
+      this.updateLibraryFocusBar();
+    }
+
+    completeGlobeConnection() {
+      const g = this.libraryState && this.libraryState.globe;
+      if (!g || g.connected) return;
+      g.connectProg = 1.0;
+      g.connected = true;
+      g.unlocked = true;
+      g.starPulse = 1.0;
+      if (g.estelleCrest) g.estelleCrest.visible = true;
+      this.playHarmonicChord([523.25, 659.25, 783.99, 1046.5]);
+      this.showFeedback('Vietnam & India linked across the Celestial Globe — ESTELLE revealed!', 5.0);
+      this.updateLibraryFocusBar();
+    }
+
+    selectGlobePoint(pt) {
+      const g = this.libraryState && this.libraryState.globe;
+      if (!g) return;
+      if (this.libraryState.focusMode !== 'globe') {
+        this.enterLibraryFocus('globe');
+      }
+      if (pt === 'vn') {
+        g.vnSelected = true;
+        g.starPulse = 0.9;
+        this.playHarmonicChord([440, 554.37, 659.25]);
+        this.showFeedback('Vietnam beacon illuminated — now drag across the globe toward India.', 4.0);
+        this.updateLibraryFocusBar();
+      } else if (pt === 'in') {
+        if (!g.vnSelected) {
+          this.playAstronomicalTick(260);
+          this.showFeedback('Start from Vietnam first — tap the golden Vietnam beacon or Select Vietnam.', 3.6);
+          return;
+        }
+        if (!g.connected) {
+          g.connectProg = Math.min(1.0, g.connectProg + 0.38);
+          g.starPulse = 1.0;
+          this.playHarmonicChord([523.25, 659.25, 783.99]);
+          if (g.connectProg >= 0.98) {
+            this.completeGlobeConnection();
+          } else {
+            this.updateLibraryFocusBar();
+          }
+        }
+      }
+    }
+
+    setOrreryRing(idx) {
+      const o = this.libraryState && this.libraryState.orrery;
+      if (!o) return;
+      o.activeRing = Math.max(0, Math.min(2, Number(idx) || 0));
+      this.playAstronomicalTick(320 + o.activeRing * 90);
+      this.updateLibraryFocusBar();
+    }
+
     rotateGlobeDelta(dx, dy) {
       const g = this.libraryState.globe;
-      g.velYaw = Math.max(-5.5, Math.min(5.5, g.velYaw + dx * 0.022));
-      g.velTilt = Math.max(-2.5, Math.min(2.5, g.velTilt + dy * 0.014));
+      const dYaw = dx * 0.011;
+      const dTilt = dy * 0.007;
+      g.yaw += dYaw;
+      g.tilt = Math.max(-0.55, Math.min(0.55, g.tilt + dTilt));
+      g.velYaw = Math.max(-3.2, Math.min(3.2, dYaw * 18));
+      g.velTilt = Math.max(-1.6, Math.min(1.6, dTilt * 14));
       g.starPulse = Math.min(1.0, g.starPulse + Math.hypot(dx, dy) * 0.012);
       g.spunTotal += Math.hypot(dx, dy) * 0.01;
-      if (Math.abs(g.yaw - g.lastTickPhase) >= 0.45) {
+      if (Math.abs(g.yaw - g.lastTickPhase) >= 0.42) {
         g.lastTickPhase = g.yaw;
         this.playAstronomicalTick(420 + (Math.abs(g.yaw) % 1.0) * 140);
       }
-      if (!g.unlocked && g.spunTotal >= 1.2) {
-        g.unlocked = true;
-        this.showFeedback('Celestial Globe calibrated — star constellations gleam warmly.', 3.8);
+      if (g.vnSelected && !g.connected) {
+        const moveAmt = Math.hypot(dx, dy);
+        if (moveAmt > 0.5) {
+          g.connectProg = Math.min(1.0, g.connectProg + moveAmt * 0.0046);
+          if (g.connectProg >= 0.98) {
+            this.completeGlobeConnection();
+          } else {
+            this.updateLibraryFocusBar();
+          }
+        }
       }
     }
 
     crankOrreryDelta(dx, _dy) {
       const o = this.libraryState.orrery;
-      const step = dx * 0.014;
-      o.phase += step;
-      o.angularVel = Math.max(-4.5, Math.min(4.5, o.angularVel + dx * 0.032));
-      o.drivenTotal += Math.abs(step);
-      if (Math.abs(o.phase - o.lastTickPhase) >= 0.36) {
-        o.lastTickPhase = o.phase;
-        this.playAstronomicalTick(260 + (Math.abs(o.phase) % 1.2) * 80);
+      const step = dx * 0.012;
+      if (o.alignedComplete) {
+        o.phase += step * 0.35;
+        return;
       }
-      if (!o.unlocked && o.drivenTotal >= 1.4) {
-        o.unlocked = true;
-        this.showFeedback('Brass Orrery aligned — every orbital ring turns in quiet cadence.', 3.8);
+      const idx = o.activeRing;
+      o.ringAngles[idx] += step;
+      o.phase += step;
+      o.angularVel = Math.max(-3.6, Math.min(3.6, step * 24));
+      o.drivenTotal += Math.abs(step);
+      if (Math.abs(o.phase - o.lastTickPhase) >= 0.34) {
+        o.lastTickPhase = o.phase;
+        this.playAstronomicalTick(260 + idx * 75 + (Math.abs(o.phase) % 1.0) * 60);
+      }
+      const norm = Math.atan2(Math.sin(o.ringAngles[idx]), Math.cos(o.ringAngles[idx]));
+      if (Math.abs(norm) < 0.24) {
+        o.ringAngles[idx] = Math.round(o.ringAngles[idx] / (Math.PI * 2)) * (Math.PI * 2);
+        if (!o.alignedMask[idx]) {
+          o.alignedMask[idx] = true;
+          this.playHarmonicChord([440 + idx * 80, 659.25 + idx * 70]);
+          const alignedCount = o.alignedMask.filter(Boolean).length;
+          if (alignedCount < 3) {
+            this.showFeedback(`Ring ${idx + 1} locked onto the golden alignment sight (${alignedCount}/3)!`, 3.4);
+            const nextUnaligned = o.alignedMask.findIndex(v => !v);
+            if (nextUnaligned >= 0) o.activeRing = nextUnaligned;
+          } else {
+            o.alignedComplete = true;
+            o.unlocked = true;
+            if (o.constellationGroup) o.constellationGroup.visible = true;
+            this.playHarmonicChord([523.25, 659.25, 783.99, 1046.5]);
+            this.showFeedback('The Celestial Alignment complete — all three rings shine as one!', 5.2);
+          }
+          this.updateLibraryFocusBar();
+        }
       }
     }
 
@@ -7255,34 +7564,86 @@
       const ls = this.libraryState;
       if (ls && ls.globe && ls.globe.pivot) {
         const g = ls.globe;
-        g.velYaw *= Math.exp(-delta * 1.4);
-        g.velTilt *= Math.exp(-delta * 2.2);
-        const idleSpin = ls.dragProp && ls.dragProp.type === 'globe' ? 0 : 0.06;
-        g.yaw += (g.velYaw + idleSpin) * delta;
-        g.tilt = Math.max(-0.42, Math.min(0.42, g.tilt + g.velTilt * delta));
-        g.tilt += (0.12 - g.tilt) * Math.min(1, delta * 0.45);
+        const draggingGlobe = ls.dragProp && ls.dragProp.type === 'globe';
+        if (!draggingGlobe) {
+          g.velYaw *= Math.exp(-delta * 6.0);
+          g.velTilt *= Math.exp(-delta * 6.5);
+          if (Math.abs(g.velYaw) < 0.004) g.velYaw = 0;
+          if (Math.abs(g.velTilt) < 0.004) g.velTilt = 0;
+          g.yaw += g.velYaw * delta;
+          g.tilt = Math.max(-0.55, Math.min(0.55, g.tilt + g.velTilt * delta));
+        }
         g.pivot.rotation.y = g.yaw;
         g.meridian.rotation.x = g.tilt;
-        if (g.outerRing) g.outerRing.rotation.z = elapsed * 0.18;
-        g.starPulse = Math.max(0, g.starPulse - delta * 0.65);
-        if (g.sphereMat) g.sphereMat.emissiveIntensity = 0.42 + g.starPulse * 0.72 + Math.sin(elapsed * 1.6) * 0.04;
+        g.starPulse = Math.max(0, g.starPulse - delta * 0.75);
+        if (g.sphereMat) g.sphereMat.emissiveIntensity = 0.42 + g.starPulse * 0.65 + (g.connected ? 0.14 : 0);
+
+        // Pulse Vietnam & India beacons + geodesic guide / progressive connection arc
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 3.4);
+        if (g.vnMat) {
+          g.vnMat.emissiveIntensity = g.vnSelected ? 1.55 : (0.85 + pulse * 0.45);
+        }
+        if (g.inMat) {
+          g.inMat.emissiveIntensity = g.connected ? 1.6 : (g.vnSelected ? (0.95 + pulse * 0.6) : 0.62);
+        }
+        if (g.guideDots && g.guideDots.length) {
+          const showGuide = g.vnSelected && !g.connected;
+          for (let i = 0; i < g.guideDots.length; i++) {
+            g.guideDots[i].visible = showGuide;
+          }
+        }
+        if (g.arcDots && g.arcDots.length) {
+          const litN = g.connected ? g.arcDots.length : Math.floor(g.connectProg * g.arcDots.length);
+          for (let i = 0; i < g.arcDots.length; i++) {
+            g.arcDots[i].visible = (g.vnSelected || g.connected) && i < litN;
+          }
+        }
+        if (g.estelleCrest) {
+          g.estelleCrest.visible = Boolean(g.connected);
+          if (g.connected) {
+            g.estelleCrest.position.y = 2.52 + Math.sin(elapsed * 1.9) * 0.04;
+            if (g.estelleMat) g.estelleMat.opacity += (1.0 - g.estelleMat.opacity) * Math.min(1, delta * 3.5);
+          } else if (g.estelleMat) {
+            g.estelleMat.opacity = 0.0;
+          }
+        }
       }
 
       if (ls && ls.orrery && ls.orrery.planets.length) {
         const o = ls.orrery;
-        o.angularVel += (0.08 - o.angularVel) * Math.min(1, delta * 1.6);
-        const driving = ls.dragProp && ls.dragProp.type === 'orrery';
-        if (!driving) o.phase += o.angularVel * delta;
+        o.angularVel *= Math.exp(-delta * 6.5);
+        if (Math.abs(o.angularVel) < 0.004) o.angularVel = 0;
         if (o.crankGroup) o.crankGroup.rotation.x = o.phase * 4.0;
         if (o.driveGear) o.driveGear.rotation.z = -o.phase * 1.6;
         if (o.bevelGear) o.bevelGear.rotation.x = o.phase * 4.0;
         for (let i = 0; i < o.planets.length; i++) {
           const pl = o.planets[i];
-          pl.armPivot.rotation.y = o.phase * pl.speed + i * 1.15;
-          if (pl.moonPivot) pl.moonPivot.rotation.y = o.phase * 8.5;
+          const targetA = o.ringAngles[i];
+          pl.armPivot.rotation.y += (targetA - pl.armPivot.rotation.y) * Math.min(1, delta * 14.0);
+          if (pl.rMat) {
+            const aligned = Boolean(o.alignedMask[i]);
+            const active = !o.alignedComplete && i === o.activeRing;
+            pl.rMat.emissiveIntensity = aligned ? 0.92 : (active ? 0.42 + Math.sin(elapsed * 4.0) * 0.14 : 0.14);
+          }
+          if (pl.pMat) {
+            pl.pMat.emissiveIntensity = o.alignedMask[i] ? 0.68 : 0.22;
+          }
         }
-        const crankBoost = Math.min(1.0, Math.abs(o.angularVel - 0.08) * 0.45);
-        if (o.sunMat) o.sunMat.emissiveIntensity = 0.88 + Math.sin(elapsed * 2.2) * 0.08 + crankBoost * 0.45;
+        if (o.alignGuideMat) {
+          o.alignGuideMat.emissiveIntensity = o.alignedComplete ? 1.55 : (0.55 + (o.alignedMask[o.activeRing] ? 0.55 : 0.12));
+        }
+        if (o.sunMat) {
+          o.sunMat.emissiveIntensity = (o.alignedComplete ? 1.52 : 0.85) + Math.sin(elapsed * 2.2) * 0.07;
+        }
+        if (o.constellationGroup) {
+          o.constellationGroup.visible = Boolean(o.alignedComplete);
+          if (o.alignedComplete) {
+            o.constellationGroup.position.y = 2.85 + Math.sin(elapsed * 1.6) * 0.04;
+            if (o.constellationMat) o.constellationMat.opacity += (0.95 - o.constellationMat.opacity) * Math.min(1, delta * 2.6);
+          } else if (o.constellationMat) {
+            o.constellationMat.opacity = 0.0;
+          }
+        }
       }
 
       if (ls && ls.chandelier && ls.chandelier.crystals.length) {
@@ -7974,7 +8335,7 @@
             // Step gracefully back along exact centre axis to witness white-golden light, fireworks & Mermaid Royal Guardians
             const stepT = Math.min(1.0, (gt - 2.15) / 1.15);
             const smSt = stepT * stepT * (3 - 2 * stepT);
-            this.playerPos.set(THREE.MathUtils.lerp(24.98, 22.8, smSt), -1.20, -12.60);
+            this.playerPos.set(THREE.MathUtils.lerp(24.98, 23.45, smSt), -1.20, -12.60);
             this.playerYaw = Math.PI * 0.5;
             p.spine.rotation.set(0, 0, 0);
             p.leftArm.shoulder.rotation.set(0, 0, -0.105);

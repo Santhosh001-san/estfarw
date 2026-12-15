@@ -4364,15 +4364,31 @@ html.force-landscape-rot .char-inspect-bar {
    ========================================================================== */
 .floor-light-bloom[hidden],
 .floor-finale-msg-overlay[hidden],
-.lib-window-modes[hidden] {
+.lib-window-modes[hidden],
+.lib-orrery-modes[hidden],
+.lib-globe-controls[hidden],
+.globe-estelle-reveal[hidden] {
   display: none !important;
 }
 
-.lib-window-modes {
+.lib-window-modes,
+.lib-orrery-modes,
+.lib-globe-controls {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.35rem;
+}
+
+.globe-estelle-reveal {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.15rem, 3vw, 1.55rem);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: #fffbeb;
+  text-shadow: 0 0 18px rgba(253, 224, 71, 0.92), 0 0 36px rgba(245, 158, 11, 0.72);
+  padding: 0.15rem 0.75rem;
+  animation: fadeSlideIn 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lib-win-pill {
