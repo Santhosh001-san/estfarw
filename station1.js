@@ -198,6 +198,8 @@
           vnMarker: null, vnMat: null, inMarker: null, inMat: null,
           guideDots: [], arcDots: [], estelleCrest: null, estelleMat: null,
           vnSelected: false, connectProg: 0, connected: false,
+          origYaw: -2.42, origTilt: 0.12,
+          spinAnim: { active: false, t: 0, dur: 4.4, startYaw: -2.42, startTilt: 0.12, targetYaw: -2.42 + Math.PI * 2 },
           yaw: -2.42, tilt: 0.12, velYaw: 0, velTilt: 0, starPulse: 0, spunTotal: 0, lastTickPhase: 0, unlocked: false
         },
         chandelier: {
@@ -5371,6 +5373,7 @@
       const gSt = this.libraryState.globe;
       gSt.yaw = -2.42; gSt.tilt = 0.12; gSt.velYaw = 0; gSt.velTilt = 0; gSt.starPulse = 0; gSt.spunTotal = 0; gSt.unlocked = false;
       gSt.vnSelected = false; gSt.connectProg = 0; gSt.connected = false;
+      if (gSt.spinAnim) gSt.spinAnim.active = false;
       if (gSt.arcDots) for (const ad of gSt.arcDots) ad.visible = false;
       if (gSt.estelleCrest) gSt.estelleCrest.visible = false;
       if (gSt.estelleMat) gSt.estelleMat.opacity = 0;
@@ -5935,7 +5938,7 @@
     showFeedback(msg, dur = 4.6) {
       const el = document.getElementById('exploreFeedbackPill'); if (!el) return;
       el.textContent = msg; el.hidden = false;
-      this.feedbackTimer = this.isMobile ? Math.max(dur, 5.6) : dur;
+      this.feedbackTimer = this.isMobile ? Math.max(dur, 6.0) : Math.max(dur, 5.0);
     }
 
     showConstellationQuote(msg, dur = 7.5) {
@@ -6415,6 +6418,7 @@
     }
 
     renderMuralCard(tome) {
+      this.exitLibraryFocus();
       const card = document.getElementById('libraryMuralCard'), cvs = document.getElementById('muralCanvas');
       if (!card || !cvs) return;
       document.getElementById('muralTag').textContent = `Memory Tome ${tome.id + 1} of 6`;
@@ -6471,6 +6475,8 @@
     // --- Grand Library Interactive Wonders (Globe, Chandelier, Secret Floor, Orrery, Windows, Mirror) ---
     enterLibraryFocus(mode, windowIdx = 0) {
       if (!this.libraryState) return;
+      const muralCard = document.getElementById('libraryMuralCard');
+      if (muralCard) muralCard.hidden = true;
       this.libraryState.focusMode = mode;
       if (mode === 'window') this.libraryState.focusWindowIdx = windowIdx;
       this.libraryState.dragProp = null;
@@ -6520,19 +6526,25 @@
 
       if (mode === 'globe') {
         const g = this.libraryState.globe;
-        if (titleEl) titleEl.textContent = g.connected ? 'Celestial Globe · Connected' : 'Celestial Globe';
+        const spinning = Boolean(g.spinAnim && g.spinAnim.active);
+        if (estelleRevEl) estelleRevEl.hidden = !(g.connected && !spinning);
+        if (titleEl) {
+          titleEl.textContent = spinning
+            ? 'Celestial Globe · Turning 360°'
+            : (g.connected ? 'Celestial Globe · Connected' : 'Celestial Globe');
+        }
         if (hintEl) {
-          if (g.connected) {
+          if (spinning) {
+            hintEl.textContent = 'Completing one full revolution back to Vietnam & India...';
+          } else if (g.connected) {
             hintEl.textContent = 'Vietnam and India shine together — ESTELLE revealed above the sphere';
-          } else if (g.vnSelected) {
-            hintEl.textContent = `Vietnam selected (${Math.round(g.connectProg * 100)}%) — drag across the globe or tap India to complete the arc`;
           } else {
-            hintEl.textContent = 'Drag to rotate manually · Tap Vietnam (or Select Vietnam) then trace the arc to India';
+            hintEl.textContent = 'Drag to explore Earth · Tap Vietnam (or Select Vietnam) for a 360° reveal';
           }
         }
         if (actBtn) {
           actBtn.hidden = false;
-          actBtn.textContent = g.connected ? 'Reset Globe' : (g.vnSelected ? 'Trace Toward India' : 'Select Vietnam');
+          actBtn.textContent = spinning ? 'Turning 360°...' : (g.connected ? 'Reset Globe' : 'Select Vietnam');
         }
       } else if (mode === 'orrery') {
         const o = this.libraryState.orrery;
@@ -6593,13 +6605,11 @@
       if (!mode) return;
       if (mode === 'globe') {
         const g = this.libraryState.globe;
+        if (g.spinAnim && g.spinAnim.active) return;
         if (g.connected) {
           this.resetGlobeView();
-        } else if (!g.vnSelected) {
-          this.selectGlobePoint('vn');
         } else {
-          this.rotateGlobeDelta(65, -4);
-          this.playHarmonicChord([523.25, 659.25, 783.99]);
+          this.selectGlobePoint('vn');
         }
       } else if (mode === 'orrery') {
         const o = this.libraryState.orrery;
@@ -6626,8 +6636,9 @@
     resetGlobeView() {
       const g = this.libraryState && this.libraryState.globe;
       if (!g) return;
-      g.yaw = -2.42;
-      g.tilt = 0.14;
+      if (g.spinAnim) g.spinAnim.active = false;
+      g.yaw = g.origYaw ?? -2.42;
+      g.tilt = g.origTilt ?? 0.12;
       g.velYaw = 0;
       g.velTilt = 0;
       g.vnSelected = false;
@@ -6652,7 +6663,7 @@
       g.starPulse = 1.0;
       if (g.estelleCrest) g.estelleCrest.visible = true;
       this.playHarmonicChord([523.25, 659.25, 783.99, 1046.5]);
-      this.showFeedback('Vietnam & India linked across the Celestial Globe — ESTELLE revealed!', 5.0);
+      this.showFeedback('Vietnam & India linked across the Celestial Globe — ESTELLE revealed!', 5.2);
       this.updateLibraryFocusBar();
     }
 
@@ -6662,27 +6673,43 @@
       if (this.libraryState.focusMode !== 'globe') {
         this.enterLibraryFocus('globe');
       }
+      if (g.spinAnim && g.spinAnim.active) return;
       if (pt === 'vn') {
-        g.vnSelected = true;
-        g.starPulse = 0.9;
-        this.playHarmonicChord([440, 554.37, 659.25]);
-        this.showFeedback('Vietnam beacon illuminated — now drag across the globe toward India.', 4.0);
-        this.updateLibraryFocusBar();
-      } else if (pt === 'in') {
-        if (!g.vnSelected) {
-          this.playAstronomicalTick(260);
-          this.showFeedback('Start from Vietnam first — tap the golden Vietnam beacon or Select Vietnam.', 3.6);
+        if (g.connected) {
+          g.starPulse = 0.9;
+          this.playHarmonicChord([523.25, 659.25, 783.99]);
+          this.showFeedback('Vietnam & India shine together — ESTELLE is revealed above the globe.', 4.6);
           return;
         }
-        if (!g.connected) {
-          g.connectProg = Math.min(1.0, g.connectProg + 0.38);
-          g.starPulse = 1.0;
+        const origYaw = g.origYaw ?? -2.42;
+        const diff = Math.atan2(Math.sin(origYaw - g.yaw), Math.cos(origYaw - g.yaw));
+        g.vnSelected = true;
+        g.connectProg = 0;
+        g.connected = false;
+        g.velYaw = 0;
+        g.velTilt = 0;
+        g.starPulse = 0.95;
+        if (g.estelleCrest) g.estelleCrest.visible = false;
+        if (g.estelleMat) g.estelleMat.opacity = 0.0;
+        g.spinAnim = {
+          active: true,
+          t: 0,
+          dur: 4.4,
+          startYaw: g.yaw,
+          startTilt: g.tilt,
+          targetYaw: g.yaw + Math.PI * 2 + diff
+        };
+        this.playHarmonicChord([440, 554.37, 659.25]);
+        this.showFeedback('Vietnam selected — turning one full 360° revolution back to India & Vietnam...', 5.0);
+        this.updateLibraryFocusBar();
+      } else if (pt === 'in') {
+        g.starPulse = 0.85;
+        if (g.connected) {
           this.playHarmonicChord([523.25, 659.25, 783.99]);
-          if (g.connectProg >= 0.98) {
-            this.completeGlobeConnection();
-          } else {
-            this.updateLibraryFocusBar();
-          }
+          this.showFeedback('India & Vietnam are united beneath ESTELLE.', 4.4);
+        } else {
+          this.playAstronomicalTick(300);
+          this.showFeedback('Tap the golden Vietnam point to begin the 360° celestial revolution.', 4.4);
         }
       }
     }
@@ -6697,6 +6724,7 @@
 
     rotateGlobeDelta(dx, dy) {
       const g = this.libraryState.globe;
+      if (g.spinAnim && g.spinAnim.active) return;
       const dYaw = dx * 0.011;
       const dTilt = dy * 0.007;
       g.yaw += dYaw;
@@ -6708,17 +6736,6 @@
       if (Math.abs(g.yaw - g.lastTickPhase) >= 0.42) {
         g.lastTickPhase = g.yaw;
         this.playAstronomicalTick(420 + (Math.abs(g.yaw) % 1.0) * 140);
-      }
-      if (g.vnSelected && !g.connected) {
-        const moveAmt = Math.hypot(dx, dy);
-        if (moveAmt > 0.5) {
-          g.connectProg = Math.min(1.0, g.connectProg + moveAmt * 0.0046);
-          if (g.connectProg >= 0.98) {
-            this.completeGlobeConnection();
-          } else {
-            this.updateLibraryFocusBar();
-          }
-        }
       }
     }
 
@@ -7729,14 +7746,31 @@
       const ls = this.libraryState;
       if (ls && ls.globe && ls.globe.pivot) {
         const g = ls.globe;
-        const draggingGlobe = ls.dragProp && ls.dragProp.type === 'globe';
-        if (!draggingGlobe) {
-          g.velYaw *= Math.exp(-delta * 6.0);
-          g.velTilt *= Math.exp(-delta * 6.5);
-          if (Math.abs(g.velYaw) < 0.004) g.velYaw = 0;
-          if (Math.abs(g.velTilt) < 0.004) g.velTilt = 0;
-          g.yaw += g.velYaw * delta;
-          g.tilt = Math.max(-0.55, Math.min(0.55, g.tilt + g.velTilt * delta));
+        if (g.spinAnim && g.spinAnim.active) {
+          g.spinAnim.t = Math.min(1.0, g.spinAnim.t + delta / g.spinAnim.dur);
+          const u = g.spinAnim.t;
+          const ease = u * u * u * (u * (u * 6 - 15) + 10);
+          g.yaw = THREE.MathUtils.lerp(g.spinAnim.startYaw, g.spinAnim.targetYaw, ease);
+          g.tilt = THREE.MathUtils.lerp(g.spinAnim.startTilt, g.origTilt ?? 0.12, ease);
+          g.velYaw = 0;
+          g.velTilt = 0;
+          if (g.estelleCrest) g.estelleCrest.visible = false;
+          if (u >= 1.0) {
+            g.spinAnim.active = false;
+            g.yaw = g.origYaw ?? -2.42;
+            g.tilt = g.origTilt ?? 0.12;
+            this.completeGlobeConnection();
+          }
+        } else {
+          const draggingGlobe = ls.dragProp && ls.dragProp.type === 'globe';
+          if (!draggingGlobe) {
+            g.velYaw *= Math.exp(-delta * 6.0);
+            g.velTilt *= Math.exp(-delta * 6.5);
+            if (Math.abs(g.velYaw) < 0.004) g.velYaw = 0;
+            if (Math.abs(g.velTilt) < 0.004) g.velTilt = 0;
+            g.yaw += g.velYaw * delta;
+            g.tilt = Math.max(-0.55, Math.min(0.55, g.tilt + g.velTilt * delta));
+          }
         }
         g.pivot.rotation.y = g.yaw;
         g.meridian.rotation.x = g.tilt;
