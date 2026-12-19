@@ -396,7 +396,7 @@
       const lightBudget = (this.qualityProfile && this.qualityProfile.st1Lights) || (this.isLowPerf ? 'balanced' : 'full');
       const keepInBalanced = new Set([
         this.libraryState && this.libraryState.libLight,
-        this.coralState && this.coralState.gLight,
+        this.coralState && this.coralState.gardenLight,
         this.bellState && this.bellState.bellLight
       ].filter(Boolean));
       // Keep strict PointLight count low on mobile to eliminate 13-light per-fragment thermal overload without recompiling shaders!
@@ -2362,11 +2362,22 @@
       const sphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.74, segW, segH)), sphereMat);
 
       // Subtle Transparent Cloud Layer (r = 0.751) + Soft Atmospheric Limb Rim (r = 0.764)
+      const dummyNormal = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1, THREE.RGBAFormat);
+      dummyNormal.encoding = THREE.LinearEncoding;
+      dummyNormal.needsUpdate = true;
+      this.trackTex(dummyNormal);
+      sphereMat.normalMap = dummyNormal;
+
+      const dummyCloud = new THREE.DataTexture(new Uint8Array([255, 255, 255, 0]), 1, 1, THREE.RGBAFormat);
+      dummyCloud.encoding = THREE.sRGBEncoding;
+      dummyCloud.needsUpdate = true;
+      this.trackTex(dummyCloud);
+
       const cloudMat = this.trackMat(new THREE.MeshStandardMaterial({
-        color: 0xffffff, transparent: true, opacity: 0.0, roughness: 0.9, depthWrite: false
+        color: 0xffffff, map: dummyCloud, alphaMap: dummyCloud, transparent: true, opacity: 0.0, roughness: 0.9, depthWrite: false
       }));
       const cloudSphere = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.751, this.isLowPerf ? 28 : 48, this.isLowPerf ? 20 : 32)), cloudMat);
-      cloudSphere.visible = false;
+      cloudSphere.visible = true;
 
       const atmoMat = this.trackMat(new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.FrontSide,
@@ -2400,28 +2411,41 @@
 
       globePivot.add(sphere, cloudSphere, atmoShell, outerEq);
 
-      // Async Load High-Resolution Physical Earth Assets (Day, Normal Relief, Specular, Clouds)
+      // Async Load High-Resolution Physical Earth Assets (Day, Normal Relief, Clouds)
+      // Pre-upload to GPU via initTexture immediately; NO shader recompile because dummy normal/cloud maps already exist!
       if (typeof THREE.TextureLoader !== 'undefined') {
         const tLoader = new THREE.TextureLoader();
         const aniso = this.isLowPerf ? 2 : 6;
+        const preUpload = (tex) => {
+          if (this.engine && this.engine.renderer && this.engine.renderer.initTexture) {
+            try { this.engine.renderer.initTexture(tex); } catch (e) {}
+          }
+        };
         tLoader.load('assets/earth_day.jpg', (tex) => {
           tex.encoding = THREE.sRGBEncoding; tex.anisotropy = aniso;
+          preUpload(tex);
           const oldMap = sphereMat.map;
-          sphereMat.map = tex; sphereMat.needsUpdate = true;
+          sphereMat.map = tex;
           this.trackTex(tex);
           if (oldMap && oldMap !== tex && oldMap.dispose) oldMap.dispose();
         });
         tLoader.load('assets/earth_normal.jpg', (tex) => {
           tex.encoding = THREE.LinearEncoding; tex.anisotropy = aniso;
-          sphereMat.normalMap = tex; sphereMat.needsUpdate = true;
+          preUpload(tex);
+          const oldNorm = sphereMat.normalMap;
+          sphereMat.normalMap = tex;
           this.trackTex(tex);
+          if (oldNorm && oldNorm !== tex && oldNorm.dispose) oldNorm.dispose();
         });
         tLoader.load('assets/earth_clouds.png', (tex) => {
           tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 2;
+          preUpload(tex);
+          const oldCloud = cloudMat.map;
           cloudMat.map = tex; cloudMat.alphaMap = tex;
-          cloudMat.opacity = 0.26; cloudMat.needsUpdate = true;
+          cloudMat.opacity = 0.26;
           cloudSphere.visible = true;
           this.trackTex(tex);
+          if (oldCloud && oldCloud !== tex && oldCloud.dispose) oldCloud.dispose();
         });
       }
 

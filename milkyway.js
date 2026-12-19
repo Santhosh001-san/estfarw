@@ -241,23 +241,23 @@
     getQualityPreset(tier) {
       const presets = {
         high: {
-          tier: 'high', starCount: 48000, coreCount: 14000, deepCount: 6500, clusterCount: 4400,
-          cloudNebula: 96, cloudDust: 85, cloudDeck: 44, reefClusters: 58, fishMult: 1.0, jellyCount: 16,
-          aquariumParticles: 2400, trackSamples: 820, tieStep: 1.45, earthSegs: [96, 72], cloudSegs: [80, 60],
-          maxDpr: 2.0, frameIntervalMs: 0, maxAniso: 8, antialias: true,
+          tier: 'high', starCount: 42000, coreCount: 12000, deepCount: 5500, clusterCount: 3800,
+          cloudNebula: 64, cloudDust: 56, cloudDeck: 24, reefClusters: 40, fishMult: 0.62, jellyCount: 10,
+          aquariumParticles: 900, trackSamples: 780, tieStep: 1.55, earthSegs: [96, 72], cloudSegs: [80, 60],
+          maxDpr: 1.5, frameIntervalMs: 0, maxAniso: 8, antialias: true,
           st1Lights: 'full', st1TexSize: 512, st1CharSkinSize: 1024
         },
         balanced: {
-          tier: 'balanced', starCount: 15000, coreCount: 4200, deepCount: 2200, clusterCount: 1600,
-          cloudNebula: 38, cloudDust: 32, cloudDeck: 24, reefClusters: 30, fishMult: 0.50, jellyCount: 10,
-          aquariumParticles: 950, trackSamples: 720, tieStep: 1.75, earthSegs: [64, 48], cloudSegs: [52, 40],
+          tier: 'balanced', starCount: 14000, coreCount: 3800, deepCount: 2000, clusterCount: 1400,
+          cloudNebula: 28, cloudDust: 24, cloudDeck: 16, reefClusters: 22, fishMult: 0.38, jellyCount: 7,
+          aquariumParticles: 520, trackSamples: 700, tieStep: 1.80, earthSegs: [64, 48], cloudSegs: [52, 40],
           maxDpr: 1.25, frameIntervalMs: 20, maxAniso: 2, antialias: false,
           st1Lights: 'balanced', st1TexSize: 256, st1CharSkinSize: 512
         },
         performance: {
-          tier: 'performance', starCount: 8500, coreCount: 2400, deepCount: 1200, clusterCount: 900,
-          cloudNebula: 22, cloudDust: 18, cloudDeck: 14, reefClusters: 18, fishMult: 0.28, jellyCount: 6,
-          aquariumParticles: 500, trackSamples: 640, tieStep: 2.05, earthSegs: [48, 36], cloudSegs: [40, 30],
+          tier: 'performance', starCount: 8000, coreCount: 2200, deepCount: 1100, clusterCount: 800,
+          cloudNebula: 16, cloudDust: 14, cloudDeck: 10, reefClusters: 14, fishMult: 0.28, jellyCount: 5,
+          aquariumParticles: 320, trackSamples: 640, tieStep: 2.05, earthSegs: [48, 36], cloudSegs: [40, 30],
           maxDpr: 1.0, frameIntervalMs: 32, maxAniso: 1, antialias: false,
           st1Lights: 'performance', st1TexSize: 256, st1CharSkinSize: 512
         }
@@ -316,6 +316,7 @@
     }
 
     initRendererAndScene() {
+      if (typeof THREE !== 'undefined' && THREE.Cache) THREE.Cache.enabled = true;
       const width = this.container.clientWidth || window.innerWidth;
       const height = this.container.clientHeight || window.innerHeight;
 
@@ -2222,6 +2223,9 @@
           tex.encoding = isColor ? THREE.sRGBEncoding : THREE.LinearEncoding;
           tex.anisotropy = maxAniso;
           if (wrapX) tex.wrapS = THREE.RepeatWrapping;
+          if (this.renderer && this.renderer.initTexture) {
+            try { this.renderer.initTexture(tex); } catch (e) {}
+          }
           return tex;
         };
 
@@ -4026,6 +4030,7 @@
         if (this.lostCity && this.lostCity.setRimLightActive) this.lostCity.setRimLightActive(true);
 
         // 3. Compile ALL shader programs + execute one complete warm render to pre-upload ALL VBOs/VAOs
+        this.scene.updateMatrixWorld(true);
         this.renderer.compile(this.scene, this.camera);
         this.renderer.render(this.scene, this.camera);
 
@@ -4051,24 +4056,42 @@
       const inAquarium = u >= this.landmarks.aquariumPortal - 0.015;
 
       const crossU = this.landmarks.surfaceCrossU || (this.landmarks.descentStart + 0.04);
-      this.milkyWayGroup.visible = u < this.landmarks.aquariumPortal + 0.02;
-      // Keep Earth steadily rendered from frame 0 right through portal entry — ZERO start pop/flicker!
-      this.earthGroup.visible = u < this.landmarks.aquariumPortal + 0.005;
-      this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.02 && u < this.landmarks.aquariumPortal + 0.04;
-      // Strict requirement: Aquarium appears ONLY AFTER track enters inside Earth (r < 520m)!
-      this.aquariumGroup.visible = u >= crossU + 0.045;
-      if (this.lostCity && this.lostCity.cityGroup) {
-        this.lostCity.cityGroup.visible = this.aquariumGroup.visible;
-        if (this.lostCity.setRimLightActive) this.lostCity.setRimLightActive(this.aquariumGroup.visible);
-      }
 
-      // Fade Earth smoothly right after crossing inside Earth's cloud shell (without shader recompile!)
+      // Compute Earth & Space fades FIRST so hidden worlds stop drawing immediately (never stack all 5!)
       let earthAlpha = 1.0;
       if (u > crossU) {
         const fadeEnd = this.landmarks.aquariumPortal - 0.012;
         const fadeStart = crossU;
         earthAlpha = Math.max(0.0, 1.0 - (u - fadeStart) / Math.max(0.001, fadeEnd - fadeStart));
       }
+
+      let spaceAlpha = 1.0;
+      if (u > this.landmarks.descentStart + 0.015) {
+        const fadeSpan = (this.landmarks.aquariumPortal - 0.008) - (this.landmarks.descentStart + 0.015);
+        spaceAlpha = Math.max(0, 1.0 - (u - (this.landmarks.descentStart + 0.015)) / Math.max(0.001, fadeSpan));
+      }
+
+      this.milkyWayGroup.visible = spaceAlpha > 0.008 && u < this.landmarks.aquariumPortal;
+      // Keep Earth steadily rendered from frame 0 right through portal entry, hide once faded to zero!
+      this.earthGroup.visible = earthAlpha > 0.008 && u < this.landmarks.aquariumPortal + 0.005;
+      this.cloudDescentGroup.visible = u >= this.landmarks.descentStart - 0.02 && u < this.landmarks.aquariumPortal + 0.015;
+      // Strict requirement: Aquarium appears ONLY AFTER track enters inside Earth (r < 520m)!
+      this.aquariumGroup.visible = u >= crossU + 0.045;
+      // Stagger Station 1 (1,832 meshes) until AFTER Earth & Milky Way are OFF — still ~280m ahead of Station 1 in fog!
+      const showLostCity = this.aquariumGroup.visible && (
+        this.stationOneMode === 'exploring' ||
+        this.stationOneMode === 'docked' ||
+        this.stationOneMode === 'arriving' ||
+        u >= this.landmarks.aquariumPortal + 0.005
+      );
+      if (this.lostCity && this.lostCity.cityGroup) {
+        this.lostCity.cityGroup.visible = showLostCity;
+        if (this.lostCity.setRimLightActive && this._lastRimActive !== showLostCity) {
+          this._lastRimActive = showLostCity;
+          this.lostCity.setRimLightActive(showLostCity);
+        }
+      }
+
       if (this.earthMat) {
         this.earthMat.uniforms.uGlobalOpacity.value = earthAlpha;
         this.earthMat.depthWrite = earthAlpha >= 0.99;
@@ -4094,17 +4117,15 @@
       }
 
       if (this.galaxyMaterial && this.deepStarMaterial && this.clusterMaterial) {
-        let spaceAlpha = 1.0;
-        if (u > this.landmarks.descentStart + 0.015) {
-          const fadeSpan = (this.landmarks.aquariumPortal - 0.008) - (this.landmarks.descentStart + 0.015);
-          spaceAlpha = Math.max(0, 1.0 - (u - (this.landmarks.descentStart + 0.015)) / Math.max(0.001, fadeSpan));
+        if (this._lastSpaceAlpha === undefined || Math.abs(spaceAlpha - this._lastSpaceAlpha) > 0.002) {
+          this._lastSpaceAlpha = spaceAlpha;
+          this.galaxyMaterial.uniforms.uFade.value = spaceAlpha;
+          this.deepStarMaterial.uniforms.uOpacity.value = spaceAlpha;
+          this.clusterMaterial.uniforms.uFade.value = spaceAlpha;
+          if (this.galaxyPlaneMat) this.galaxyPlaneMat.opacity = 0.72 * spaceAlpha;
+          for (let i = 0; i < this.nebulaSprites.length; i++) this.nebulaSprites[i].material.opacity = 0.62 * spaceAlpha;
+          for (let i = 0; i < this.dustSprites.length; i++) this.dustSprites[i].material.opacity = 0.65 * spaceAlpha;
         }
-        this.galaxyMaterial.uniforms.uFade.value = spaceAlpha;
-        this.deepStarMaterial.uniforms.uOpacity.value = spaceAlpha;
-        this.clusterMaterial.uniforms.uFade.value = spaceAlpha;
-        if (this.galaxyPlaneMat) this.galaxyPlaneMat.opacity = 0.72 * spaceAlpha;
-        for (let sp of this.nebulaSprites) sp.material.opacity = 0.62 * spaceAlpha;
-        for (let dsp of this.dustSprites) dsp.material.opacity = 0.65 * spaceAlpha;
       }
 
       const blendRate = delta > 0 ? Math.min(1, delta * 2.4) : 1;
@@ -4236,15 +4257,23 @@
       }
 
       if (this.marineParticles) {
-        const attr = this.marineParticles.geometry.attributes.position;
-        const minY = this.marineParticleMinY !== undefined ? this.marineParticleMinY : -560;
-        const maxY = this.marineParticleMaxY !== undefined ? this.marineParticleMaxY : -495;
-        for (let i = 0; i < attr.count; i++) {
-          let py = attr.getY(i) + delta * 1.4;
-          if (py > maxY) py = minY;
-          attr.setY(i, py);
+        // Throttle GPU vertex buffer re-upload to every 3rd frame using direct typed-array access (smooth & zero GC!)
+        this._marineParticleDt = (this._marineParticleDt || 0) + delta;
+        this._marineParticleTick = ((this._marineParticleTick || 0) + 1) % 3;
+        if (this._marineParticleTick === 0) {
+          const attr = this.marineParticles.geometry.attributes.position;
+          const arr = attr.array;
+          const minY = this.marineParticleMinY !== undefined ? this.marineParticleMinY : -560;
+          const maxY = this.marineParticleMaxY !== undefined ? this.marineParticleMaxY : -495;
+          const dy = this._marineParticleDt * 1.4;
+          this._marineParticleDt = 0;
+          for (let i = 1, n = arr.length; i < n; i += 3) {
+            let py = arr[i] + dy;
+            if (py > maxY) py = minY;
+            arr[i] = py;
+          }
+          attr.needsUpdate = true;
         }
-        attr.needsUpdate = true;
       }
     }
 
@@ -4844,27 +4873,29 @@
     playOceanChime() {
       if (this.oceanChimePlayed) return;
       this.oceanChimePlayed = true;
-      try {
-        const ctx = this.getAudioContext();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(146.83, now);
-        osc.frequency.exponentialRampToValueAtTime(98.0, now + 2.8);
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(360, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.08, now + 0.6);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
-        osc.connect(filter);
-        filter.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + 3.5);
-      } catch (e) {}
+      setTimeout(() => {
+        try {
+          const ctx = this.getAudioContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const filter = ctx.createBiquadFilter();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(146.83, now);
+          osc.frequency.exponentialRampToValueAtTime(98.0, now + 2.8);
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(360, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.08, now + 0.6);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.4);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 3.5);
+        } catch (e) {}
+      }, 0);
     }
 
     // ========================================================================
@@ -4983,7 +5014,7 @@
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(width, height);
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.qualityProfile ? this.qualityProfile.maxDpr : (this.isMobile ? 1.25 : 2)));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.qualityProfile ? this.qualityProfile.maxDpr : (this.isMobile ? 1.25 : 1.5)));
       const pr = this.renderer.getPixelRatio();
       if (this.galaxyMaterial) this.galaxyMaterial.uniforms.uPixelRatio.value = pr;
       if (this.deepStarMaterial) this.deepStarMaterial.uniforms.uPixelRatio.value = pr;
@@ -5162,7 +5193,7 @@
       this.updateSceneVisibilityAndAtmosphere(delta);
       this.updateMarineAnimations(delta, elapsed);
 
-      if (this.lostCity && this.aquariumGroup.visible) {
+      if (this.lostCity && this.lostCity.cityGroup && this.lostCity.cityGroup.visible) {
         this.lostCity.updateAmbient(delta, elapsed);
       }
       if (this.stationOneMode === 'exploring' && this.lostCity) {
