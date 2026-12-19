@@ -3391,8 +3391,9 @@
     }
 
     createLoftedFishBodyGeometry(isRearSection) {
-      // Biological multi-ring elliptical cross-sections (anterior or articulating posterior S-wave section)
-      const slices = isRearSection ? 9 : 11;
+      // Closed, streamlined biological elliptical body (anterior or articulating posterior S-wave section)
+      // Convention: +Z snout forward | -Z tail rear | +Y dorsal top (UV v=0.98) | -Y belly (UV v=0.02)
+      const slices = isRearSection ? 9 : 12;
       const radSegs = 16;
       const zStart = isRearSection ? 0.0 : 1.32;
       const zEnd = isRearSection ? -0.92 : 0.0;
@@ -3401,24 +3402,23 @@
       const indices = [];
 
       const profile = (z) => {
-        // z in [-0.92 .. +1.32]: snout at +1.32, broad mid-shoulder +0.42, slender peduncle -0.92
-        const t = (z + 0.92) / 2.24; // 0 (tail root) -> 1 (snout)
+        const t = Math.max(0, Math.min(1, (z + 0.92) / 2.24)); // 0 (tail root) -> 1 (snout tip)
         let rx, ry, yOff = 0;
-        if (t > 0.76) {
-          const s = (1.0 - t) / 0.24; // snout taper
-          const curve = Math.sqrt(Math.max(0.01, s));
-          rx = 0.018 + 0.24 * curve;
-          ry = 0.024 + 0.44 * curve;
-          yOff = (1.0 - curve) * -0.02;
-        } else if (t > 0.42) {
-          const s = (t - 0.42) / 0.34;
-          rx = 0.245 + 0.03 * Math.sin(s * Math.PI);
-          ry = 0.47 + 0.05 * Math.sin(s * Math.PI);
+        if (t > 0.72) {
+          const s = Math.max(0, (1.0 - t) / 0.28); // smooth snout taper to CLOSED tip!
+          const curve = Math.pow(s, 0.54);
+          rx = 0.002 + 0.245 * curve;
+          ry = 0.002 + 0.455 * curve;
+          yOff = (1.0 - curve) * -0.028;
+        } else if (t > 0.40) {
+          const s = (t - 0.40) / 0.32;
+          rx = 0.238 + 0.032 * Math.sin(s * Math.PI);
+          ry = 0.455 + 0.052 * Math.sin(s * Math.PI);
         } else {
-          const s = t / 0.42; // peduncle taper
-          const powS = Math.pow(Math.max(0.04, s), 0.82);
-          rx = 0.055 + 0.19 * powS;
-          ry = 0.115 + 0.355 * powS;
+          const s = Math.max(0, t / 0.40); // smooth peduncle taper
+          const powS = Math.pow(s, 0.78);
+          rx = 0.024 + 0.214 * powS;
+          ry = 0.088 + 0.367 * powS;
         }
         return { rx, ry, yOff, uCoord: t };
       };
@@ -3428,12 +3428,15 @@
         const { rx, ry, yOff, uCoord } = profile(z);
         for (let j = 0; j <= radSegs; j++) {
           const ang = (j / radSegs) * Math.PI * 2;
-          const x = Math.sin(ang) * rx;
-          // Slightly fuller rounded dorsal ridge and streamlined belly curve
+          const sinA = Math.sin(ang);
           const cosA = Math.cos(ang);
-          const y = cosA * ry * (cosA > 0 ? 1.04 : 0.94) + yOff;
+          // Slightly pinched dorsal keel & fuller rounded chest/belly
+          const pinch = cosA > 0 ? (1.0 - cosA * 0.14) : (1.0 + Math.abs(cosA) * 0.04);
+          const x = sinA * rx * pinch;
+          const y = cosA * ry * (cosA > 0 ? 1.03 : 0.95) + yOff;
           positions.push(x, y, z);
-          const v = 0.5 - Math.cos(ang) * 0.48;
+          // FIX UV v orientation (CanvasTexture flipY=true -> v=0.98 is TOP dorsal canvas row!)
+          const v = 0.5 + cosA * 0.48;
           uvs.push(uCoord, v);
         }
       }
@@ -3445,7 +3448,8 @@
           const b = a + 1;
           const c = a + ringStride;
           const d = c + 1;
-          indices.push(a, c, b, b, c, d);
+          // Outward CCW winding: cross(b-a, c-a) = cross(+X, -Z) = +Y (outward normal!)
+          indices.push(a, b, c, b, d, c);
         }
       }
 
@@ -3458,58 +3462,85 @@
     }
 
     buildSculptedFish(species, sharedFish) {
+      // Anatomically correct bony reef fish (+Z = forward snout, -Z = rear tail, +Y = dorsal up, -Y = belly down)
       const fish = new THREE.Group();
+      const wr = species.widthRatio || 0.9;
+      const dr = species.depthRatio || 1.0;
 
-      // Anterior body (snout to mid-torso)
+      // 1. Anterior torso (closed snout -> mid-body)
       const foreBody = new THREE.Mesh(sharedFish.foreGeom, species.bodyMat);
-      foreBody.scale.set(species.widthRatio, species.depthRatio, 1.0);
+      foreBody.scale.set(wr, dr, 1.0);
       fish.add(foreBody);
 
-      // Swept Dorsal Fin
-      const dorsal = new THREE.Mesh(sharedFish.dorsalGeom, species.finMat);
-      dorsal.position.set(0, 0.44 * species.depthRatio, 0.36);
+      // 2. Dorsal Fin (seated firmly along UPPER BACK ridge, sweeping BACKWARD along -Z!)
+      const dGeom = species.dorsalGeom || sharedFish.dorsalGeom;
+      const dorsal = new THREE.Mesh(dGeom, species.finMat);
+      dorsal.position.set(0, 0.44 * dr, species.dorsalZ !== undefined ? species.dorsalZ : 0.42);
+      dorsal.scale.set(1.0, species.dorsalScale || 1.0, 1.0);
       fish.add(dorsal);
 
-      // Delicate Belly / Pelvic & Anal Fins
-      const anal = new THREE.Mesh(sharedFish.analGeom, species.finMat);
-      anal.position.set(0, -0.34 * species.depthRatio, -0.10);
-      fish.add(anal);
-
-      // Articulated Left & Right Pectoral Fins (flutter smoothly while swimming)
+      // 3. Paired Pectoral Fins (attached BEHIND GILL COVER on BOTH sides, sweeping BACKWARD -Z & OUTWARD!)
       const pecPivots = [];
       for (const sx of [-1, 1]) {
         const pecPivot = new THREE.Group();
-        pecPivot.position.set(sx * 0.21 * species.widthRatio, -0.07 * species.depthRatio, 0.56);
+        pecPivot.position.set(sx * 0.225 * wr, -0.06 * dr, 0.46);
         const pec = new THREE.Mesh(sharedFish.pecGeom, species.finMat);
-        pec.rotation.y = sx * 0.52;
-        pec.rotation.x = 0.14;
+        // Right-hand rule on (0,0,-1): x' = -sin(θ), so θ = -sx*0.42 flares -Z tip OUTWARD toward +sx!
+        pec.rotation.y = -sx * 0.42;
+        pec.rotation.x = -0.16;
+        pec.scale.set(species.pecScale || 1.0, species.pecScale || 1.0, species.pecScale || 1.0);
         pecPivot.add(pec);
         fish.add(pecPivot);
         pecPivots.push({ pivot: pecPivot, side: sx });
       }
 
-      // Recessed Glossy Anatomical Fish Eyes (no bulbous spheres!)
+      // 4. Paired Pelvic (Ventral) Fins (attached UNDERNEATH front-lower belly, sweeping BACKWARD & slightly OUTWARD!)
+      const pelvicPivots = [];
+      if (sharedFish.pelvicGeom) {
+        for (const sx of [-1, 1]) {
+          const pelPivot = new THREE.Group();
+          pelPivot.position.set(sx * 0.062 * wr, -0.41 * dr, 0.34);
+          const pel = new THREE.Mesh(sharedFish.pelvicGeom, species.finMat);
+          pel.rotation.z = sx * 0.26;
+          pel.rotation.y = -sx * 0.14;
+          pelPivot.add(pel);
+          fish.add(pelPivot);
+          pelvicPivots.push({ pivot: pelPivot, side: sx });
+        }
+      }
+
+      // 5. Recessed Glossy Anatomical Fish Eyes (computed exact flush lateral surface x=0.214*wr at z=0.78!)
       for (const sx of [-1, 1]) {
         const eyePivot = new THREE.Group();
-        eyePivot.position.set(sx * 0.155 * species.widthRatio, 0.115 * species.depthRatio, 0.94);
-        eyePivot.rotation.y = sx * 1.18;
+        eyePivot.position.set(sx * 0.214 * wr, 0.125 * dr, 0.78);
+        eyePivot.rotation.y = sx * 1.36;
         const iris = new THREE.Mesh(sharedFish.irisGeom, sharedFish.irisMat);
         const pupil = new THREE.Mesh(sharedFish.pupilGeom, sharedFish.eyeMat);
-        pupil.position.z = 0.008;
+        pupil.position.z = 0.009;
+        const glint = sharedFish.eyeGlintGeom ? new THREE.Mesh(sharedFish.eyeGlintGeom, sharedFish.eyeGlintMat) : null;
+        if (glint) glint.position.set(sx * 0.015, 0.016, 0.014);
         eyePivot.add(iris, pupil);
+        if (glint) eyePivot.add(glint);
         fish.add(eyePivot);
       }
 
-      // Articulated Two-Stage Rear Body Spine + Forked Caudal Tail Fin (authentic S-wave!)
+      // 6. Articulated Rear Spine -> Anal Fin (rear underside!) + Caudal Tail Fin (attached at peduncle -0.90!)
       const spinePivot = new THREE.Group();
       spinePivot.position.set(0, 0, 0.0);
       const rearBody = new THREE.Mesh(sharedFish.rearGeom, species.bodyMat);
-      rearBody.scale.set(species.widthRatio, species.depthRatio, 1.0);
+      rearBody.scale.set(wr, dr, 1.0);
       spinePivot.add(rearBody);
+
+      // Anal fin rides naturally with the articulating rear lower body (sweeps BACKWARD -Z!)
+      const aGeom = species.analGeom || sharedFish.analGeom;
+      const anal = new THREE.Mesh(aGeom, species.finMat);
+      anal.position.set(0, -0.34 * dr, -0.06);
+      spinePivot.add(anal);
 
       const tailPivot = new THREE.Group();
       tailPivot.position.set(0, 0, -0.90);
-      const tailFin = new THREE.Mesh(sharedFish.tailGeom, species.finMat);
+      const tGeom = species.tailGeom || sharedFish.tailGeom;
+      const tailFin = new THREE.Mesh(tGeom, species.finMat);
       tailFin.scale.set(1.0, species.tailScale || 1.0, 1.0);
       tailPivot.add(tailFin);
       spinePivot.add(tailPivot);
@@ -3518,6 +3549,7 @@
       fish.userData.spinePivot = spinePivot;
       fish.userData.tailPivot = tailPivot;
       fish.userData.pecPivots = pecPivots;
+      fish.userData.pelvicPivots = pelvicPivots;
       fish.scale.setScalar(species.scale);
       return fish;
     }
@@ -3636,38 +3668,51 @@
       const scaleBumpTex = this.createFishScaleBumpTexture();
       const finRayTex = this.createFinRayTexture();
 
+      // CRITICAL: rotateY(-Math.PI / 2) maps local -X -> -Z (backward toward tail!)
       const dorsalShape = new THREE.Shape();
-      dorsalShape.moveTo(0, 0);
-      dorsalShape.quadraticCurveTo(-0.35, 0.52, -0.92, 0.34);
-      dorsalShape.quadraticCurveTo(-0.88, 0.08, -0.78, -0.04);
+      dorsalShape.moveTo(0, -0.02);
+      dorsalShape.quadraticCurveTo(-0.28, 0.44, -0.82, 0.28);
+      dorsalShape.quadraticCurveTo(-0.98, 0.14, -1.04, -0.06);
+      dorsalShape.quadraticCurveTo(-0.56, -0.14, 0, -0.02);
       dorsalShape.closePath();
       const dorsalGeom = new THREE.ShapeGeometry(dorsalShape);
-      dorsalGeom.rotateY(Math.PI / 2);
+      dorsalGeom.rotateY(-Math.PI / 2);
 
       const analShape = new THREE.Shape();
-      analShape.moveTo(0, 0);
-      analShape.quadraticCurveTo(-0.22, -0.26, -0.52, -0.18);
-      analShape.lineTo(-0.48, 0.02);
+      analShape.moveTo(0, 0.02);
+      analShape.quadraticCurveTo(-0.20, -0.28, -0.58, -0.18);
+      analShape.quadraticCurveTo(-0.62, -0.02, -0.46, 0.09);
       analShape.closePath();
       const analGeom = new THREE.ShapeGeometry(analShape);
-      analGeom.rotateY(Math.PI / 2);
+      analGeom.rotateY(-Math.PI / 2);
 
+      // Pectoral & Pelvic fins oriented strictly along -Z (backward!) with natural tear-drop curve
       const pecShape = new THREE.Shape();
-      pecShape.moveTo(0, 0);
-      pecShape.quadraticCurveTo(-0.38, -0.10, -0.52, -0.32);
-      pecShape.quadraticCurveTo(-0.26, -0.44, -0.05, -0.18);
+      pecShape.moveTo(0, 0.02);
+      pecShape.quadraticCurveTo(-0.28, -0.02, -0.52, -0.20);
+      pecShape.quadraticCurveTo(-0.42, -0.34, -0.14, -0.22);
+      pecShape.quadraticCurveTo(-0.02, -0.12, 0, 0.02);
       pecShape.closePath();
       const pecGeom = new THREE.ShapeGeometry(pecShape);
+      pecGeom.rotateY(-Math.PI / 2);
+
+      const pelvicShape = new THREE.Shape();
+      pelvicShape.moveTo(0, 0.0);
+      pelvicShape.quadraticCurveTo(-0.16, -0.22, -0.36, -0.24);
+      pelvicShape.quadraticCurveTo(-0.24, -0.08, 0, -0.02);
+      pelvicShape.closePath();
+      const pelvicGeom = new THREE.ShapeGeometry(pelvicShape);
+      pelvicGeom.rotateY(-Math.PI / 2);
 
       const tailShape = new THREE.Shape();
-      tailShape.moveTo(0, 0.08);
-      tailShape.quadraticCurveTo(-0.46, 0.58, -0.82, 0.64);
-      tailShape.quadraticCurveTo(-0.56, 0.16, -0.38, 0.0);
-      tailShape.quadraticCurveTo(-0.56, -0.16, -0.82, -0.64);
-      tailShape.quadraticCurveTo(-0.46, -0.58, 0, -0.08);
+      tailShape.moveTo(0.06, 0.09);
+      tailShape.quadraticCurveTo(-0.42, 0.56, -0.82, 0.62);
+      tailShape.quadraticCurveTo(-0.56, 0.16, -0.40, 0.0);
+      tailShape.quadraticCurveTo(-0.56, -0.16, -0.82, -0.62);
+      tailShape.quadraticCurveTo(-0.42, -0.56, 0.06, -0.09);
       tailShape.closePath();
       const tailGeom = new THREE.ShapeGeometry(tailShape);
-      tailGeom.rotateY(Math.PI / 2);
+      tailGeom.rotateY(-Math.PI / 2);
 
       const sharedFish = {
         foreGeom,
@@ -3675,11 +3720,14 @@
         dorsalGeom,
         analGeom,
         pecGeom,
+        pelvicGeom,
         tailGeom,
-        irisGeom: new THREE.CircleGeometry(0.068, 12),
+        irisGeom: new THREE.CircleGeometry(0.066, 12),
         pupilGeom: new THREE.CircleGeometry(0.036, 12),
-        eyeMat: new THREE.MeshBasicMaterial({ color: 0x090d16, side: THREE.DoubleSide }),
-        irisMat: new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.65, side: THREE.DoubleSide })
+        eyeGlintGeom: new THREE.CircleGeometry(0.012, 8),
+        eyeMat: new THREE.MeshBasicMaterial({ color: 0x05080f, side: THREE.FrontSide }),
+        eyeGlintMat: new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide }),
+        irisMat: new THREE.MeshStandardMaterial({ color: 0xc9a24b, roughness: 0.25, metalness: 0.35, side: THREE.FrontSide })
       };
 
       const species = [
@@ -4220,8 +4268,12 @@
           if (fd.spinePivot) fd.spinePivot.rotation.y = Math.sin(waveBase - 0.45) * 0.16;
           if (fd.tailPivot) fd.tailPivot.rotation.y = Math.sin(waveBase) * 0.34;
           if (fd.pecPivots) {
-            const pFlutter = Math.sin(waveBase * 0.55) * 0.26;
-            for (const pc of fd.pecPivots) pc.pivot.rotation.y = pc.side * pFlutter;
+            const pFlutter = 0.06 + (Math.sin(waveBase * 0.55) * 0.5 + 0.5) * 0.26;
+            for (const pc of fd.pecPivots) pc.pivot.rotation.y = -pc.side * pFlutter;
+          }
+          if (fd.pelvicPivots) {
+            const vFlutter = 0.04 + Math.sin(waveBase * 0.45) * 0.08;
+            for (const pv of fd.pelvicPivots) pv.pivot.rotation.x = vFlutter;
           }
           swimmer.rotation.z = Math.sin(elapsed * 1.4 + (fd.phase || 0)) * 0.08;
         }

@@ -3655,53 +3655,105 @@
       const scaleBumpTex = this.trackTex(eng.createFishScaleBumpTexture());
       const finRayTex = this.trackTex(eng.createFinRayTexture());
 
-      const dorsalShape = new THREE.Shape();
-      dorsalShape.moveTo(0, 0); dorsalShape.quadraticCurveTo(-0.35, 0.52, -0.92, 0.34);
-      dorsalShape.quadraticCurveTo(-0.88, 0.08, -0.78, -0.04); dorsalShape.closePath();
-      const dorsalGeom = this.trackGeom(new THREE.ShapeGeometry(dorsalShape)); dorsalGeom.rotateY(Math.PI / 2);
+      // Helper: rotateY(-Math.PI / 2) ALWAYS maps local -X -> -Z (backward toward tail!)
+      const makeSagittalFin = (shape) => {
+        const g = new THREE.ShapeGeometry(shape);
+        g.rotateY(-Math.PI / 2);
+        return this.trackGeom(g);
+      };
 
+      // Per-species authentic Dorsal Fin silhouettes (Tang sail, Butterfly high arch, Damselfish notched, Fusilier swept)
+      const dorsalTang = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0, -0.02); s.quadraticCurveTo(-0.24, 0.34, -0.68, 0.38);
+        s.quadraticCurveTo(-1.02, 0.32, -1.08, -0.08); s.quadraticCurveTo(-0.60, -0.16, 0, -0.02); s.closePath();
+        return makeSagittalFin(s);
+      })();
+      const dorsalButterfly = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0.02, -0.02); s.quadraticCurveTo(-0.20, 0.56, -0.62, 0.52);
+        s.quadraticCurveTo(-0.96, 0.36, -0.98, -0.10); s.quadraticCurveTo(-0.52, -0.16, 0.02, -0.02); s.closePath();
+        return makeSagittalFin(s);
+      })();
+      const dorsalDamselfish = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0, -0.02); s.quadraticCurveTo(-0.18, 0.30, -0.44, 0.24);
+        s.quadraticCurveTo(-0.52, 0.14, -0.58, 0.28); // subtle natural spiny-to-soft notch
+        s.quadraticCurveTo(-0.82, 0.36, -0.96, -0.06); s.quadraticCurveTo(-0.50, -0.14, 0, -0.02); s.closePath();
+        return makeSagittalFin(s);
+      })();
+      const dorsalFusilier = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0.04, -0.02); s.quadraticCurveTo(-0.18, 0.34, -0.42, 0.22);
+        s.quadraticCurveTo(-0.74, 0.12, -0.92, -0.06); s.quadraticCurveTo(-0.48, -0.12, 0.04, -0.02); s.closePath();
+        return makeSagittalFin(s);
+      })();
+
+      // Per-species authentic Caudal (Tail) Fin silhouettes
+      const tailLunate = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0.06, 0.08); s.quadraticCurveTo(-0.34, 0.54, -0.78, 0.62);
+        s.quadraticCurveTo(-0.48, 0.18, -0.34, 0.0); s.quadraticCurveTo(-0.48, -0.18, -0.78, -0.62);
+        s.quadraticCurveTo(-0.34, -0.54, 0.06, -0.08); s.closePath();
+        return makeSagittalFin(s);
+      })();
+      const tailFan = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0.06, 0.08); s.quadraticCurveTo(-0.36, 0.44, -0.66, 0.40);
+        s.quadraticCurveTo(-0.74, 0.0, -0.66, -0.40); s.quadraticCurveTo(-0.36, -0.44, 0.06, -0.08); s.closePath();
+        return makeSagittalFin(s);
+      })();
+      const tailForked = (() => {
+        const s = new THREE.Shape();
+        s.moveTo(0.06, 0.08); s.quadraticCurveTo(-0.44, 0.52, -0.92, 0.60);
+        s.quadraticCurveTo(-0.44, 0.12, -0.26, 0.0); s.quadraticCurveTo(-0.44, -0.12, -0.92, -0.60);
+        s.quadraticCurveTo(-0.44, -0.52, 0.06, -0.08); s.closePath();
+        return makeSagittalFin(s);
+      })();
+
+      // Rear-belly Anal Fin (mounted on spinePivot so it bends naturally with rear body!)
       const analShape = new THREE.Shape();
-      analShape.moveTo(0, 0); analShape.quadraticCurveTo(-0.22, -0.26, -0.52, -0.18);
-      analShape.lineTo(-0.48, 0.02); analShape.closePath();
-      const analGeom = this.trackGeom(new THREE.ShapeGeometry(analShape)); analGeom.rotateY(Math.PI / 2);
+      analShape.moveTo(0, 0.04); analShape.quadraticCurveTo(-0.18, -0.28, -0.56, -0.20);
+      analShape.quadraticCurveTo(-0.62, -0.04, -0.48, 0.10); analShape.closePath();
+      const analGeom = makeSagittalFin(analShape);
 
+      // Pectoral & Pelvic paired fins extending strictly BACKWARD along -Z
       const pecShape = new THREE.Shape();
-      pecShape.moveTo(0, 0); pecShape.quadraticCurveTo(-0.38, -0.10, -0.52, -0.32);
-      pecShape.quadraticCurveTo(-0.26, -0.44, -0.05, -0.18); pecShape.closePath();
-      const pecGeom = this.trackGeom(new THREE.ShapeGeometry(pecShape));
+      pecShape.moveTo(0, 0.02); pecShape.quadraticCurveTo(-0.26, 0.0, -0.50, -0.18);
+      pecShape.quadraticCurveTo(-0.40, -0.32, -0.14, -0.20); pecShape.quadraticCurveTo(-0.02, -0.10, 0, 0.02); pecShape.closePath();
+      const pecGeom = makeSagittalFin(pecShape);
 
-      const tailShape = new THREE.Shape();
-      tailShape.moveTo(0, 0.08);
-      tailShape.quadraticCurveTo(-0.46, 0.58, -0.82, 0.64);
-      tailShape.quadraticCurveTo(-0.56, 0.16, -0.38, 0.0);
-      tailShape.quadraticCurveTo(-0.56, -0.16, -0.82, -0.64);
-      tailShape.quadraticCurveTo(-0.46, -0.58, 0, -0.08); tailShape.closePath();
-      const tailGeom = this.trackGeom(new THREE.ShapeGeometry(tailShape)); tailGeom.rotateY(Math.PI / 2);
+      const pelvicShape = new THREE.Shape();
+      pelvicShape.moveTo(0, 0.0); pelvicShape.quadraticCurveTo(-0.16, -0.20, -0.36, -0.22);
+      pelvicShape.quadraticCurveTo(-0.24, -0.08, 0, -0.02); pelvicShape.closePath();
+      const pelvicGeom = makeSagittalFin(pelvicShape);
 
       const sharedFish = {
-        foreGeom, rearGeom, dorsalGeom, analGeom, pecGeom, tailGeom,
-        irisGeom: this.trackGeom(new THREE.CircleGeometry(0.068, 12)),
+        foreGeom, rearGeom, dorsalGeom: dorsalTang, analGeom, pecGeom, pelvicGeom, tailGeom: tailLunate,
+        irisGeom: this.trackGeom(new THREE.CircleGeometry(0.064, 12)),
         pupilGeom: this.trackGeom(new THREE.CircleGeometry(0.036, 12)),
-        eyeMat: this.trackMat(new THREE.MeshBasicMaterial({ color: 0x090d16, side: THREE.DoubleSide })),
-        irisMat: this.trackMat(new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.2, metalness: 0.65, side: THREE.DoubleSide }))
+        eyeGlintGeom: this.trackGeom(new THREE.CircleGeometry(0.012, 8)),
+        eyeMat: this.trackMat(new THREE.MeshBasicMaterial({ color: 0x05080f, side: THREE.FrontSide })),
+        eyeGlintMat: this.trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.FrontSide })),
+        irisMat: this.trackMat(new THREE.MeshStandardMaterial({ color: 0xc9a24b, roughness: 0.25, metalness: 0.35, side: THREE.FrontSide }))
       };
 
       const speciesList = [
-        { hexDorsal: '#0369a1', hexBody: '#0ea5e9', hexFlank: '#bae6fd', hexBelly: '#f8fafc', hexAccent: 'rgba(15,23,42,0.72)', finColor: 0xbae6fd, emissive: 0x075985, pattern: 'tang', widthRatio: 0.92, depthRatio: 1.08, tailScale: 1.0, scale: 0.22 },
-        { hexDorsal: '#b45309', hexBody: '#f59e0b', hexFlank: '#fde68a', hexBelly: '#fffbeb', hexAccent: 'rgba(255,251,235,0.75)', finColor: 0xfef08a, emissive: 0x78350f, pattern: 'butterfly', widthRatio: 0.72, depthRatio: 1.25, tailScale: 0.95, scale: 0.19 },
-        { hexDorsal: '#9d174d', hexBody: '#f43f5e', hexFlank: '#fda4af', hexBelly: '#fff1f2', hexAccent: 'rgba(255,255,255,0.58)', finColor: 0xfecdd3, emissive: 0x881337, pattern: 'bars', widthRatio: 0.86, depthRatio: 1.12, tailScale: 0.98, scale: 0.17 },
-        { hexDorsal: '#0f766e', hexBody: '#14b8a6', hexFlank: '#99f6e4', hexBelly: '#f0fdfa', hexAccent: 'rgba(253,224,71,0.55)', finColor: 0x99f6e4, emissive: 0x115e59, pattern: 'fusilier', widthRatio: 0.98, depthRatio: 0.94, tailScale: 1.08, scale: 0.20 },
-        { hexDorsal: '#4338ca', hexBody: '#818cf8', hexFlank: '#ddd6fe', hexBelly: '#f5f3ff', hexAccent: 'rgba(255,255,255,0.48)', finColor: 0xe0e7ff, emissive: 0x3730a3, pattern: 'bars', widthRatio: 0.88, depthRatio: 1.04, tailScale: 1.02, scale: 0.18 }
+        { hexDorsal: '#0369a1', hexBody: '#0ea5e9', hexFlank: '#bae6fd', hexBelly: '#f8fafc', hexAccent: 'rgba(15,23,42,0.72)', finColor: 0x7dd3fc, emissive: 0x075985, pattern: 'tang', widthRatio: 0.88, depthRatio: 1.08, tailScale: 1.02, dorsalGeom: dorsalTang, tailGeom: tailLunate, dorsalZ: 0.44, scale: 0.22 },
+        { hexDorsal: '#b45309', hexBody: '#f59e0b', hexFlank: '#fde68a', hexBelly: '#fffbeb', hexAccent: 'rgba(255,251,235,0.75)', finColor: 0xfcd34d, emissive: 0x78350f, pattern: 'butterfly', widthRatio: 0.66, depthRatio: 1.28, tailScale: 0.96, dorsalGeom: dorsalButterfly, tailGeom: tailFan, dorsalZ: 0.40, scale: 0.19 },
+        { hexDorsal: '#9d174d', hexBody: '#f43f5e', hexFlank: '#fda4af', hexBelly: '#fff1f2', hexAccent: 'rgba(255,255,255,0.58)', finColor: 0xfda4af, emissive: 0x881337, pattern: 'bars', widthRatio: 0.84, depthRatio: 1.12, tailScale: 0.98, dorsalGeom: dorsalDamselfish, tailGeom: tailFan, dorsalZ: 0.42, scale: 0.17 },
+        { hexDorsal: '#0f766e', hexBody: '#14b8a6', hexFlank: '#99f6e4', hexBelly: '#f0fdfa', hexAccent: 'rgba(253,224,71,0.55)', finColor: 0x5eead4, emissive: 0x115e59, pattern: 'fusilier', widthRatio: 0.96, depthRatio: 0.86, tailScale: 1.10, dorsalGeom: dorsalFusilier, tailGeom: tailForked, dorsalZ: 0.46, scale: 0.20 },
+        { hexDorsal: '#4338ca', hexBody: '#818cf8', hexFlank: '#ddd6fe', hexBelly: '#f5f3ff', hexAccent: 'rgba(255,255,255,0.48)', finColor: 0xa5b4fc, emissive: 0x3730a3, pattern: 'bars', widthRatio: 0.88, depthRatio: 1.00, tailScale: 1.04, dorsalGeom: dorsalDamselfish, tailGeom: tailForked, dorsalZ: 0.44, scale: 0.18 }
       ];
       for (const sp of speciesList) {
         const tex = this.trackTex(eng.createFishPatternTexture(sp));
         sp.bodyMat = this.trackMat(new THREE.MeshStandardMaterial({
-          map: tex, bumpMap: scaleBumpTex, bumpScale: 0.036, color: 0xffffff,
-          roughness: 0.24, metalness: 0.15, emissive: sp.emissive, emissiveIntensity: 0.08
+          map: tex, bumpMap: scaleBumpTex, bumpScale: 0.022, color: 0xffffff,
+          roughness: 0.34, metalness: 0.08, emissive: sp.emissive, emissiveIntensity: 0.05
         }));
         sp.finMat = this.trackMat(new THREE.MeshStandardMaterial({
           color: sp.finColor, map: finRayTex, alphaMap: finRayTex,
-          roughness: 0.34, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false
+          roughness: 0.38, metalness: 0.04, transparent: true, opacity: 0.80, side: THREE.DoubleSide, depthWrite: false
         }));
       }
       return { sharedFish, speciesList };
@@ -5536,20 +5588,21 @@
         }
       }
 
-      const fPts = [new THREE.Vector2(0.01, -0.55), new THREE.Vector2(0.11, -0.35), new THREE.Vector2(0.22, -0.05), new THREE.Vector2(0.18, 0.25), new THREE.Vector2(0.04, 0.52), new THREE.Vector2(0.01, 0.55)];
-      const fBodyG = this.trackGeom(new THREE.LatheGeometry(fPts, 10)); fBodyG.rotateX(Math.PI * 0.5); fBodyG.scale(0.48, 0.85, 1.0);
-      const ts = new THREE.Shape(); ts.moveTo(0, 0); ts.lineTo(0, 0.26); ts.lineTo(-0.34, 0.18); ts.lineTo(-0.18, 0); ts.lineTo(-0.34, -0.18); ts.lineTo(0, -0.26); ts.closePath();
-      const fTailG = this.trackGeom(new THREE.ShapeGeometry(ts)); fTailG.rotateY(Math.PI * 0.5);
-      const dorsalG = this.trackGeom(new THREE.ConeGeometry(0.10, 0.34, 4));
+      const fPts = [new THREE.Vector2(0.002, -0.56), new THREE.Vector2(0.09, -0.36), new THREE.Vector2(0.22, -0.02), new THREE.Vector2(0.19, 0.26), new THREE.Vector2(0.06, 0.49), new THREE.Vector2(0.002, 0.56)];
+      const fBodyG = this.trackGeom(new THREE.LatheGeometry(fPts, 10)); fBodyG.rotateX(Math.PI * 0.5); fBodyG.scale(0.46, 0.86, 1.0);
+      const ts = new THREE.Shape(); ts.moveTo(0.02, 0.04); ts.quadraticCurveTo(-0.18, 0.28, -0.36, 0.24); ts.quadraticCurveTo(-0.20, 0.04, -0.16, 0); ts.quadraticCurveTo(-0.20, -0.04, -0.36, -0.24); ts.quadraticCurveTo(-0.18, -0.28, 0.02, -0.04); ts.closePath();
+      const fTailG = this.trackGeom(new THREE.ShapeGeometry(ts)); fTailG.rotateY(-Math.PI * 0.5);
+      const ds = new THREE.Shape(); ds.moveTo(0.0, 0.0); ds.quadraticCurveTo(-0.12, 0.20, -0.34, 0.12); ds.lineTo(-0.40, -0.03); ds.closePath();
+      const dorsalG = this.trackGeom(new THREE.ShapeGeometry(ds)); dorsalG.rotateY(-Math.PI * 0.5);
       const fColors = [0xd99b26, 0x38bdf8, 0xe05d72, 0x26b5a5];
-      const fMats = fColors.map((c) => this.trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.40, metalness: 0.14 })));
+      const fMats = fColors.map((c) => this.trackMat(new THREE.MeshStandardMaterial({ color: c, roughness: 0.38, metalness: 0.08, side: THREE.DoubleSide })));
 
       const fishTotal = this.isLowPerf ? 14 : 24;
       for (let i = 0; i < fishTotal; i++) {
         const fish = new THREE.Group(), m = fMats[i % fMats.length];
-        const body = new THREE.Mesh(fBodyG, m), tailPivot = new THREE.Group(); tailPivot.position.z = -0.50;
+        const body = new THREE.Mesh(fBodyG, m), tailPivot = new THREE.Group(); tailPivot.position.z = -0.52;
         tailPivot.add(new THREE.Mesh(fTailG, m));
-        const dorsal = new THREE.Mesh(dorsalG, m); dorsal.rotation.x = -0.45; dorsal.position.set(0, 0.20, 0.02);
+        const dorsal = new THREE.Mesh(dorsalG, m); dorsal.position.set(0, 0.18, 0.16);
         fish.add(body, tailPivot, dorsal);
         const inCoral = false; // Coral Reef has its own dedicated multi-species sculpted reef ecosystem!
         fish.userData = {
@@ -8758,10 +8811,18 @@
         }
 
         const sw = elapsed * tailHz + rf.phase;
-        if (rf.mesh.userData.spinePivot) rf.mesh.userData.spinePivot.rotation.y = Math.sin(sw) * 0.20;
+        if (rf.mesh.userData.spinePivot) rf.mesh.userData.spinePivot.rotation.y = Math.sin(sw) * 0.18;
         if (rf.mesh.userData.tailPivot) rf.mesh.userData.tailPivot.rotation.y = Math.sin(sw - 0.65) * 0.34;
         if (rf.mesh.userData.pecPivots) {
-          for (const pc of rf.mesh.userData.pecPivots) pc.pivot.rotation.z = pc.side * Math.sin(sw * 1.1) * 0.26;
+          const pFlutter = 0.06 + (Math.sin(sw * 0.85) * 0.5 + 0.5) * 0.24;
+          for (const pc of rf.mesh.userData.pecPivots) {
+            pc.pivot.rotation.y = -pc.side * pFlutter;
+          }
+        }
+        if (rf.mesh.userData.pelvicPivots) {
+          for (const pv of rf.mesh.userData.pelvicPivots) {
+            pv.pivot.rotation.x = 0.08 + Math.sin(sw * 0.65 + pv.side * 0.5) * 0.08;
+          }
         }
       }
 
