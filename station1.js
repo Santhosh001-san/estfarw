@@ -4835,59 +4835,77 @@
       shad.rotation.x = -Math.PI * 0.5; shad.position.y = 0.02;
       g.add(shad);
 
-      // Pelvis & Pleated Skirt
+      // Pelvis & Graceful Flared Pleated Skirt with Ivory Hem Trim
       const pelvis = new THREE.Group(); pelvis.position.y = 0.87;
       const hipPts = [
-        new THREE.Vector2(0.156, -0.10), new THREE.Vector2(0.140, -0.02),
-        new THREE.Vector2(0.118, 0.06),  new THREE.Vector2(0.108, 0.11)
+        new THREE.Vector2(0.158, -0.10), new THREE.Vector2(0.142, -0.02),
+        new THREE.Vector2(0.112, 0.06),  new THREE.Vector2(0.100, 0.11)
       ];
       const hipMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(hipPts, 24)), trouserMat);
       hipMesh.scale.set(1.10, 1, 0.86);
 
       const skirtPts = [
-        new THREE.Vector2(0.222, -0.20), new THREE.Vector2(0.196, -0.08),
-        new THREE.Vector2(0.155, 0.04),  new THREE.Vector2(0.126, 0.11)
+        new THREE.Vector2(0.242, -0.21), new THREE.Vector2(0.208, -0.09),
+        new THREE.Vector2(0.158, 0.03),  new THREE.Vector2(0.118, 0.11)
       ];
-      const skirtGeo = this.trackGeom(new THREE.LatheGeometry(skirtPts, 32));
+      const skirtGeo = this.trackGeom(new THREE.LatheGeometry(skirtPts, 36));
       const skPos = skirtGeo.attributes.position;
       for (let i = 0; i < skPos.count; i++) {
         const vx = skPos.getX(i), vz = skPos.getZ(i), vy = skPos.getY(i);
-        const pleatT = Math.max(0, (0.10 - vy) / 0.30);
-        const ang = Math.atan2(vz, vx), wave = 1.0 + Math.cos(ang * 12.0) * 0.052 * pleatT;
+        const pleatT = Math.max(0, (0.10 - vy) / 0.31);
+        const ang = Math.atan2(vz, vx), wave = 1.0 + Math.cos(ang * 14.0) * 0.056 * pleatT;
         skPos.setX(i, vx * wave); skPos.setZ(i, vz * wave);
       }
       skirtGeo.computeVertexNormals();
-      const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat); skirtMesh.scale.set(1.08, 1, 0.84);
+      const skirtMesh = new THREE.Mesh(skirtGeo, skirtMat); skirtMesh.scale.set(1.08, 1, 0.88);
+      const skirtTrim = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.236, 0.006, 6, 36)), blouseMat);
+      skirtTrim.rotation.x = Math.PI * 0.5; skirtTrim.position.y = -0.195; skirtTrim.scale.set(1.08, 0.88, 1);
 
-      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.130, 0.136, 0.046, 24)), leatherMat);
+      const belt = new THREE.Mesh(this.trackGeom(new THREE.CylinderGeometry(0.120, 0.126, 0.042, 24)), leatherMat);
       belt.scale.set(1.08, 1, 0.82); belt.position.y = 0.11;
-      const buckle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.024, 0.0065, 8, 16)), mats.gold);
-      buckle.position.set(0, 0.11, 0.118);
-      pelvis.add(hipMesh, skirtMesh, belt, buckle);
+      const buckle = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.022, 0.006, 8, 16)), mats.gold);
+      buckle.position.set(0, 0.11, 0.110);
+      pelvis.add(hipMesh, skirtMesh, skirtTrim, belt, buckle);
 
-      // Tailored Feminine Upper Torso, Natural Trapezius Slope & V-Neck Ivory Blouse
+      // Tailored Feminine Upper Torso, Graceful Trapezius Slope & Silk-Ribbon Sailor Collar
       const spine = new THREE.Group(); spine.position.y = 0.11;
       const torsoPts = [
-        new THREE.Vector2(0.114, 0.00), new THREE.Vector2(0.106, 0.11),
-        new THREE.Vector2(0.148, 0.27), new THREE.Vector2(0.156, 0.38),
-        new THREE.Vector2(0.140, 0.455), new THREE.Vector2(0.064, 0.525)
+        new THREE.Vector2(0.102, 0.00), new THREE.Vector2(0.096, 0.11),
+        new THREE.Vector2(0.146, 0.27), new THREE.Vector2(0.150, 0.37),
+        new THREE.Vector2(0.132, 0.452), new THREE.Vector2(0.058, 0.520)
       ];
       const torsoMesh = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(torsoPts, 28)), coatMat);
-      torsoMesh.scale.set(1.06, 1, 0.76);
+      torsoMesh.scale.set(1.04, 1, 0.78);
 
-      // Sculpted V-neck blouse & tailored V coat lapels resting naturally against chest
+      // Sculpted V-neck blouse + ivory collar trim + delicate front ribbon bow
       const blousePts = [
-        new THREE.Vector2(0.078, 0.43), new THREE.Vector2(0.062, 0.472), new THREE.Vector2(0.048, 0.492)
+        new THREE.Vector2(0.074, 0.43), new THREE.Vector2(0.058, 0.472), new THREE.Vector2(0.045, 0.492)
       ];
       const blouseNeck = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(blousePts, 22)), blouseMat);
-      blouseNeck.scale.set(0.95, 1, 0.72);
+      blouseNeck.scale.set(0.95, 1, 0.74);
 
+      const collarShaw = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.092, 0.016, 8, 22)), blouseMat);
+      collarShaw.rotation.x = Math.PI * 0.48; collarShaw.position.set(0, 0.478, -0.008); collarShaw.scale.set(1.18, 0.96, 0.6);
+      spine.add(collarShaw);
+
+      const ribbonMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.48, metalness: 0.08 }));
+      const bowKnot = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.014, 10, 8)), ribbonMat);
+      bowKnot.position.set(0, 0.436, 0.112);
       for (const side of [-1, 1]) {
-        const lapel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.032, 0.098, 0.012)), coatMat);
-        lapel.position.set(side * 0.035, 0.440, 0.096);
+        const bowWing = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.019, 0.038, 8)), ribbonMat);
+        bowWing.position.set(side * 0.022, 0.436, 0.110);
+        bowWing.rotation.z = side * Math.PI * 0.5;
+        const bowTail = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.011, 0.048, 0.005)), ribbonMat);
+        bowTail.position.set(side * 0.010, 0.408, 0.113);
+        bowTail.rotation.z = side * 0.22;
+        spine.add(bowWing, bowTail);
+
+        const lapel = new THREE.Mesh(this.trackGeom(new THREE.BoxGeometry(0.028, 0.094, 0.010)), coatMat);
+        lapel.position.set(side * 0.034, 0.440, 0.098);
         lapel.rotation.set(-0.22, side * 0.16, side * 0.28);
         spine.add(lapel);
       }
+      spine.add(bowKnot);
 
       for (const side of [-1, 1]) {
         for (let bi = 0; bi < 3; bi++) {
@@ -4963,35 +4981,54 @@
         headPivot.add(ear);
       }
 
-      // Seamless Continuous Sculpted Hair Canopy + Sleek Straight Single-Piece Tapered Ponytail (Zero floating gaps!)
+      // Seamless Continuous Sculpted Hair Canopy + Soft Face-Framing Curtain Strands + Lush Silky Ponytail & Ribbon
       const hairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
-      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.095, 24, 18)), hairMat);
-      hairBack.scale.set(0.84, 1.02, 0.88); hairBack.position.set(0, 0.172, -0.034);
+      const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.098, 24, 18)), hairMat);
+      hairBack.scale.set(0.88, 1.04, 0.90); hairBack.position.set(0, 0.172, -0.034);
 
-      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.144, -0.090);
-      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.025, 0.006, 8, 16)), mats.gold);
+      // Soft face-framing side-swept curtain bangs/strands (hugging temples cleanly, zero floating!)
+      for (const side of [-1, 1]) {
+        const curtainCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.022, 0.268, 0.072),
+          new THREE.Vector3(side * 0.066, 0.232, 0.076),
+          new THREE.Vector3(side * 0.079, 0.168, 0.048),
+          new THREE.Vector3(side * 0.068, 0.112, 0.016)
+        ]);
+        const curtainStrand = new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(curtainCurve, 14, 0.0135, 8, false)), hairMat);
+        headPivot.add(curtainStrand);
+      }
+
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.146, -0.090);
+      const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.027, 0.0065, 8, 16)), mats.gold);
+      const hairRibbonMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.45, metalness: 0.08 }));
+      for (const side of [-1, 1]) {
+        const hBow = new THREE.Mesh(this.trackGeom(new THREE.ConeGeometry(0.021, 0.044, 8)), hairRibbonMat);
+        hBow.position.set(side * 0.024, 0.004, -0.012);
+        hBow.rotation.z = side * Math.PI * 0.5;
+        tailPivot.add(hBow);
+      }
       const fullTailPts = [
-        new THREE.Vector2(0.001,  0.018),
-        new THREE.Vector2(0.022,  0.006),
-        new THREE.Vector2(0.035, -0.045),
-        new THREE.Vector2(0.036, -0.125),
-        new THREE.Vector2(0.028, -0.215),
-        new THREE.Vector2(0.016, -0.295),
-        new THREE.Vector2(0.002, -0.355)
+        new THREE.Vector2(0.001,  0.020),
+        new THREE.Vector2(0.026,  0.006),
+        new THREE.Vector2(0.044, -0.055),
+        new THREE.Vector2(0.046, -0.145),
+        new THREE.Vector2(0.036, -0.255),
+        new THREE.Vector2(0.021, -0.345),
+        new THREE.Vector2(0.002, -0.415)
       ];
-      const fullTailGeo = this.trackGeom(new THREE.LatheGeometry(fullTailPts, 20));
+      const fullTailGeo = this.trackGeom(new THREE.LatheGeometry(fullTailPts, 24));
       const ftPos = fullTailGeo.attributes.position;
       for (let i = 0; i < ftPos.count; i++) {
         const tx = ftPos.getX(i), ty = ftPos.getY(i), tz = ftPos.getZ(i);
         const ang = Math.atan2(tz, tx);
-        const flute = 1.0 + Math.cos(ang * 10.0) * 0.035 * Math.min(1.0, Math.max(0, (-ty) / 0.18));
-        ftPos.setXYZ(i, tx * flute, ty, tz * flute * 0.68);
+        const flute = 1.0 + Math.cos(ang * 12.0) * 0.045 * Math.min(1.0, Math.max(0, (-ty) / 0.18));
+        ftPos.setXYZ(i, tx * flute * 1.12, ty, tz * flute * 0.72);
       }
       fullTailGeo.computeVertexNormals();
       const fullTail = new THREE.Mesh(fullTailGeo, hairMat);
       fullTail.position.set(0, 0.0, -0.008);
-      fullTail.rotation.x = -0.08;
-      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.16, -0.006);
+      fullTail.rotation.x = -0.10;
+      const tailMidPivot = new THREE.Group(); tailMidPivot.position.set(0, -0.18, -0.006);
       tailPivot.add(hairClasp, fullTail, tailMidPivot);
 
       headPivot.add(neck, cranium, hairCrown, hairBack, tailPivot);
@@ -6190,6 +6227,9 @@
         const el = document.getElementById(id);
         return el && !el.hidden;
       });
+      const hudRoot = document.getElementById('stationExploreHud');
+      if (hudRoot) hudRoot.classList.toggle('hud-focus-active', hasBlockingOverlay);
+      document.documentElement.classList.toggle('hud-focus-active', hasBlockingOverlay);
       const gateLock = (this.gateState.cinematicTimer || 0) > 0;
       if (act && !this.guardianState.playingSeq && this.bellState.cinematicTimer <= 0 && !gateLock && !hasBlockingOverlay) {
         if (toast) toast.hidden = false;
@@ -8638,11 +8678,21 @@
             else if (fm === 'orrery') this.crankOrreryDelta(kd * 38 * delta, 0);
           }
           if (fm === 'globe') {
-            this._vCamTarget.set(ls.globe.wx + 2.15, ls.globe.wy + 2.05, ls.globe.wz + 2.05).applyMatrix4(this.cityMatrix);
-            this._vLookTarget.set(ls.globe.wx, ls.globe.wy + 1.48, ls.globe.wz).applyMatrix4(this.cityMatrix);
+            if (this.isMobile) {
+              this._vCamTarget.set(ls.globe.wx + 2.45, ls.globe.wy + 2.18, ls.globe.wz + 2.35).applyMatrix4(this.cityMatrix);
+              this._vLookTarget.set(ls.globe.wx, ls.globe.wy + 1.24, ls.globe.wz).applyMatrix4(this.cityMatrix);
+            } else {
+              this._vCamTarget.set(ls.globe.wx + 2.15, ls.globe.wy + 2.05, ls.globe.wz + 2.05).applyMatrix4(this.cityMatrix);
+              this._vLookTarget.set(ls.globe.wx, ls.globe.wy + 1.48, ls.globe.wz).applyMatrix4(this.cityMatrix);
+            }
           } else {
-            this._vCamTarget.set(ls.orrery.wx - 2.45, ls.orrery.wy + 2.25, ls.orrery.wz + 2.05).applyMatrix4(this.cityMatrix);
-            this._vLookTarget.set(ls.orrery.wx, ls.orrery.wy + 1.55, ls.orrery.wz).applyMatrix4(this.cityMatrix);
+            if (this.isMobile) {
+              this._vCamTarget.set(ls.orrery.wx - 2.75, ls.orrery.wy + 2.42, ls.orrery.wz + 2.35).applyMatrix4(this.cityMatrix);
+              this._vLookTarget.set(ls.orrery.wx, ls.orrery.wy + 1.32, ls.orrery.wz).applyMatrix4(this.cityMatrix);
+            } else {
+              this._vCamTarget.set(ls.orrery.wx - 2.45, ls.orrery.wy + 2.25, ls.orrery.wz + 2.05).applyMatrix4(this.cityMatrix);
+              this._vLookTarget.set(ls.orrery.wx, ls.orrery.wy + 1.55, ls.orrery.wz).applyMatrix4(this.cityMatrix);
+            }
           }
         } else {
           // Moving with WASD or joystick smoothly leaves chandelier/floor/window view
