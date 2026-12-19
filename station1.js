@@ -4523,77 +4523,31 @@
         const v = 0.5 + Math.asin(Math.max(-1, Math.min(1, uy))) / Math.PI;
         uv.setXY(i, u, v);
 
-        // Graceful, balanced young woman cranial proportions (softer oval face, zero elongated chin!)
-        let x = ux * 0.086;
-        let y = uy * 0.100;
-        let z = uz * 0.095;
+        // Silky-smooth, cute, softly tapered heart/oval feminine face (zero lumpy horror-clay bumps!)
+        let x = ux * 0.088;
+        let y = uy * 0.098;
+        let z = uz * 0.092;
 
-        // Taper jawline gracefully toward soft heart/oval feminine chin & flatten back skull slightly
+        // Soft feminine jawline tapering smoothly to a gentle rounded chin
         if (y < 0.0) {
-          const jT = Math.min(1.0, -y / 0.100);
-          x *= 1.0 - Math.pow(jT, 1.38) * 0.44;
-          if (z > 0) z += jT * (1.0 - jT) * 0.016;
-          else z *= 1.0 - jT * 0.24;
+          const jT = Math.min(1.0, -y / 0.098);
+          x *= 1.0 - Math.pow(jT, 1.45) * 0.36;
+          if (z > 0) z *= 1.0 - Math.pow(jT, 2.2) * 0.14;
+          else z *= 1.0 - jT * 0.22;
         }
-        // Subtle forehead curve & temple softening above brow
-        if (y > 0.024 && z > 0.01) {
-          z *= 0.935;
-          x *= 1.0 - smooth(0.024, 0.086, y) * 0.065;
+        // Subtle soft cheek fullness for a sweet youthful girl silhouette
+        if (z > 0.01 && y > -0.048 && y < 0.008) {
+          const chW = smooth(0.01, 0.055, z) * Math.exp(-Math.pow((y + 0.020) / 0.032, 2.0));
+          x *= 1.0 + chW * 0.055;
         }
-
-        if (z > 0.015) {
-          const frontW = smooth(0.015, 0.055, z);
-
-          // Gentle supraorbital brow arch
-          const browBand = Math.exp(-Math.pow((y - 0.026) / 0.010, 2.0)) * smooth(0.055, 0.012, Math.abs(x));
-          z += browBand * 0.0038 * frontW;
-
-          // Recessed almond orbital eye sockets (±0.0285, +0.008) so 3D eyes & curved lids nest cleanly
-          for (const ex of [-0.0285, 0.0285]) {
-            const dEye = Math.hypot((x - ex) * 0.90, (y - 0.008) * 1.28);
-            if (dEye < 0.027) {
-              z -= Math.pow(1.0 - dEye / 0.027, 1.32) * 0.0145 * frontW;
-            }
-          }
-
-          // Integrated sculpted 3D nasal bridge, soft nostrils & delicate nasal tip
-          if (y > -0.028 && y < 0.026 && Math.abs(x) < 0.018) {
-            const bridgeLen = 1.0 - smooth(0.014, 0.026, y) - smooth(-0.020, -0.028, y);
-            const tH = Math.max(0, Math.min(1, (0.022 - y) / 0.042));
-            const noseW = 0.0062 + Math.pow(tH, 1.55) * 0.0072;
-            const dX = Math.max(0, 1.0 - (x * x) / (noseW * noseW));
-            const bridgeLift = (0.0042 + Math.pow(tH, 1.32) * 0.0138) * dX * Math.max(0, bridgeLen);
-            z += bridgeLift * frontW;
-            if (y < -0.011 && y > -0.025) {
-              for (const nx of [-0.0092, 0.0092]) {
-                const dN = Math.hypot(x - nx, (y + 0.018) * 1.4);
-                if (dN < 0.0082) z += (1.0 - dN / 0.0082) * 0.0038 * frontW;
-              }
-            }
-          }
-
-          // Soft cheekbone (zygomatic) malar contour below outer eyes
-          for (const cx of [-0.041, 0.041]) {
-            const dCh = Math.hypot(x - cx, (y + 0.015) * 1.15);
-            if (dCh < 0.036) z += Math.pow(1.0 - dCh / 0.036, 1.5) * 0.0102 * frontW;
-          }
-
-          // Subtle philtrum dimple & natural sculpted upper + lower lips
-          if (Math.abs(x) < 0.024 && y < -0.022 && y > -0.068) {
-            const wLip = Math.max(0, 1.0 - Math.pow(Math.abs(x) / 0.022, 2.0));
-            const uLip = Math.exp(-Math.pow((y + 0.040) / 0.0046, 2.0)) * (0.86 + 0.14 * Math.cos(x * 240.0));
-            const groove = Math.exp(-Math.pow((y + 0.0465) / 0.0023, 2.0));
-            const lLip = Math.exp(-Math.pow((y + 0.053) / 0.0055, 2.0));
-            z += (uLip * 0.0052 + lLip * 0.0064 - groove * 0.0035) * wLip * frontW;
-          }
-
-          // Gentle rounded feminine chin cushion
-          const dChin = Math.hypot(x * 1.25, y + 0.088);
-          if (dChin < 0.026) z += Math.pow(1.0 - dChin / 0.026, 1.5) * 0.0055 * frontW;
+        // Tiny delicate rounded button nose (gentle soft contour — zero harsh ridge or snout!)
+        if (z > 0.04 && y > -0.022 && y < 0.006 && Math.abs(x) < 0.016) {
+          const dN = Math.hypot(x / 0.013, (y + 0.011) / 0.014);
+          if (dN < 1.0) z += Math.pow(1.0 - dN, 1.8) * 0.0085;
         }
 
-        // Shift center to headPivot y = 0.160 (balanced natural feminine neck length!)
-        pos.setXYZ(i, x, y + 0.160, z);
+        // Seated naturally into extended seamless neck (chin overlaps neck base cleanly!)
+        pos.setXYZ(i, x, y + 0.138, z);
       }
       geo.computeVertexNormals();
       return this.trackGeom(geo);
@@ -4609,28 +4563,28 @@
       };
       for (let i = 0; i < pos.count; i++) {
         const ux = pos.getX(i), uy = pos.getY(i), uz = pos.getZ(i);
-        const wave = Math.cos(Math.atan2(ux, uz) * 16.0 + uy * 8.0) * 0.0020
-                   + Math.sin(Math.atan2(ux, uz) * 28.0 - uy * 12.0) * 0.0009;
-        let x = ux * (0.094 + wave);
-        let y = uy * 0.108;
-        let z = uz * (0.103 + wave);
+        const wave = Math.cos(Math.atan2(ux, uz) * 16.0 + uy * 8.0) * 0.0018
+                   + Math.sin(Math.atan2(ux, uz) * 28.0 - uy * 12.0) * 0.0008;
+        let x = ux * (0.095 + wave);
+        let y = uy * 0.106;
+        let z = uz * (0.100 + wave);
 
         // Smoothly open face front above brows & temples with natural asymmetric sweep
         if (uz > -0.15) {
-          const partDist = Math.abs(ux + 0.18);
+          const partDist = Math.abs(ux + 0.14);
           const archDrop = smooth(0.0, 0.80, partDist) * 0.24;
-          const openLine = 0.54 - archDrop;
+          const openLine = 0.52 - archDrop;
           const pullBack = smooth(openLine + 0.08, openLine - 0.54, uy) * smooth(-0.08, 0.42, uz);
-          z -= pullBack * 0.081;
+          z -= pullBack * 0.082;
           x += (ux >= 0 ? 1 : -1) * pullBack * 0.011;
         }
         // Taper nape gently at lower back (-Z)
         if (y < -0.02 && uz < 0) {
           const bT = Math.min(1.0, (-y - 0.02) / 0.10);
-          x *= 1.0 - bT * 0.34;
-          z -= bT * 0.008;
+          x *= 1.0 - bT * 0.30;
+          z -= bT * 0.006;
         }
-        pos.setXYZ(i, x, y + 0.165, z - 0.004);
+        pos.setXYZ(i, x, y + 0.143, z - 0.004);
       }
       geo.computeVertexNormals();
       return this.trackGeom(geo);
@@ -4639,118 +4593,185 @@
     buildFemaleExplorerCharacter(mats) {
       const g = new THREE.Group(); g.visible = false;
 
-      // 1. Adaptive UV-Aligned Anatomical Face & Natural Skin Complexion Texture (512 mobile / 1024 desktop)
+      // 1. High-Res Sweet Stylized-Feminine Face Texture (painted directly onto smooth head — ZERO horror eyeball pop!)
       const skinSz = (this.qualityProfile && this.qualityProfile.st1CharSkinSize) || (this.isLowPerf ? 512 : 1024);
       const skinScale = skinSz / 1024;
       const skinC = document.createElement('canvas'); skinC.width = skinSz; skinC.height = skinSz;
       const skCtx = skinC.getContext('2d');
       skCtx.save();
       skCtx.scale(skinScale, skinScale);
-      skCtx.fillStyle = '#cc8e72';
+      // Warm honey-peach skin tone — EXACTLY matches neck skinPlainMat so zero seam/detached look!
+      skCtx.fillStyle = '#e6b394';
       skCtx.fillRect(0, 0, 1024, 1024);
 
-      // Soft anatomical skin warmth, forehead glow & natural jaw/under-chin shading
-      const faceShade = skCtx.createLinearGradient(0, 260, 0, 820);
-      faceShade.addColorStop(0.0, 'rgba(232, 184, 158, 0.24)');
-      faceShade.addColorStop(0.45, 'rgba(214, 152, 123, 0.0)');
-      faceShade.addColorStop(0.84, 'rgba(176, 114, 88, 0.22)');
-      faceShade.addColorStop(1.0, 'rgba(148, 92, 68, 0.34)');
-      skCtx.fillStyle = faceShade;
-      skCtx.fillRect(0, 0, 1024, 1024);
-
-      // Soft baby-hairline transition fade across upper forehead (v > 0.72) so hair blends seamlessly
-      const hairlineFade = skCtx.createLinearGradient(0, 265, 0, 0);
-      hairlineFade.addColorStop(0.0, 'rgba(46, 26, 18, 0.0)');
-      hairlineFade.addColorStop(0.35, 'rgba(46, 26, 18, 0.34)');
-      hairlineFade.addColorStop(0.66, 'rgba(32, 19, 13, 0.80)');
-      hairlineFade.addColorStop(1.0, 'rgba(28, 16, 11, 0.94)');
+      // Soft hairline blend across very top crown only (no dark line on chin/neck!)
+      const hairlineFade = skCtx.createLinearGradient(0, 215, 0, 0);
+      hairlineFade.addColorStop(0.0, 'rgba(54, 30, 20, 0.0)');
+      hairlineFade.addColorStop(0.55, 'rgba(48, 26, 17, 0.45)');
+      hairlineFade.addColorStop(1.0, 'rgba(34, 18, 12, 0.90)');
       skCtx.fillStyle = hairlineFade;
-      skCtx.fillRect(0, 0, 1024, 270);
+      skCtx.fillRect(0, 0, 1024, 225);
 
       // Helper: convert normalized head (u ∈ [0..1], v ∈ [0..1]) -> pixel (px, py)
       const uvPx = (u, v) => [u * 1024, (1.0 - v) * 1024];
 
+      // Airbrushed soft peach-rose cheeks & warm radiant smile blush
       for (const side of [-1, 1]) {
-        const [bx, by] = uvPx(0.5 + side * 0.080, 0.452);
-        const blush = skCtx.createRadialGradient(bx, by, 4, bx, by, 54);
-        blush.addColorStop(0.0, 'rgba(186, 86, 80, 0.28)');
-        blush.addColorStop(1.0, 'rgba(186, 86, 80, 0.0)');
+        const [bx, by] = uvPx(0.5 + side * 0.072, 0.428);
+        const blush = skCtx.createRadialGradient(bx, by, 4, bx, by, 62);
+        blush.addColorStop(0.0, 'rgba(232, 118, 112, 0.44)');
+        blush.addColorStop(0.55, 'rgba(232, 130, 122, 0.18)');
+        blush.addColorStop(1.0, 'rgba(232, 130, 122, 0.0)');
         skCtx.fillStyle = blush;
-        skCtx.fillRect(bx - 56, by - 56, 112, 112);
+        skCtx.beginPath(); skCtx.arc(bx, by, 62, 0, Math.PI * 2); skCtx.fill();
 
-        // Orbital lid crease & soft shadow defining recessed eyes
-        const [ex, ey] = uvPx(0.5 + side * 0.049, 0.525);
-        const orbitShade = skCtx.createRadialGradient(ex, ey, 6, ex, ey, 34);
-        orbitShade.addColorStop(0.0, 'rgba(104, 58, 42, 0.42)');
-        orbitShade.addColorStop(1.0, 'rgba(104, 58, 42, 0.0)');
-        skCtx.fillStyle = orbitShade;
-        skCtx.fillRect(ex - 36, ey - 36, 72, 72);
+        // --- Bright, Sweet, Expressive Warm Chestnut Eyes (tall open almond — cheerful & cute!) ---
+        const [ex, ey] = uvPx(0.5 + side * 0.056, 0.492);
+        skCtx.save();
+        skCtx.translate(ex, ey);
+        const s = side;
 
-        // Crisp Feathered Natural Eyebrow Arch above eye socket
-        for (let hi = 0; hi < 40; hi++) {
-          const ft = hi / 39;
-          const uStart = 0.5 + side * (0.023 + ft * 0.058);
-          const vBase = 0.578 + Math.sin(ft * Math.PI * 0.85) * 0.013 - ft * 0.003;
-          const [hx0, hy0] = uvPx(uStart, vBase - 0.004);
-          const [hx1, hy1] = uvPx(uStart + side * 0.007, vBase + 0.008);
-          skCtx.strokeStyle = `rgba(30, 16, 10, ${0.65 + (1 - Math.abs(ft - 0.45)) * 0.28})`;
-          skCtx.lineWidth = 2.6;
-          skCtx.beginPath();
-          skCtx.moveTo(hx0, hy0);
-          skCtx.lineTo(hx1, hy1);
-          skCtx.stroke();
-        }
+        // Soft upper eyelid crease shadow
+        skCtx.strokeStyle = 'rgba(136, 78, 58, 0.34)';
+        skCtx.lineWidth = 3.2;
+        skCtx.lineCap = 'round';
+        skCtx.beginPath();
+        skCtx.moveTo(-36, -42);
+        skCtx.quadraticCurveTo(0, -58, 36, -40);
+        skCtx.stroke();
 
-        // Subtle side-of-nose & nostril dimple shadow
-        const [nsx, nsy] = uvPx(0.5 + side * 0.016, 0.458);
-        const nShade = skCtx.createRadialGradient(nsx, nsy, 1, nsx, nsy, 12);
-        nShade.addColorStop(0.0, 'rgba(122, 66, 48, 0.34)');
-        nShade.addColorStop(1.0, 'rgba(122, 66, 48, 0.0)');
-        skCtx.fillStyle = nShade;
-        skCtx.fillRect(nsx - 14, nsy - 14, 28, 28);
+        // Smooth Tall Almond Eye White (crisp sclera clipped cleanly inside open almond)
+        skCtx.save();
+        skCtx.beginPath();
+        skCtx.moveTo(-42, 4);
+        skCtx.bezierCurveTo(-28, -46, 28, -46, 42, 3);
+        skCtx.bezierCurveTo(24, 38, -24, 38, -42, 4);
+        skCtx.closePath();
+        skCtx.fillStyle = '#fefaf7';
+        skCtx.fill();
+        skCtx.clip();
+
+        // Soft warm upper sclera shadow under lashes
+        const sclTint = skCtx.createLinearGradient(0, -44, 0, 38);
+        sclTint.addColorStop(0.0, 'rgba(162, 122, 112, 0.30)');
+        sclTint.addColorStop(0.32, 'rgba(255, 250, 246, 0.0)');
+        skCtx.fillStyle = sclTint;
+        skCtx.fillRect(-46, -48, 92, 92);
+
+        // Large bright warm honey-chestnut iris (big expressive smiling gaze!)
+        const irisG = skCtx.createLinearGradient(0, -38, 0, 34);
+        irisG.addColorStop(0.0, '#1a0c06');
+        irisG.addColorStop(0.26, '#3a1c10');
+        irisG.addColorStop(0.60, '#7d4828');
+        irisG.addColorStop(0.86, '#cb8a50');
+        irisG.addColorStop(1.0, '#ebb67a');
+        skCtx.fillStyle = irisG;
+        skCtx.beginPath();
+        skCtx.ellipse(0, 0, 30, 36, 0, 0, Math.PI * 2);
+        skCtx.fill();
+
+        // Soft dark limbal ring framing iris
+        skCtx.strokeStyle = 'rgba(26, 12, 7, 0.78)';
+        skCtx.lineWidth = 3.6;
+        skCtx.beginPath();
+        skCtx.ellipse(0, 0, 29.5, 35.5, 0, 0, Math.PI * 2);
+        skCtx.stroke();
+
+        // Deep warm pupil
+        skCtx.fillStyle = '#120703';
+        skCtx.beginPath();
+        skCtx.ellipse(0, -2, 14.0, 17.5, 0, 0, Math.PI * 2);
+        skCtx.fill();
+
+        // Sparkling bright twin corneal catchlights
+        skCtx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+        skCtx.beginPath(); skCtx.ellipse(-11, -15, 9.5, 8.5, -0.35, 0, Math.PI * 2); skCtx.fill();
+        skCtx.fillStyle = 'rgba(255, 248, 232, 0.94)';
+        skCtx.beginPath(); skCtx.arc(12, 12, 4.8, 0, Math.PI * 2); skCtx.fill();
+        skCtx.fillStyle = 'rgba(255, 232, 198, 0.48)';
+        skCtx.beginPath(); skCtx.ellipse(0, 20, 15, 5.2, 0, 0, Math.PI * 2); skCtx.fill();
+        skCtx.restore();
+
+        // Graceful feminine curved upper eyeliner & delicate winged outer lash tip
+        skCtx.strokeStyle = '#200f09';
+        skCtx.lineCap = 'round';
+        skCtx.lineWidth = 7.4;
+        skCtx.beginPath();
+        skCtx.moveTo(-42, 2);
+        skCtx.bezierCurveTo(-28, -48, 28, -48, 43, 2);
+        skCtx.stroke();
+        // Delicate outer winged flick
+        skCtx.lineWidth = 4.2;
+        skCtx.beginPath();
+        skCtx.moveTo(s * 38, -8);
+        skCtx.quadraticCurveTo(s * 49, -15, s * 55, -23);
+        skCtx.stroke();
+        // Soft subtle lower lash accent
+        skCtx.strokeStyle = 'rgba(84, 48, 36, 0.50)';
+        skCtx.lineWidth = 2.4;
+        skCtx.beginPath();
+        skCtx.moveTo(-28, 30);
+        skCtx.quadraticCurveTo(0, 39, 28, 30);
+        skCtx.stroke();
+
+        // Soft gentle arched chestnut eyebrows (warm & natural, matching hair color!)
+        skCtx.strokeStyle = 'rgba(62, 34, 22, 0.90)';
+        skCtx.lineWidth = 5.4;
+        skCtx.lineCap = 'round';
+        skCtx.beginPath();
+        skCtx.moveTo(-s * 36, -60);
+        skCtx.quadraticCurveTo(0, -76, s * 36, -58);
+        skCtx.stroke();
+        skCtx.restore();
       }
 
-      // Delicate nose-bridge highlight
-      const [nx, ny] = uvPx(0.50, 0.485);
-      const noseHi = skCtx.createLinearGradient(nx, ny - 26, nx, ny + 26);
-      noseHi.addColorStop(0.0, 'rgba(242, 200, 178, 0.0)');
-      noseHi.addColorStop(0.55, 'rgba(242, 200, 178, 0.22)');
-      noseHi.addColorStop(1.0, 'rgba(128, 68, 48, 0.24)');
-      skCtx.fillStyle = noseHi;
-      skCtx.fillRect(nx - 8, ny - 28, 16, 56);
+      // Delicate cute subtle nose shadow dot & tiny soft highlight
+      const [nx, ny] = uvPx(0.50, 0.448);
+      const nDot = skCtx.createRadialGradient(nx, ny + 4, 1, nx, ny + 4, 11);
+      nDot.addColorStop(0.0, 'rgba(182, 118, 96, 0.42)');
+      nDot.addColorStop(1.0, 'rgba(182, 118, 96, 0.0)');
+      skCtx.fillStyle = nDot;
+      skCtx.beginPath(); skCtx.arc(nx, ny + 4, 11, 0, Math.PI * 2); skCtx.fill();
+      skCtx.fillStyle = 'rgba(255, 240, 232, 0.42)';
+      skCtx.beginPath(); skCtx.ellipse(nx, ny - 5, 4.5, 6.5, 0, 0, Math.PI * 2); skCtx.fill();
 
-      // Fuller, well-defined rose-terracotta Cupid's-bow lips + soft warm smile (natural balanced scale!)
-      const [mx, my] = uvPx(0.50, 0.378);
+      // Sweet, Soft, Warm Smiling Rose-Pink Lips
+      const [mx, my] = uvPx(0.50, 0.382);
       skCtx.save();
       skCtx.translate(mx, my);
-      skCtx.scale(1.42, 1.38);
-      // Upper lip bow silhouette (richer natural rose-berry smile, balanced across cheek light)
-      skCtx.fillStyle = 'rgba(178, 56, 68, 0.98)';
+      skCtx.scale(1.18, 1.24);
+      // Soft rose lip tint blush
+      const lipGlow = skCtx.createRadialGradient(0, 2, 2, 0, 2, 34);
+      lipGlow.addColorStop(0.0, 'rgba(218, 108, 112, 0.56)');
+      lipGlow.addColorStop(0.55, 'rgba(224, 128, 126, 0.24)');
+      lipGlow.addColorStop(1.0, 'rgba(224, 128, 126, 0.0)');
+      skCtx.fillStyle = lipGlow;
+      skCtx.beginPath(); skCtx.ellipse(0, 2, 34, 18, 0, 0, Math.PI * 2); skCtx.fill();
+      // Upper lip soft Cupid's bow
+      skCtx.fillStyle = 'rgba(208, 96, 104, 0.88)';
       skCtx.beginPath();
-      skCtx.moveTo(-32, -0.6);
-      skCtx.quadraticCurveTo(-15, -11.5, -5.5, -8.8);
-      skCtx.quadraticCurveTo(0, -5.6, 5.5, -8.8);
-      skCtx.quadraticCurveTo(15, -11.5, 32, -0.6);
-      skCtx.quadraticCurveTo(0, 3.6, -32, -0.6);
+      skCtx.moveTo(-26, -1.5);
+      skCtx.quadraticCurveTo(-12, -9.5, -4, -6.5);
+      skCtx.quadraticCurveTo(0, -4.5, 4, -6.5);
+      skCtx.quadraticCurveTo(12, -9.5, 26, -1.5);
+      skCtx.quadraticCurveTo(0, 3.8, -26, -1.5);
       skCtx.fill();
-      // Fuller soft lower lip silhouette
-      skCtx.fillStyle = 'rgba(198, 78, 88, 0.96)';
+      // Soft fuller lower lip with glossy warm highlight
+      skCtx.fillStyle = 'rgba(222, 118, 122, 0.86)';
       skCtx.beginPath();
-      skCtx.moveTo(-29, 0.2);
-      skCtx.quadraticCurveTo(0, 17.5, 29, 0.2);
-      skCtx.quadraticCurveTo(0, 3.0, -29, 0.2);
+      skCtx.moveTo(-22, -0.5);
+      skCtx.quadraticCurveTo(0, 14.5, 22, -0.5);
+      skCtx.quadraticCurveTo(0, 3.5, -22, -0.5);
       skCtx.fill();
-      // Soft natural sheen on lower lip
-      skCtx.fillStyle = 'rgba(255, 214, 210, 0.36)';
+      skCtx.fillStyle = 'rgba(255, 232, 228, 0.48)';
+      skCtx.beginPath(); skCtx.ellipse(0, 5.8, 9.5, 2.4, 0, 0, Math.PI * 2); skCtx.fill();
+      // Warm gentle smiling curve line
+      skCtx.strokeStyle = 'rgba(136, 54, 58, 0.72)';
+      skCtx.lineWidth = 2.4;
+      skCtx.lineCap = 'round';
       skCtx.beginPath();
-      skCtx.ellipse(0, 7.6, 13, 3.0, 0, 0, Math.PI * 2);
-      skCtx.fill();
-      // Gentle warm smile-corner parting line
-      skCtx.strokeStyle = 'rgba(104, 30, 38, 0.78)';
-      skCtx.lineWidth = 1.9;
-      skCtx.beginPath();
-      skCtx.moveTo(-32, -1.2);
-      skCtx.quadraticCurveTo(0, 4.4, 32, -1.2);
+      skCtx.moveTo(-27, -2.5);
+      skCtx.quadraticCurveTo(0, 5.8, 27, -2.5);
       skCtx.stroke();
       skCtx.restore();
       skCtx.restore();
@@ -4758,44 +4779,10 @@
       const skinTex = this.trackTex(new THREE.CanvasTexture(skinC));
       skinTex.encoding = THREE.sRGBEncoding;
 
-      // 2. Spherical Eyeball Texture (front-centered UV: crisp sclera gradient, deep chestnut-hazel iris, dark pupil & corneal catchlight)
-      const eyeC = document.createElement('canvas'); eyeC.width = 512; eyeC.height = 512;
+      // Placeholder eye texture kept valid for shared material refs
+      const eyeC = document.createElement('canvas'); eyeC.width = 64; eyeC.height = 64;
       const eCtx = eyeC.getContext('2d');
-      eCtx.fillStyle = '#f3eee8';
-      eCtx.fillRect(0, 0, 512, 512);
-      // Warm soft sclera corner depth gradient
-      const scG = eCtx.createRadialGradient(256, 256, 48, 256, 256, 160);
-      scG.addColorStop(0.0, 'rgba(248, 244, 240, 1.0)');
-      scG.addColorStop(0.65, 'rgba(232, 222, 215, 0.9)');
-      scG.addColorStop(1.0, 'rgba(196, 164, 152, 1.0)');
-      eCtx.fillStyle = scG;
-      eCtx.fillRect(0, 0, 512, 512);
-      // Larger radiant chestnut-amber iris (irisR=96 touches upper lid softly — zero wide-eyed staring look!)
-      const irisR = 96;
-      const irG = eCtx.createRadialGradient(256, 256, 6, 256, 256, irisR);
-      irG.addColorStop(0.0, '#070302');
-      irG.addColorStop(0.28, '#0c0603');
-      irG.addColorStop(0.36, '#8c522c');
-      irG.addColorStop(0.68, '#542a12');
-      irG.addColorStop(0.88, '#230f07');
-      irG.addColorStop(1.0, '#100602');
-      eCtx.fillStyle = irG;
-      eCtx.beginPath(); eCtx.arc(256, 256, irisR, 0, Math.PI * 2); eCtx.fill();
-      // Warm golden-amber lower iris crescent glow
-      const irGlow = eCtx.createRadialGradient(256, 298, 6, 256, 298, 52);
-      irGlow.addColorStop(0.0, 'rgba(235, 168, 92, 0.54)');
-      irGlow.addColorStop(1.0, 'rgba(235, 168, 92, 0.0)');
-      eCtx.fillStyle = irGlow;
-      eCtx.beginPath(); eCtx.arc(256, 256, irisR - 5, 0, Math.PI * 2); eCtx.fill();
-      eCtx.strokeStyle = 'rgba(226, 174, 114, 0.34)'; eCtx.lineWidth = 1.8;
-      for (let r = 0; r < 34; r++) {
-        const ra = (r / 34) * Math.PI * 2;
-        eCtx.beginPath(); eCtx.moveTo(256 + Math.cos(ra) * 30, 256 + Math.sin(ra) * 30);
-        eCtx.lineTo(256 + Math.cos(ra) * (irisR - 6), 256 + Math.sin(ra) * (irisR - 6)); eCtx.stroke();
-      }
-      eCtx.fillStyle = 'rgba(255, 255, 255, 0.98)';
-      eCtx.beginPath(); eCtx.arc(228, 228, 15.0, 0, Math.PI * 2); eCtx.fill();
-      eCtx.beginPath(); eCtx.arc(282, 280, 6.5, 0, Math.PI * 2); eCtx.fill();
+      eCtx.fillStyle = '#efc6b0'; eCtx.fillRect(0, 0, 64, 64);
       const eyeTex = this.trackTex(new THREE.CanvasTexture(eyeC));
       eyeTex.encoding = THREE.sRGBEncoding;
 
@@ -4837,10 +4824,10 @@
       const trouserMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x131d2b, roughness: 0.74, metalness: 0.04, envMapIntensity: 0.18 }));
       const leatherMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x5c321c, roughness: 0.36, metalness: 0.14, envMapIntensity: 0.34 }));
       const soleMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.85, metalness: 0.05 }));
-      // Warm subsurface-tinted skin materials (balanced so cheeks, blush, nose & lips read richly with zero overexposure!)
-      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.62, metalness: 0.0, emissive: 0x351a12, emissiveIntensity: 0.08, envMapIntensity: 0.10 }));
-      const skinPlainColor = new THREE.Color('#cc8e72').convertSRGBToLinear();
-      const skinPlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: skinPlainColor, roughness: 0.64, metalness: 0.0, emissive: 0x301710, emissiveIntensity: 0.07, envMapIntensity: 0.08 }));
+      // Soft velvet-matte matching skin materials (EXACT same warm honey-peach tone on head & neck — ZERO detached cutoff line!)
+      const skinMat = this.trackMat(new THREE.MeshStandardMaterial({ map: skinTex, roughness: 0.78, metalness: 0.0, emissive: 0x351b12, emissiveIntensity: 0.09, envMapIntensity: 0.05 }));
+      const skinPlainColor = new THREE.Color('#e6b394').convertSRGBToLinear();
+      const skinPlainMat = this.trackMat(new THREE.MeshStandardMaterial({ color: skinPlainColor, roughness: 0.78, metalness: 0.0, emissive: 0x351b12, emissiveIntensity: 0.09, envMapIntensity: 0.05 }));
       const hairMat = this.trackMat(new THREE.MeshStandardMaterial({ map: hairTex, bumpMap: hairTex, bumpScale: 0.016, roughness: 0.34, metalness: 0.20, emissive: 0x1a0c06, emissiveIntensity: 0.12, side: THREE.DoubleSide, envMapIntensity: 0.34 }));
       const eyeballMat = this.trackMat(new THREE.MeshStandardMaterial({ map: eyeTex, roughness: 0.08, metalness: 0.04, emissive: 0x1a100b, emissiveIntensity: 0.24, envMapIntensity: 0.38 }));
       const lashMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x120906, roughness: 0.60 }));
@@ -4985,57 +4972,21 @@
       pouchClasp.position.set(0.074, 0.068, -0.126);
       spine.add(torsoMesh, blouseNeck, lapelPin, xStrap, pouch, pouchClasp);
 
-      // Natural Anatomical Neck + Trapezius Base + Sculpted UV-Mapped Head
-      const headPivot = new THREE.Group(); headPivot.position.y = 0.495;
+      // Seamless Neck-to-Head Join (extends smoothly inside skull & flares into collar — ZERO detached gap!)
+      const headPivot = new THREE.Group(); headPivot.position.y = 0.472;
       const neckPts = [
-        new THREE.Vector2(0.056, -0.012), new THREE.Vector2(0.043, 0.016),
-        new THREE.Vector2(0.038, 0.052),  new THREE.Vector2(0.041, 0.088)
+        new THREE.Vector2(0.062, -0.025), new THREE.Vector2(0.044, 0.012),
+        new THREE.Vector2(0.036, 0.052),  new THREE.Vector2(0.038, 0.095),
+        new THREE.Vector2(0.048, 0.142)
       ];
-      const neck = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(neckPts, 20)), skinPlainMat);
+      const neck = new THREE.Mesh(this.trackGeom(new THREE.LatheGeometry(neckPts, 24)), skinPlainMat);
       const cranium = new THREE.Mesh(this.buildSculptedHeadGeometry(), skinMat);
 
-      // Front-centered Spherical Eyeball UV mapping (u=0.50, v=0.50 straight +Z)
-      const makeEyeballGeo = () => {
-        const eg = new THREE.SphereGeometry(0.0126, 22, 16);
-        const epos = eg.attributes.position, euv = eg.attributes.uv;
-        for (let i = 0; i < epos.count; i++) {
-          const ex = epos.getX(i), ey = epos.getY(i), ez = epos.getZ(i);
-          const len = Math.hypot(ex, ey, ez) || 1;
-          const u = 0.5 + Math.atan2(ex / len, ez / len) / (Math.PI * 2);
-          const v = 0.5 + Math.asin(Math.max(-1, Math.min(1, ey / len))) / Math.PI;
-          euv.setXY(i, u, v);
-        }
-        return this.trackGeom(eg);
-      };
-      const eyeSphereGeo = makeEyeballGeo();
-
-      // Open, Radiant 3D Eyeballs, Retracted Natural Upper Lids (NO closed-eye look!), Delicate Winged Eyelashes & Ears
+      // Soft delicate ears aligned cleanly to new smooth head height (eyes are painted seamlessly on head!)
       const eyelids = [];
       for (const side of [-1, 1]) {
-        const eyeball = new THREE.Mesh(eyeSphereGeo, eyeballMat);
-        eyeball.scale.set(1.08, 1.18, 0.96);
-        eyeball.position.set(side * 0.0295, 0.172, 0.0772);
-        eyeball.rotation.y = side * 0.04;
-        headPivot.add(eyeball);
-
-        const lidTop = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0150, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.28)), skinPlainMat);
-        lidTop.scale.set(1.16, 1.00, 1.04); lidTop.rotation.x = -0.36; lidTop.position.set(side * 0.0295, 0.1755, 0.0780);
-        headPivot.add(lidTop); eyelids.push(lidTop);
-
-        const lidBot = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.0146, 14, 8, 0, Math.PI * 2, Math.PI * 0.72, Math.PI * 0.28)), skinPlainMat);
-        lidBot.scale.set(1.10, 0.94, 1.02); lidBot.rotation.x = 0.08; lidBot.position.set(side * 0.0295, 0.1685, 0.0768);
-        headPivot.add(lidBot);
-
-        // Delicate winged upper eyelash arch framing the eye clearly
-        const lashCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(side * 0.0165, 0.1735, 0.0852),
-          new THREE.Vector3(side * 0.0295, 0.1815, 0.0912),
-          new THREE.Vector3(side * 0.0442, 0.1765, 0.0848)
-        ]);
-        headPivot.add(new THREE.Mesh(this.trackGeom(new THREE.TubeGeometry(lashCurve, 12, 0.0022, 6, false)), lashMat));
-
-        const ear = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.015, 10, 10)), skinPlainMat);
-        ear.scale.set(0.38, 1.10, 0.68); ear.position.set(side * 0.081, 0.150, -0.009);
+        const ear = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.014, 10, 10)), skinPlainMat);
+        ear.scale.set(0.36, 1.05, 0.66); ear.position.set(side * 0.084, 0.130, -0.008);
         headPivot.add(ear);
       }
 
@@ -5087,14 +5038,14 @@
       // Seamless Continuous Sculpted Hair Canopy + Tapered Wispy Forehead Bangs + Cheek-Framing Side Locks + Multi-Ribbon Flowing Ponytail
       const hairCrown = new THREE.Mesh(this.buildSculptedHairCrownGeometry(), hairMat);
       const hairBack = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.100, 26, 20)), hairMat);
-      hairBack.scale.set(0.95, 0.98, 0.92); hairBack.position.set(0, 0.152, -0.036);
+      hairBack.scale.set(0.95, 0.98, 0.92); hairBack.position.set(0, 0.132, -0.036);
 
       // Soft asymmetrical wispy forehead bangs tucked cleanly inside crown (overlapping seamless hairline!)
       const bangSpecs = [
-        [new THREE.Vector3(-0.004, 0.262, 0.042), new THREE.Vector3(0.006, 0.236, 0.084), new THREE.Vector3(0.018, 0.194, 0.095)],
-        [new THREE.Vector3(-0.028, 0.258, 0.044), new THREE.Vector3(-0.042, 0.230, 0.086), new THREE.Vector3(-0.048, 0.188, 0.092)],
-        [new THREE.Vector3(0.022, 0.258, 0.044),  new THREE.Vector3(0.046, 0.228, 0.084),  new THREE.Vector3(0.058, 0.188, 0.084)],
-        [new THREE.Vector3(-0.014, 0.260, 0.043), new THREE.Vector3(-0.018, 0.234, 0.085), new THREE.Vector3(-0.012, 0.196, 0.095)]
+        [new THREE.Vector3(-0.004, 0.240, 0.042), new THREE.Vector3(0.006, 0.214, 0.082), new THREE.Vector3(0.018, 0.174, 0.093)],
+        [new THREE.Vector3(-0.028, 0.236, 0.044), new THREE.Vector3(-0.044, 0.208, 0.084), new THREE.Vector3(-0.050, 0.168, 0.090)],
+        [new THREE.Vector3(0.022, 0.236, 0.044),  new THREE.Vector3(0.046, 0.206, 0.082),  new THREE.Vector3(0.058, 0.168, 0.082)],
+        [new THREE.Vector3(-0.014, 0.238, 0.043), new THREE.Vector3(-0.018, 0.212, 0.083), new THREE.Vector3(-0.012, 0.176, 0.093)]
       ];
       for (const bPts of bangSpecs) {
         headPivot.add(new THREE.Mesh(makeHairRibbon(bPts, 0.032, 0.025, 0.010, 14), hairMat));
@@ -5103,16 +5054,16 @@
       // Graceful tapered cheek-framing side locks hugging temples smoothly
       for (const side of [-1, 1]) {
         const sPts = [
-          new THREE.Vector3(side * 0.042, 0.244, 0.048),
-          new THREE.Vector3(side * 0.084, 0.208, 0.062),
-          new THREE.Vector3(side * 0.094, 0.146, 0.048),
-          new THREE.Vector3(side * 0.084, 0.078, 0.024),
-          new THREE.Vector3(side * 0.070, 0.026, 0.012)
+          new THREE.Vector3(side * 0.042, 0.222, 0.048),
+          new THREE.Vector3(side * 0.084, 0.186, 0.060),
+          new THREE.Vector3(side * 0.094, 0.126, 0.046),
+          new THREE.Vector3(side * 0.084, 0.060, 0.024),
+          new THREE.Vector3(side * 0.070, 0.012, 0.012)
         ];
         headPivot.add(new THREE.Mesh(makeHairRibbon(sPts, 0.025, 0.022, 0.011, 16), hairMat));
       }
 
-      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.136, -0.096);
+      const tailPivot = new THREE.Group(); tailPivot.position.set(0, 0.118, -0.094);
       const hairClasp = new THREE.Mesh(this.trackGeom(new THREE.TorusGeometry(0.029, 0.007, 8, 18)), mats.gold);
       const hairRibbonMat = this.trackMat(new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.38, metalness: 0.14 }));
       const hKnot = new THREE.Mesh(this.trackGeom(new THREE.SphereGeometry(0.014, 10, 8)), hairRibbonMat);
@@ -5240,7 +5191,7 @@
       };
       const leftLeg = makeLeg(-1), rightLeg = makeLeg(1);
 
-      const heroLight = new THREE.PointLight(0xffdfca, 0.22, 6.0, 1.8); heroLight.position.set(0.0, 1.98, 1.65);
+      const heroLight = new THREE.PointLight(0xffdfca, 0.12, 6.0, 1.8); heroLight.position.set(0.0, 1.98, 1.65);
       g.add(pelvis, heroLight);
 
       this.playerGroup = g;
